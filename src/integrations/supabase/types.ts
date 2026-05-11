@@ -14,16 +14,298 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bikes: {
+        Row: {
+          created_at: string
+          id: string
+          model: string
+          notes: string | null
+          serial_number: string | null
+          status: Database["public"]["Enums"]["bike_status"]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          model: string
+          notes?: string | null
+          serial_number?: string | null
+          status?: Database["public"]["Enums"]["bike_status"]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          model?: string
+          notes?: string | null
+          serial_number?: string | null
+          status?: Database["public"]["Enums"]["bike_status"]
+        }
+        Relationships: []
+      }
+      customers: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          notes: string | null
+          phone: string | null
+        }
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          notes?: string | null
+          phone?: string | null
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          notes?: string | null
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      product_sales: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          quantity: number
+          sold_by: string | null
+          total: number
+          unit_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          quantity: number
+          sold_by?: string | null
+          total: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          quantity?: number
+          sold_by?: string | null
+          total?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_sales_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          cost: number
+          created_at: string
+          id: string
+          name: string
+          price: number
+          sku: string | null
+          stock: number
+        }
+        Insert: {
+          cost?: number
+          created_at?: string
+          id?: string
+          name: string
+          price?: number
+          sku?: string | null
+          stock?: number
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          sku?: string | null
+          stock?: number
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      rentals: {
+        Row: {
+          amount_paid: number
+          bike_id: string
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          end_date: string
+          id: string
+          period: Database["public"]["Enums"]["rental_period"]
+          returned_at: string | null
+          start_date: string
+          status: Database["public"]["Enums"]["rental_status"]
+        }
+        Insert: {
+          amount_paid?: number
+          bike_id: string
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          end_date: string
+          id?: string
+          period: Database["public"]["Enums"]["rental_period"]
+          returned_at?: string | null
+          start_date?: string
+          status?: Database["public"]["Enums"]["rental_status"]
+        }
+        Update: {
+          amount_paid?: number
+          bike_id?: string
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          end_date?: string
+          id?: string
+          period?: Database["public"]["Enums"]["rental_period"]
+          returned_at?: string | null
+          start_date?: string
+          status?: Database["public"]["Enums"]["rental_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rentals_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: false
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rentals_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      repairs: {
+        Row: {
+          bike_id: string | null
+          bike_label: string | null
+          completed_at: string | null
+          created_at: string
+          customer_id: string | null
+          description: string
+          id: string
+          labor_cost: number
+          master_id: string | null
+          parts_cost: number
+          status: Database["public"]["Enums"]["repair_status"]
+        }
+        Insert: {
+          bike_id?: string | null
+          bike_label?: string | null
+          completed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          description: string
+          id?: string
+          labor_cost?: number
+          master_id?: string | null
+          parts_cost?: number
+          status?: Database["public"]["Enums"]["repair_status"]
+        }
+        Update: {
+          bike_id?: string | null
+          bike_label?: string | null
+          completed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          description?: string
+          id?: string
+          labor_cost?: number
+          master_id?: string | null
+          parts_cost?: number
+          status?: Database["public"]["Enums"]["repair_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "repairs_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: false
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "repairs_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_staff: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "owner" | "manager" | "repair_master"
+      bike_status: "available" | "rented" | "maintenance" | "retired"
+      rental_period: "week_1" | "week_2" | "month_1"
+      rental_status: "active" | "returned" | "overdue"
+      repair_status: "in_progress" | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +432,12 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["owner", "manager", "repair_master"],
+      bike_status: ["available", "rented", "maintenance", "retired"],
+      rental_period: ["week_1", "week_2", "month_1"],
+      rental_status: ["active", "returned", "overdue"],
+      repair_status: ["in_progress", "completed"],
+    },
   },
 } as const
