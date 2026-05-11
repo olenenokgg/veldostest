@@ -1,0 +1,89 @@
+import { Link, useNavigate, useLocation } from "@tanstack/react-router";
+import { ReactNode } from "react";
+import { useAuth } from "@/lib/auth";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+const items = [
+  { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager", "repair_master"] },
+  { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
+  { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
+  { to: "/shop", label: "Склад", icon: Package, roles: ["owner", "manager"] },
+  { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
+  { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
+  { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
+] as const;
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const { user, loading, roles, signOut } = useAuth();
+  const nav = useNavigate();
+  const loc = useLocation();
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
+  if (!user) { nav({ to: "/auth" }); return null; }
+  if (roles.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="max-w-md text-center space-y-4">
+          <h1 className="text-2xl font-semibold">Доступ ожидает подтверждения</h1>
+          <p className="text-muted-foreground">Владелец ещё не назначил вам роль. Обратитесь к администратору.</p>
+          <Button variant="outline" onClick={signOut}>Выйти</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const visible = items.filter((i) => i.roles.some((r) => roles.includes(r as any)));
+
+  return (
+    <div className="min-h-screen flex bg-background">
+      <aside className="hidden md:flex w-64 flex-col bg-sidebar text-sidebar-foreground">
+        <div className="px-6 py-5 flex items-center gap-2 text-lg font-semibold border-b border-sidebar-border">
+          <Bike className="h-5 w-5 text-primary" /> ВелоПрокат
+        </div>
+        <nav className="flex-1 p-3 space-y-1">
+          {visible.map((it) => {
+            const active = loc.pathname === it.to;
+            const Icon = it.icon;
+            return (
+              <Link key={it.to} to={it.to}
+                className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
+                  active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "hover:bg-sidebar-accent text-sidebar-foreground/80"
+                }`}>
+                <Icon className="h-4 w-4" /> {it.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="p-3 border-t border-sidebar-border space-y-2">
+          <div className="px-3 text-xs text-sidebar-foreground/60">
+            {user.email}
+            <div className="mt-0.5 text-sidebar-foreground/40">
+              {roles.map((r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" }[r])).join(", ")}
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" className="w-full justify-start text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>
+            <LogOut className="h-4 w-4 mr-2" /> Выйти
+          </Button>
+        </div>
+      </aside>
+
+      {/* mobile bar */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-sidebar text-sidebar-foreground border-t border-sidebar-border flex justify-around py-2">
+        {visible.slice(0, 5).map((it) => {
+          const Icon = it.icon;
+          const active = loc.pathname === it.to;
+          return (
+            <Link key={it.to} to={it.to} className={`flex flex-col items-center text-[10px] px-2 ${active ? "text-primary" : "text-sidebar-foreground/70"}`}>
+              <Icon className="h-5 w-5 mb-0.5" />{it.label}
+            </Link>
+          );
+        })}
+      </div>
+
+      <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">
+        <div className="max-w-7xl mx-auto p-6 md:p-8">{children}</div>
+      </main>
+    </div>
+  );
+}
