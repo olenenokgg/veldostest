@@ -14,6 +14,7 @@ import { fmtMoney } from "@/lib/format";
 import { Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/shop")({ component: () => <AppShell><ShopPage /></AppShell> });
 
