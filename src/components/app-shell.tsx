@@ -1,7 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, Calendar } from "lucide-react";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, Calendar, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const items = [
