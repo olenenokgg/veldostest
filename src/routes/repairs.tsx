@@ -135,13 +135,11 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 
   const { data: masters } = useQuery({
     queryKey: ["masters-list"],
-    enabled: isOwner,
+    enabled: needPickMaster,
     queryFn: async () => {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "repair_master");
-      const ids = (roles ?? []).map((r: any) => r.user_id);
-      if (!ids.length) return [];
-      const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", ids);
-      return profs ?? [];
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
