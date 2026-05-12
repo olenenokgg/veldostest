@@ -14,6 +14,7 @@ import { fmtMoney } from "@/lib/format";
 import { Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/shop")({ component: () => <AppShell><ShopPage /></AppShell> });
 
@@ -60,7 +61,12 @@ function ShopPage() {
             <TableBody>
               {(products ?? []).map((p: any) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-medium">{p.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-3">
+                      {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
+                      <span>{p.name}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{p.sku ?? "—"}</TableCell>
                   {isOwner && <TableCell>{fmtMoney(p.cost)}</TableCell>}
                   <TableCell>{fmtMoney(p.price)}</TableCell>
@@ -101,17 +107,20 @@ function ShopPage() {
 
 function NewProductForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState(""); const [sku, setSku] = useState("");
-  const [price, setPrice] = useState(""); const [cost, setCost] = useState(""); const [stock, setStock] = useState("");
+  const [price, setPrice] = useState(""); const [cost, setCost] = useState (""); const [stock, setStock] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.from("products").insert({
-      name, sku: sku || null, price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      name, sku: sku || null, image_url: imageUrl,
+      price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
     });
     if (error) return toast.error(error.message);
     toast.success("Добавлено"); onDone();
   };
   return (
     <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
       <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>

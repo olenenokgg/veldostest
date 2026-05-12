@@ -14,6 +14,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { bikeStatusLabel, fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
 
@@ -24,6 +25,7 @@ function BikesPage() {
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
   const [pw1, setPw1] = useState(""); const [pw2, setPw2] = useState(""); const [pm1, setPm1] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes"],
@@ -36,11 +38,11 @@ function BikesPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.from("bikes").insert({
-      model, serial_number: serial || null,
+      model, serial_number: serial || null, image_url: imageUrl,
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
     });
     if (error) return toast.error(error.message);
-    setOpen(false); setModel(""); setSerial(""); setPw1(""); setPw2(""); setPm1("");
+    setOpen(false); setModel(""); setSerial(""); setPw1(""); setPw2(""); setPm1(""); setImageUrl(null);
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Добавлено");
   };
@@ -69,6 +71,7 @@ function BikesPage() {
             <DialogContent>
               <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
               <form onSubmit={submit} className="space-y-3">
+                <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="bikes" /></div>
                 <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
                 <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
                 <div className="grid grid-cols-3 gap-3">
@@ -95,7 +98,12 @@ function BikesPage() {
             <TableBody>
               {(bikes ?? []).map((b: any) => (
                 <TableRow key={b.id}>
-                  <TableCell className="font-medium">{b.model}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-3">
+                      {b.image_url ? <img src={b.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
+                      <span>{b.model}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{b.serial_number ?? "—"}</TableCell>
                   <TableCell>{fmtMoney(b.price_week_1)}</TableCell>
                   <TableCell>{fmtMoney(b.price_week_2)}</TableCell>

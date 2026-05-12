@@ -66,7 +66,10 @@ function BookPage() {
           const p = periods[b.id] ?? "week_1";
           const total = priceFor(b, p);
           return (
-            <Card key={b.id} className="flex flex-col">
+            <Card key={b.id} className="flex flex-col overflow-hidden">
+              {b.image_url && (
+                <img src={b.image_url} alt={b.model} className="h-40 w-full object-cover" />
+              )}
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2"><Bike className="h-5 w-5 text-primary" /> {b.model}</CardTitle>
