@@ -14,7 +14,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/team")({ component: () => <AppShell><TeamPage /></AppShell> });
 
-const ROLE_LABEL: Record<string, string> = { owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" };
+const ROLE_LABEL: Record<string, string> = { owner: "Владелец", manager: "Менеджер", repair_master: "Мастер", client: "Клиент" };
 
 function TeamPage() {
   const { isOwner, loading } = useAuth();
@@ -62,14 +62,14 @@ function TeamPage() {
                 <TableRow key={m.id}>
                   <TableCell className="font-medium">{m.full_name ?? m.id.slice(0, 8)}</TableCell>
                   <TableCell>
-                    {m.roles.length === 0 ? <Badge variant="outline">Без роли</Badge>
+                    {m.roles.length === 0 ? <Badge variant="outline">Клиент</Badge>
                       : m.roles.map((r: string) => <Badge key={r} className="mr-1">{ROLE_LABEL[r]}</Badge>)}
                   </TableCell>
                   <TableCell>
                     <Select onValueChange={(v) => setRole(m.id, v === "none" ? "" : v)} defaultValue={m.roles[0] ?? "none"}>
                       <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Без роли</SelectItem>
+                        <SelectItem value="none">Клиент</SelectItem>
                         <SelectItem value="owner">Владелец</SelectItem>
                         <SelectItem value="manager">Менеджер</SelectItem>
                         <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
