@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { bikeStatusLabel, fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
@@ -110,7 +111,8 @@ function BikesPage() {
                   <TableCell>{fmtMoney(b.price_month_1)}</TableCell>
                   <TableCell><Badge variant={variant(b.status) as any}>{bikeStatusLabel(b.status)}</Badge></TableCell>
                   {isOwner && (
-                    <TableCell className="text-right">
+                    <TableCell className="text-right space-x-1">
+                      <EditBikeButton bike={b} onSaved={() => qc.invalidateQueries({ queryKey: ["bikes"] })} />
                       <Button size="icon" variant="ghost" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     </TableCell>
                   )}
@@ -122,5 +124,60 @@ function BikesPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function EditBikeButton({ bike, onSaved }: { bike: any; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [model, setModel] = useState(bike.model);
+  const [serial, setSerial] = useState(bike.serial_number ?? "");
+  const [pw1, setPw1] = useState(String(bike.price_week_1));
+  const [pw2, setPw2] = useState(String(bike.price_week_2));
+  const [pm1, setPm1] = useState(String(bike.price_month_1));
+  const [status, setStatus] = useState(bike.status);
+  const [imageUrl, setImageUrl] = useState<string | null>(bike.image_url ?? null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    const { error } = await supabase.from("bikes").update({
+      model, serial_number: serial || null, image_url: imageUrl, status,
+      price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
+    }).eq("id", bike.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Сохранено"); setOpen(false); onSaved();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="icon" variant="ghost"><Pencil className="h-4 w-4" /></Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Редактировать велосипед</DialogTitle></DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="bikes" /></div>
+          <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
+          <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-2"><Label>1 нед., ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} /></div>
+            <div className="space-y-2"><Label>2 нед., ₽</Label><Input type="number" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>
+            <div className="space-y-2"><Label>1 мес., ₽</Label><Input type="number" value={pm1} onChange={(e) => setPm1(e.target.value)} /></div>
+          </div>
+          <div className="space-y-2">
+            <Label>Статус</Label>
+            <Select value={status} onValueChange={(v) => setStatus(v as any)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="available">Доступен</SelectItem>
+                <SelectItem value="rented">В аренде</SelectItem>
+                <SelectItem value="maintenance">В ремонте</SelectItem>
+                <SelectItem value="retired">Списан</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Сохранить"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
