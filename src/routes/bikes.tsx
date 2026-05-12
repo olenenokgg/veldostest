@@ -63,22 +63,24 @@ function BikesPage() {
           <h1 className="text-3xl font-bold">Велосипеды</h1>
           <p className="text-muted-foreground mt-1">Парк электровелосипедов</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
-            <form onSubmit={submit} className="space-y-3">
-              <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
-              <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-2"><Label>1 неделя, ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} required /></div>
-                <div className="space-y-2"><Label>2 недели, ₽</Label><Input type="number" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></div>
-                <div className="space-y-2"><Label>1 месяц, ₽</Label><Input type="number" value={pm1} onChange={(e) => setPm1(e.target.value)} required /></div>
-              </div>
-              <Button type="submit" className="w-full">Сохранить</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {isOwner && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
+              <form onSubmit={submit} className="space-y-3">
+                <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
+                <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-2"><Label>1 неделя, ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} required /></div>
+                  <div className="space-y-2"><Label>2 недели, ₽</Label><Input type="number" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></div>
+                  <div className="space-y-2"><Label>1 месяц, ₽</Label><Input type="number" value={pm1} onChange={(e) => setPm1(e.target.value)} required /></div>
+                </div>
+                <Button type="submit" className="w-full">Сохранить</Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       <Card>
