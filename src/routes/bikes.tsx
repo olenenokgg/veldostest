@@ -98,7 +98,12 @@ function BikesPage() {
             <TableBody>
               {(bikes ?? []).map((b: any) => (
                 <TableRow key={b.id}>
-                  <TableCell className="font-medium">{b.model}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-3">
+                      {b.image_url ? <img src={b.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
+                      <span>{b.model}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{b.serial_number ?? "—"}</TableCell>
                   <TableCell>{fmtMoney(b.price_week_1)}</TableCell>
                   <TableCell>{fmtMoney(b.price_week_2)}</TableCell>
