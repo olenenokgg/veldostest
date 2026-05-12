@@ -66,13 +66,15 @@ function RentalsPage() {
           <h1 className="text-3xl font-bold">Аренды</h1>
           <p className="text-muted-foreground mt-1">Управление прокатом велосипедов</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новая аренда</Button></DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Новая аренда</DialogTitle></DialogHeader>
-            <NewRentalForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
-          </DialogContent>
-        </Dialog>
+        {isOwner && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новая аренда</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новая аренда</DialogTitle></DialogHeader>
+              <NewRentalForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       <Card>
