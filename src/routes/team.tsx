@@ -28,7 +28,7 @@ function TeamPage() {
     queryKey: ["team"],
     queryFn: async () => {
       const [{ data: profiles }, { data: roles }] = await Promise.all([
-        supabase.from("profiles").select("id,full_name,created_at"),
+        supabase.from("profiles").select("id,full_name,created_at,master_percent"),
         supabase.from("user_roles").select("user_id,role"),
       ]);
       return (profiles ?? [])
