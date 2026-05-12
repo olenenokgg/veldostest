@@ -13,7 +13,10 @@ import { Route as TeamRouteImport } from './routes/team'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as RepairsRouteImport } from './routes/repairs'
 import { Route as RentalsRouteImport } from './routes/rentals'
+import { Route as MyBookingsRouteImport } from './routes/my-bookings'
 import { Route as CustomersRouteImport } from './routes/customers'
+import { Route as BookingsRouteImport } from './routes/bookings'
+import { Route as BookRouteImport } from './routes/book'
 import { Route as BikesRouteImport } from './routes/bikes'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
@@ -38,9 +41,24 @@ const RentalsRoute = RentalsRouteImport.update({
   path: '/rentals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyBookingsRoute = MyBookingsRouteImport.update({
+  id: '/my-bookings',
+  path: '/my-bookings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomersRoute = CustomersRouteImport.update({
   id: '/customers',
   path: '/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookingsRoute = BookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookRoute = BookRouteImport.update({
+  id: '/book',
+  path: '/book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BikesRoute = BikesRouteImport.update({
@@ -63,7 +81,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bikes': typeof BikesRoute
+  '/book': typeof BookRoute
+  '/bookings': typeof BookingsRoute
   '/customers': typeof CustomersRoute
+  '/my-bookings': typeof MyBookingsRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/shop': typeof ShopRoute
@@ -73,7 +94,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bikes': typeof BikesRoute
+  '/book': typeof BookRoute
+  '/bookings': typeof BookingsRoute
   '/customers': typeof CustomersRoute
+  '/my-bookings': typeof MyBookingsRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/shop': typeof ShopRoute
@@ -84,7 +108,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/bikes': typeof BikesRoute
+  '/book': typeof BookRoute
+  '/bookings': typeof BookingsRoute
   '/customers': typeof CustomersRoute
+  '/my-bookings': typeof MyBookingsRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/shop': typeof ShopRoute
@@ -96,7 +123,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/bikes'
+    | '/book'
+    | '/bookings'
     | '/customers'
+    | '/my-bookings'
     | '/rentals'
     | '/repairs'
     | '/shop'
@@ -106,7 +136,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/bikes'
+    | '/book'
+    | '/bookings'
     | '/customers'
+    | '/my-bookings'
     | '/rentals'
     | '/repairs'
     | '/shop'
@@ -116,7 +149,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/bikes'
+    | '/book'
+    | '/bookings'
     | '/customers'
+    | '/my-bookings'
     | '/rentals'
     | '/repairs'
     | '/shop'
@@ -127,7 +163,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   BikesRoute: typeof BikesRoute
+  BookRoute: typeof BookRoute
+  BookingsRoute: typeof BookingsRoute
   CustomersRoute: typeof CustomersRoute
+  MyBookingsRoute: typeof MyBookingsRoute
   RentalsRoute: typeof RentalsRoute
   RepairsRoute: typeof RepairsRoute
   ShopRoute: typeof ShopRoute
@@ -164,11 +203,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RentalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my-bookings': {
+      id: '/my-bookings'
+      path: '/my-bookings'
+      fullPath: '/my-bookings'
+      preLoaderRoute: typeof MyBookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customers': {
       id: '/customers'
       path: '/customers'
       fullPath: '/customers'
       preLoaderRoute: typeof CustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bookings': {
+      id: '/bookings'
+      path: '/bookings'
+      fullPath: '/bookings'
+      preLoaderRoute: typeof BookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book': {
+      id: '/book'
+      path: '/book'
+      fullPath: '/book'
+      preLoaderRoute: typeof BookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bikes': {
@@ -199,7 +259,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   BikesRoute: BikesRoute,
+  BookRoute: BookRoute,
+  BookingsRoute: BookingsRoute,
   CustomersRoute: CustomersRoute,
+  MyBookingsRoute: MyBookingsRoute,
   RentalsRoute: RentalsRoute,
   RepairsRoute: RepairsRoute,
   ShopRoute: ShopRoute,
@@ -208,3 +271,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

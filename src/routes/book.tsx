@@ -1,0 +1,116 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { ClientShell } from "@/components/client-shell";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Bike } from "lucide-react";
+import { fmtMoney, periodDays, periodLabel } from "@/lib/format";
+import { PaymentDialog } from "@/components/payment-dialog";
+import { useAuth } from "@/lib/auth";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/book")({ component: () => <ClientShell><BookPage /></ClientShell> });
+
+const PERIODS = ["week_1", "week_2", "month_1"] as const;
+type Period = typeof PERIODS[number];
+
+const priceFor = (b: any, p: Period) =>
+  Number(p === "week_1" ? b.price_week_1 : p === "week_2" ? b.price_week_2 : b.price_month_1) || 0;
+
+function BookPage() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const [selected, setSelected] = useState<{ bike: any; period: Period } | null>(null);
+  const [periods, setPeriods] = useState<Record<string, Period>>({});
+
+  const { data: bikes } = useQuery({
+    queryKey: ["bikes-available-public"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("bikes").select("*").eq("status", "available").order("model");
+      if (error) throw error; return data;
+    },
+  });
+
+  const handlePaid = async () => {
+    if (!selected || !user) return;
+    const period = selected.period;
+    const total = priceFor(selected.bike, period);
+    const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
+    const { error } = await supabase.from("bookings").insert({
+      user_id: user.id, bike_id: selected.bike.id, period: period as any,
+      end_date: end, total, status: "paid",
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Велосипед забронирован и оплачен!");
+    qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
+    qc.invalidateQueries({ queryKey: ["my-bookings"] });
+    setSelected(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Забронировать велосипед</h1>
+        <p className="text-muted-foreground mt-1">Выберите модель, период и оплатите онлайн</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {(bikes ?? []).map((b: any) => {
+          const p = periods[b.id] ?? "week_1";
+          const total = priceFor(b, p);
+          return (
+            <Card key={b.id} className="flex flex-col">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2"><Bike className="h-5 w-5 text-primary" /> {b.model}</CardTitle>
+                  <Badge variant="secondary">Доступен</Badge>
+                </div>
+                <CardDescription>{b.serial_number ?? ""}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 flex-1 flex flex-col">
+                <div className="text-sm space-y-1 text-muted-foreground">
+                  <div className="flex justify-between"><span>1 неделя</span><span>{fmtMoney(b.price_week_1)}</span></div>
+                  <div className="flex justify-between"><span>2 недели</span><span>{fmtMoney(b.price_week_2)}</span></div>
+                  <div className="flex justify-between"><span>1 месяц</span><span>{fmtMoney(b.price_month_1)}</span></div>
+                </div>
+                <div className="space-y-2 mt-auto">
+                  <Select value={p} onValueChange={(v) => setPeriods((s) => ({ ...s, [b.id]: v as Period }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {PERIODS.map((x) => <SelectItem key={x} value={x}>{periodLabel(x)} — {fmtMoney(priceFor(b, x))}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Итого:</span>
+                    <span className="text-lg font-bold">{fmtMoney(total)}</span>
+                  </div>
+                  <Button className="w-full" disabled={total <= 0} onClick={() => setSelected({ bike: b, period: p })}>
+                    {total <= 0 ? "Цена не задана" : "Забронировать и оплатить"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+        {(bikes ?? []).length === 0 && (
+          <p className="text-muted-foreground col-span-full text-center py-12">Сейчас нет доступных велосипедов</p>
+        )}
+      </div>
+
+      {selected && (
+        <PaymentDialog
+          open={!!selected}
+          onOpenChange={(v) => !v && setSelected(null)}
+          amount={priceFor(selected.bike, selected.period)}
+          title={`${selected.bike.model} · ${periodLabel(selected.period)}`}
+          onPaid={handlePaid}
+        />
+      )}
+    </div>
+  );
+}
