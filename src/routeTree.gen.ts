@@ -16,6 +16,7 @@ import { Route as RentalsRouteImport } from './routes/rentals'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MyBookingsRouteImport } from './routes/my-bookings'
 import { Route as CustomersRouteImport } from './routes/customers'
+import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as BookingsRouteImport } from './routes/bookings'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as BikesRouteImport } from './routes/bikes'
@@ -58,6 +59,11 @@ const CustomersRoute = CustomersRouteImport.update({
   path: '/customers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatalogRoute = CatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BookingsRoute = BookingsRouteImport.update({
   id: '/bookings',
   path: '/bookings',
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/bikes': typeof BikesRoute
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
+  '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
@@ -111,6 +118,7 @@ export interface FileRoutesByTo {
   '/bikes': typeof BikesRoute
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
+  '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
@@ -127,6 +135,7 @@ export interface FileRoutesById {
   '/bikes': typeof BikesRoute
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
+  '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
@@ -144,6 +153,7 @@ export interface FileRouteTypes {
     | '/bikes'
     | '/book'
     | '/bookings'
+    | '/catalog'
     | '/customers'
     | '/my-bookings'
     | '/profile'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/bikes'
     | '/book'
     | '/bookings'
+    | '/catalog'
     | '/customers'
     | '/my-bookings'
     | '/profile'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/bikes'
     | '/book'
     | '/bookings'
+    | '/catalog'
     | '/customers'
     | '/my-bookings'
     | '/profile'
@@ -190,6 +202,7 @@ export interface RootRouteChildren {
   BikesRoute: typeof BikesRoute
   BookRoute: typeof BookRoute
   BookingsRoute: typeof BookingsRoute
+  CatalogRoute: typeof CatalogRoute
   CustomersRoute: typeof CustomersRoute
   MyBookingsRoute: typeof MyBookingsRoute
   ProfileRoute: typeof ProfileRoute
@@ -250,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catalog': {
+      id: '/catalog'
+      path: '/catalog'
+      fullPath: '/catalog'
+      preLoaderRoute: typeof CatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bookings': {
       id: '/bookings'
       path: '/bookings'
@@ -302,6 +322,7 @@ const rootRouteChildren: RootRouteChildren = {
   BikesRoute: BikesRoute,
   BookRoute: BookRoute,
   BookingsRoute: BookingsRoute,
+  CatalogRoute: CatalogRoute,
   CustomersRoute: CustomersRoute,
   MyBookingsRoute: MyBookingsRoute,
   ProfileRoute: ProfileRoute,

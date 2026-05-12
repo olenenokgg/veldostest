@@ -5,7 +5,7 @@ import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield
 import { Button } from "@/components/ui/button";
 
 const items = [
-  { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager", "repair_master"] },
+  { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager"] },
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bookings", label: "Бронирования", icon: Calendar, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
@@ -14,7 +14,7 @@ const items = [
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
   { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner"] },
-  { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager", "repair_master"] },
+  { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager"] },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -26,7 +26,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!loading && !user) nav({ to: "/auth" });
     // Клиент (без ролей сотрудника) направляется в клиентский портал
     else if (!loading && user && roles.length === 0) nav({ to: "/book" });
-  }, [loading, user, roles, nav]);
+    // Мастер по ремонту видит только раздел ремонтов
+    else if (!loading && user && roles.length > 0 && !roles.includes("owner") && !roles.includes("manager") && roles.includes("repair_master") && loc.pathname !== "/repairs") {
+      nav({ to: "/repairs" });
+    }
+  }, [loading, user, roles, nav, loc.pathname]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
   if (!user) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление…</div>;
