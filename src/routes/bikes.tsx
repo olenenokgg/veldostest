@@ -10,17 +10,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { bikeStatusLabel } from "@/lib/format";
+import { bikeStatusLabel, fmtMoney } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
 
 function BikesPage() {
   const qc = useQueryClient();
+  const { isOwner } = useAuth();
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
+  const [pw1, setPw1] = useState(""); const [pw2, setPw2] = useState(""); const [pm1, setPm1] = useState("");
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes"],
@@ -32,11 +35,22 @@ function BikesPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from("bikes").insert({ model, serial_number: serial || null });
+    const { error } = await supabase.from("bikes").insert({
+      model, serial_number: serial || null,
+      price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
+    });
     if (error) return toast.error(error.message);
-    setOpen(false); setModel(""); setSerial("");
+    setOpen(false); setModel(""); setSerial(""); setPw1(""); setPw2(""); setPm1("");
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Добавлено");
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Удалить велосипед?")) return;
+    const { error } = await supabase.from("bikes").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["bikes"] });
+    toast.success("Удалено");
   };
 
   const variant = (s: string) =>
@@ -53,9 +67,14 @@ function BikesPage() {
           <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={submit} className="space-y-3">
               <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
               <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-2"><Label>1 неделя, ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} required /></div>
+                <div className="space-y-2"><Label>2 недели, ₽</Label><Input type="number" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></div>
+                <div className="space-y-2"><Label>1 месяц, ₽</Label><Input type="number" value={pm1} onChange={(e) => setPm1(e.target.value)} required /></div>
+              </div>
               <Button type="submit" className="w-full">Сохранить</Button>
             </form>
           </DialogContent>
@@ -66,17 +85,28 @@ function BikesPage() {
         <CardContent className="p-0">
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Модель</TableHead><TableHead>Серийный №</TableHead><TableHead>Статус</TableHead>
+              <TableHead>Модель</TableHead><TableHead>Серийный №</TableHead>
+              <TableHead>1 нед.</TableHead><TableHead>2 нед.</TableHead><TableHead>1 мес.</TableHead>
+              <TableHead>Статус</TableHead>
+              {isOwner && <TableHead></TableHead>}
             </TableRow></TableHeader>
             <TableBody>
               {(bikes ?? []).map((b: any) => (
                 <TableRow key={b.id}>
                   <TableCell className="font-medium">{b.model}</TableCell>
                   <TableCell className="text-muted-foreground">{b.serial_number ?? "—"}</TableCell>
+                  <TableCell>{fmtMoney(b.price_week_1)}</TableCell>
+                  <TableCell>{fmtMoney(b.price_week_2)}</TableCell>
+                  <TableCell>{fmtMoney(b.price_month_1)}</TableCell>
                   <TableCell><Badge variant={variant(b.status) as any}>{bikeStatusLabel(b.status)}</Badge></TableCell>
+                  {isOwner && (
+                    <TableCell className="text-right">
+                      <Button size="icon" variant="ghost" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
-              {(bikes ?? []).length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground py-8">Парк пуст</TableCell></TableRow>}
+              {(bikes ?? []).length === 0 && <TableRow><TableCell colSpan={isOwner ? 7 : 6} className="text-center text-muted-foreground py-8">Парк пуст</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
