@@ -76,7 +76,7 @@ function Dashboard() {
           <StatCard label="Сегодня" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} hint="доход с аренды" />
           <StatCard label="За 7 дней" value={fmtMoney(stats?.rentals7)} icon={KeyRound} hint="доход с аренды" />
           <StatCard label="За 30 дней" value={fmtMoney((stats?.rentals30 ?? 0) + (stats?.sales30 ?? 0))} icon={TrendingUp} hint="общий оборот" />
-          <StatCard label="Прибыль ремонтов" value={fmtMoney(stats?.repairs30)} icon={Wrench} hint="за 30 дней" />
+          <StatCard label="Прибыль ремонтов" value={fmtMoney(stats?.repairsProfit)} icon={Wrench} hint="за 30 дней" />
         </div>
       )}
 
