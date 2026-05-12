@@ -99,3 +99,13 @@ function TeamPage() {
     </div>
   );
 }
+
+function BalanceEditor({ value, onSave }: { value: number; onSave: (v: string) => void }) {
+  const [val, setVal] = useState(String(value));
+  return (
+    <div className="flex items-center gap-2">
+      <Input type="number" value={val} onChange={(e) => setVal(e.target.value)} className="w-28" />
+      <Button size="sm" variant="outline" onClick={() => onSave(val)}>{fmtMoney(Number(val) || 0)}</Button>
+    </div>
+  );
+}
