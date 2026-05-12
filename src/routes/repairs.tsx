@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDate } from "@/lib/format";
-import { Plus, Check } from "lucide-react";
+import { Plus, Check, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/repairs")({ component: () => <AppShell><RepairsPage /></AppShell> });
@@ -40,6 +40,14 @@ function RepairsPage() {
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["repairs"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     toast.success("Ремонт завершён");
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Удалить запись о ремонте?")) return;
+    const { error } = await supabase.from("repairs").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Удалено");
   };
 
   return (
@@ -81,9 +89,12 @@ function RepairsPage() {
                   <TableCell>
                     {r.status === "completed" ? <Badge variant="secondary">Готово</Badge> : <Badge>В работе</Badge>}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right space-x-1">
                     {r.status !== "completed" && (isOwner || isManager || r.master_id === user?.id) && (
                       <Button size="sm" variant="outline" onClick={() => complete(r.id)}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                    )}
+                    {isOwner && (
+                      <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
                   </TableCell>
                 </TableRow>

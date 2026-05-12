@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney } from "@/lib/format";
-import { Plus, ShoppingCart } from "lucide-react";
+import { Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 
@@ -67,10 +67,19 @@ function ShopPage() {
                   <TableCell>
                     <Badge variant={p.stock === 0 ? "destructive" : p.stock <= 3 ? "outline" : "secondary"}>{p.stock} шт.</Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right space-x-1">
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
+                    {isOwner && (
+                      <Button size="icon" variant="ghost" onClick={async () => {
+                        if (!confirm("Удалить товар?")) return;
+                        const { error } = await supabase.from("products").delete().eq("id", p.id);
+                        if (error) return toast.error(error.message);
+                        qc.invalidateQueries({ queryKey: ["products"] });
+                        toast.success("Удалено");
+                      }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
