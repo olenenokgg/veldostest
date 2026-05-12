@@ -63,7 +63,7 @@ function ReportsPage() {
           .select("id,amount_paid,created_at,status")
           .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("repairs")
-          .select("id,parts_cost,labor_cost,created_at")
+          .select("id,parts_cost,labor_cost,created_at,master_id")
           .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("products").select("id,name,sku,stock,price,cost").order("name"),
       ]);
@@ -75,6 +75,17 @@ function ReportsPage() {
       const rentalsTotal = (rentals.data ?? []).reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0), 0);
       const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.parts_cost || 0), 0);
+
+      // Master payouts: fetch percent per master and sum labor_cost * percent / 100
+      const masterIds = Array.from(new Set((repairs.data ?? []).map((r: any) => r.master_id).filter(Boolean)));
+      let percentMap: Record<string, number> = {};
+      if (masterIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
+        percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
+      }
+      const masterPayouts = (repairs.data ?? []).reduce(
+        (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
+      );
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
