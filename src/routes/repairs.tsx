@@ -214,7 +214,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
-      {isOwner && (
+      {needPickMaster && (
         <div className="space-y-2">
           <Label>Мастер</Label>
           <Select value={masterId} onValueChange={setMasterId}>
