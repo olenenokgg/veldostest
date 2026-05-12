@@ -112,7 +112,8 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user, isOwner } = useAuth();
+  const { user, isOwner, isManager } = useAuth();
+  const needPickMaster = isOwner || isManager;
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
