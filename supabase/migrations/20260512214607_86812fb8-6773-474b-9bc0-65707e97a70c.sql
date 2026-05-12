@@ -1,0 +1,2 @@
+CREATE POLICY "manager create repairs" ON public.repairs FOR INSERT TO authenticated WITH CHECK (has_role(auth.uid(), 'manager'::app_role));
+CREATE POLICY "manager update repairs" ON public.repairs FOR UPDATE TO authenticated USING (has_role(auth.uid(), 'manager'::app_role));
