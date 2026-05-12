@@ -1,7 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bike, Calendar, LogOut } from "lucide-react";
+import { Bike, Calendar, LogOut, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ClientShell({ children }: { children: ReactNode }) {
