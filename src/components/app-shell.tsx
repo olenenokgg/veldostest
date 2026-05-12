@@ -26,7 +26,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!loading && !user) nav({ to: "/auth" });
     // Клиент (без ролей сотрудника) направляется в клиентский портал
     else if (!loading && user && roles.length === 0) nav({ to: "/book" });
-  }, [loading, user, roles, nav]);
+    // Мастер по ремонту видит только раздел ремонтов
+    else if (!loading && user && roles.length > 0 && !roles.includes("owner") && !roles.includes("manager") && roles.includes("repair_master") && loc.pathname !== "/repairs") {
+      nav({ to: "/repairs" });
+    }
+  }, [loading, user, roles, nav, loc.pathname]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
   if (!user) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление…</div>;
