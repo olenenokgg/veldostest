@@ -95,8 +95,8 @@ function RentalsPage() {
                 return (
                   <TableRow key={r.id}>
                     <TableCell>
-                      <div className="font-medium">{r.customer?.full_name}</div>
-                      <div className="text-xs text-muted-foreground">{r.customer?.phone}</div>
+                      <div className="font-medium">{r.customer?.full_name ?? r.profile?.full_name ?? "Клиент"}</div>
+                      <div className="text-xs text-muted-foreground">{r.customer?.phone ?? (r.user_id ? "онлайн-бронь" : "")}</div>
                     </TableCell>
                     <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
                     <TableCell>{periodLabel(r.period)}</TableCell>
