@@ -1,6 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, roles, signOut } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  useRealtimeSync();
 
   useEffect(() => {
     if (!loading && !user) nav({ to: "/auth" });

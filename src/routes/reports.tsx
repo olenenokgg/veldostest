@@ -11,8 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { Download, FileText } from "lucide-react";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reports")({
@@ -60,8 +58,7 @@ function ReportsPage() {
       const [sales, rentals, repairs, products] = await Promise.all([
         supabase.from("product_sales")
           .select("id,quantity,unit_price,total,created_at,product:products(name,cost)")
-          .gte("created_at", fromIso).lte("created_at", toIso)
-          .order("created_at", { ascending: false }),
+          .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("rentals")
           .select("id,amount_paid,created_at,status")
           .gte("created_at", fromIso).lte("created_at", toIso),
@@ -79,15 +76,13 @@ function ReportsPage() {
       const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0), 0);
       const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.parts_cost || 0), 0);
 
-      // aggregate per product
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
-        const id = s.product?.name ?? "—";
-        const key = id;
-        if (!perProduct[key]) perProduct[key] = { name: id, qty: 0, revenue: 0, cost: 0 };
-        perProduct[key].qty += Number(s.quantity || 0);
-        perProduct[key].revenue += Number(s.total || 0);
-        perProduct[key].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
+        const name = s.product?.name ?? "—";
+        if (!perProduct[name]) perProduct[name] = { name, qty: 0, revenue: 0, cost: 0 };
+        perProduct[name].qty += Number(s.quantity || 0);
+        perProduct[name].revenue += Number(s.total || 0);
+        perProduct[name].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
       }
 
       return {
@@ -109,64 +104,101 @@ function ReportsPage() {
   const fmtRange = () =>
     `${range.from.toLocaleDateString("ru-RU")} — ${range.to.toLocaleDateString("ru-RU")}`;
 
-  const exportPDF = () => {
+  const exportPDF = async () => {
     if (!data) return;
     try {
-      const doc = new jsPDF();
-      // jsPDF default font does not support cyrillic. Use a workaround: transliterate.
-      // Better: include Roboto font. To stay lightweight, we'll use built-in and translit.
-      const tr = (s: string) => translit(s);
-      doc.setFontSize(16);
-      doc.text(tr("Отчёт ВелоПрокат"), 14, 18);
-      doc.setFontSize(10);
-      doc.text(tr(`Период: ${presetLabel[preset]} (${fmtRange()})`), 14, 26);
-      doc.text(tr(`Сформирован: ${new Date().toLocaleString("ru-RU")}`), 14, 32);
+      const [{ default: pdfMake }, vfs] = await Promise.all([
+        import("pdfmake/build/pdfmake"),
+        import("pdfmake/build/vfs_fonts"),
+      ]);
+      // pdfmake's bundled Roboto supports Cyrillic out of the box.
+      (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
 
-      autoTable(doc, {
-        startY: 40,
-        head: [[tr("Показатель"), tr("Значение")]],
-        body: [
-          [tr("Продано единиц товара"), String(data.itemsSold)],
-          [tr("Кол-во продаж"), String(data.salesCount)],
-          [tr("Выручка с продаж"), fmtMoney(data.salesTotal)],
-          [tr("Себестоимость проданного"), fmtMoney(data.salesCost)],
-          [tr("Прибыль с продаж"), fmtMoney(data.salesTotal - data.salesCost)],
-          [tr("Кол-во аренд"), String(data.rentalsCount)],
-          [tr("Выручка с аренды"), fmtMoney(data.rentalsTotal)],
-          [tr("Кол-во ремонтов"), String(data.repairsCount)],
-          [tr("Выручка ремонтов (работа)"), fmtMoney(data.repairsRevenue)],
-          [tr("Запчасти (расход)"), fmtMoney(data.repairsParts)],
-          [tr("Итого выручка"), fmtMoney(data.salesTotal + data.rentalsTotal + data.repairsRevenue)],
-          [tr("Итого прибыль"), fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts)],
+      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts;
+      const totalRevenue = data.salesTotal + data.rentalsTotal + data.repairsRevenue;
+
+      const doc: any = {
+        info: { title: "Отчёт ВелоПрокат" },
+        pageMargins: [32, 40, 32, 40],
+        content: [
+          { text: "Отчёт ВелоПрокат", fontSize: 18, bold: true, margin: [0, 0, 0, 4] },
+          { text: `Период: ${presetLabel[preset]} (${fmtRange()})`, fontSize: 10, color: "#555" },
+          { text: `Сформирован: ${new Date().toLocaleString("ru-RU")}`, fontSize: 10, color: "#555", margin: [0, 0, 0, 12] },
+
+          { text: "Сводка", fontSize: 13, bold: true, margin: [0, 4, 0, 6] },
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [{ text: "Показатель", bold: true, fillColor: "#f0f0f0" }, { text: "Значение", bold: true, fillColor: "#f0f0f0" }],
+                ["Продано единиц товара", String(data.itemsSold)],
+                ["Количество продаж", String(data.salesCount)],
+                ["Выручка с продаж", fmtMoney(data.salesTotal)],
+                ["Себестоимость проданного", fmtMoney(data.salesCost)],
+                [{ text: "Прибыль с продаж", bold: true }, { text: fmtMoney(data.salesTotal - data.salesCost), bold: true }],
+                ["Количество аренд", String(data.rentalsCount)],
+                ["Выручка с аренды", fmtMoney(data.rentalsTotal)],
+                ["Количество ремонтов", String(data.repairsCount)],
+                ["Выручка ремонтов (работа)", fmtMoney(data.repairsRevenue)],
+                ["Запчасти (расход)", fmtMoney(data.repairsParts)],
+                [{ text: "Итого выручка", bold: true }, { text: fmtMoney(totalRevenue), bold: true }],
+                [{ text: "Итого прибыль", bold: true, color: "#0a7d2c" }, { text: fmtMoney(profit), bold: true, color: "#0a7d2c" }],
+              ],
+            },
+            layout: "lightHorizontalLines",
+            fontSize: 10,
+          },
+
+          { text: "Продажи по товарам", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
+          data.perProduct.length
+            ? {
+                table: {
+                  widths: ["*", "auto", "auto", "auto", "auto"],
+                  body: [
+                    [
+                      { text: "Товар", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Кол-во", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Выручка", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Себестоимость", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Прибыль", bold: true, fillColor: "#f0f0f0" },
+                    ],
+                    ...data.perProduct.map((p) => [
+                      p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
+                    ]),
+                  ],
+                },
+                layout: "lightHorizontalLines",
+                fontSize: 9,
+              }
+            : { text: "За выбранный период продаж не было.", italics: true, color: "#888", fontSize: 10 },
+
+          { text: "Остатки на складе", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
+          {
+            table: {
+              widths: ["*", "auto", "auto", "auto"],
+              body: [
+                [
+                  { text: "Товар", bold: true, fillColor: "#f0f0f0" },
+                  { text: "Артикул", bold: true, fillColor: "#f0f0f0" },
+                  { text: "Остаток", bold: true, fillColor: "#f0f0f0" },
+                  { text: "Цена", bold: true, fillColor: "#f0f0f0" },
+                ],
+                ...(data.products as any[]).map((p) => [
+                  p.name, p.sku ?? "—", String(p.stock), fmtMoney(p.price),
+                ]),
+              ],
+            },
+            layout: "lightHorizontalLines",
+            fontSize: 9,
+          },
         ],
-        styles: { fontSize: 10 },
-        headStyles: { fillColor: [33, 33, 33] },
-      });
+        defaultStyle: { font: "Roboto" },
+      };
 
-      if (data.perProduct.length) {
-        autoTable(doc, {
-          startY: (doc as any).lastAutoTable.finalY + 8,
-          head: [[tr("Товар"), tr("Кол-во"), tr("Выручка"), tr("Себестоимость"), tr("Прибыль")]],
-          body: data.perProduct.map((p) => [
-            tr(p.name), String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
-          ]),
-          styles: { fontSize: 9 },
-        });
-      }
-
-      autoTable(doc, {
-        startY: (doc as any).lastAutoTable.finalY + 8,
-        head: [[tr("Остатки на складе"), tr("Артикул"), tr("Остаток"), tr("Цена")]],
-        body: (data.products as any[]).map((p) => [
-          tr(p.name), tr(p.sku ?? "—"), String(p.stock), fmtMoney(p.price),
-        ]),
-        styles: { fontSize: 9 },
-      });
-
-      doc.save(`report_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`);
+      (pdfMake as any).createPdf(doc).download(`otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`);
       toast.success("Отчёт сохранён");
     } catch (e: any) {
-      toast.error(e.message);
+      toast.error(e.message ?? "Не удалось сформировать PDF");
     }
   };
 
@@ -222,7 +254,11 @@ function ReportsPage() {
           <Stat label="Ремонтов" value={String(data.repairsCount)} />
           <Stat label="Выручка ремонтов" value={fmtMoney(data.repairsRevenue)} />
           <Stat label="Запчасти (расход)" value={fmtMoney(data.repairsParts)} />
-          <Stat label="Итого прибыль" value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts)} highlight />
+          <Stat
+            label="Итого прибыль"
+            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts)}
+            highlight
+          />
         </div>
       )}
     </div>
@@ -238,19 +274,4 @@ function Stat({ label, value, highlight }: { label: string; value: string; highl
       </CardContent>
     </Card>
   );
-}
-
-// Cyrillic transliteration for jsPDF default fonts (which lack Cyrillic glyphs).
-const TR_MAP: Record<string, string> = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "yo", ж: "zh", з: "z", и: "i", й: "y",
-  к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f",
-  х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-};
-function translit(s: string): string {
-  return (s ?? "").split("").map((ch) => {
-    const lower = ch.toLowerCase();
-    const m = TR_MAP[lower];
-    if (m === undefined) return ch;
-    return ch === lower ? m : m.charAt(0).toUpperCase() + m.slice(1);
-  }).join("");
 }
