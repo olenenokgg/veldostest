@@ -5,7 +5,7 @@ import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield
 import { Button } from "@/components/ui/button";
 
 const items = [
-  { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager", "repair_master"] },
+  { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager"] },
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bookings", label: "Бронирования", icon: Calendar, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
