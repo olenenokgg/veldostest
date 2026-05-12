@@ -63,8 +63,9 @@ function ReportsPage() {
           .select("id,amount_paid,created_at,status")
           .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("repairs")
-          .select("id,parts_cost,labor_cost,parts_qty,created_at,master_id,product:products(name,cost)")
-          .gte("created_at", fromIso).lte("created_at", toIso),
+          .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,product:products(name,cost)")
+          .eq("status", "completed")
+          .gte("completed_at", fromIso).lte("completed_at", toIso),
         supabase.from("products").select("id,name,sku,stock,price,cost").order("name"),
       ]);
 
