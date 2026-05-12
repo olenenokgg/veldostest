@@ -1,5 +1,5 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const loc = useLocation();
 
+  useEffect(() => {
+    if (!loading && !user) nav({ to: "/auth" });
+  }, [loading, user, nav]);
+
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
-  if (!user) { nav({ to: "/auth" }); return null; }
+  if (!user) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление…</div>;
   if (roles.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
