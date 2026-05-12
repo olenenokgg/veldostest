@@ -71,6 +71,7 @@ function BikesPage() {
             <DialogContent>
               <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
               <form onSubmit={submit} className="space-y-3">
+                <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="bikes" /></div>
                 <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
                 <div className="space-y-2"><Label>Серийный номер</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
                 <div className="grid grid-cols-3 gap-3">
