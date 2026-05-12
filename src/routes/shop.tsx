@@ -107,17 +107,20 @@ function ShopPage() {
 
 function NewProductForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState(""); const [sku, setSku] = useState("");
-  const [price, setPrice] = useState(""); const [cost, setCost] = useState(""); const [stock, setStock] = useState("");
+  const [price, setPrice] = useState(""); const [cost, setCost] = useState (""); const [stock, setStock] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.from("products").insert({
-      name, sku: sku || null, price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      name, sku: sku || null, image_url: imageUrl,
+      price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
     });
     if (error) return toast.error(error.message);
     toast.success("Добавлено"); onDone();
   };
   return (
     <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
       <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>
