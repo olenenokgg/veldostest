@@ -22,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, roles, signOut } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  useRealtimeSync();
 
   useEffect(() => {
     if (!loading && !user) nav({ to: "/auth" });
