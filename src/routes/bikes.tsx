@@ -25,6 +25,7 @@ function BikesPage() {
   const [model, setModel] = useState("");
   const [serial, setSerial] = useState("");
   const [pw1, setPw1] = useState(""); const [pw2, setPw2] = useState(""); const [pm1, setPm1] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes"],
