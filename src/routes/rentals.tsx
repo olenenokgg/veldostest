@@ -31,7 +31,13 @@ function RentalsPage() {
         .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data;
+      const userIds = Array.from(new Set((data ?? []).map((r: any) => r.user_id).filter(Boolean)));
+      let profiles: Record<string, any> = {};
+      if (userIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", userIds);
+        profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
+      }
+      return (data ?? []).map((r: any) => ({ ...r, profile: r.user_id ? profiles[r.user_id] : null }));
     },
   });
 
@@ -89,8 +95,8 @@ function RentalsPage() {
                 return (
                   <TableRow key={r.id}>
                     <TableCell>
-                      <div className="font-medium">{r.customer?.full_name}</div>
-                      <div className="text-xs text-muted-foreground">{r.customer?.phone}</div>
+                      <div className="font-medium">{r.customer?.full_name ?? r.profile?.full_name ?? "Клиент"}</div>
+                      <div className="text-xs text-muted-foreground">{r.customer?.phone ?? (r.user_id ? "онлайн-бронь" : "")}</div>
                     </TableCell>
                     <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
                     <TableCell>{periodLabel(r.period)}</TableCell>

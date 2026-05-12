@@ -20,7 +20,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
   const items = [
     { to: "/catalog", label: "Каталог", icon: LayoutGrid },
     { to: "/book", label: "Забронировать", icon: Bike },
-    { to: "/my-bookings", label: "Мои бронирования", icon: Calendar },
+    { to: "/my-bookings", label: "Мои аренды", icon: Calendar },
     { to: "/profile", label: "Профиль", icon: UserCircle },
   ];
 

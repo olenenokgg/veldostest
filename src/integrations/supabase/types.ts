@@ -246,39 +246,42 @@ export type Database = {
           bike_id: string
           created_at: string
           created_by: string | null
-          customer_id: string
+          customer_id: string | null
           end_date: string
           id: string
           period: Database["public"]["Enums"]["rental_period"]
           returned_at: string | null
           start_date: string
           status: Database["public"]["Enums"]["rental_status"]
+          user_id: string | null
         }
         Insert: {
           amount_paid?: number
           bike_id: string
           created_at?: string
           created_by?: string | null
-          customer_id: string
+          customer_id?: string | null
           end_date: string
           id?: string
           period: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["rental_status"]
+          user_id?: string | null
         }
         Update: {
           amount_paid?: number
           bike_id?: string
           created_at?: string
           created_by?: string | null
-          customer_id?: string
+          customer_id?: string | null
           end_date?: string
           id?: string
           period?: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["rental_status"]
+          user_id?: string | null
         }
         Relationships: [
           {

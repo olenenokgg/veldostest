@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RepairsRouteImport } from './routes/repairs'
 import { Route as RentalsRouteImport } from './routes/rentals'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -33,6 +34,11 @@ const TeamRoute = TeamRouteImport.update({
 const ShopRoute = ShopRouteImport.update({
   id: '/shop',
   path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RepairsRoute = RepairsRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
+  '/reports': typeof ReportsRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
+  '/reports': typeof ReportsRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
+  '/reports': typeof ReportsRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/rentals'
     | '/repairs'
+    | '/reports'
     | '/shop'
     | '/team'
     | '/users/$userId'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/rentals'
     | '/repairs'
+    | '/reports'
     | '/shop'
     | '/team'
     | '/users/$userId'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/rentals'
     | '/repairs'
+    | '/reports'
     | '/shop'
     | '/team'
     | '/users/$userId'
@@ -220,6 +232,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   RentalsRoute: typeof RentalsRoute
   RepairsRoute: typeof RepairsRoute
+  ReportsRoute: typeof ReportsRoute
   ShopRoute: typeof ShopRoute
   TeamRoute: typeof TeamRoute
   UsersUserIdRoute: typeof UsersUserIdRoute
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/shop'
       fullPath: '/shop'
       preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/repairs': {
@@ -348,6 +368,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   RentalsRoute: RentalsRoute,
   RepairsRoute: RepairsRoute,
+  ReportsRoute: ReportsRoute,
   ShopRoute: ShopRoute,
   TeamRoute: TeamRoute,
   UsersUserIdRoute: UsersUserIdRoute,

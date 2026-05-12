@@ -8,21 +8,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 
-export const Route = createFileRoute("/my-bookings")({ component: () => <ClientShell><MyBookingsPage /></ClientShell> });
+export const Route = createFileRoute("/my-bookings")({ component: () => <ClientShell><MyRentalsPage /></ClientShell> });
 
-const STATUS: Record<string, { label: string; variant: any }> = {
-  pending: { label: "Ожидает оплаты", variant: "outline" },
-  paid: { label: "Оплачено", variant: "default" },
-  confirmed: { label: "Подтверждено", variant: "secondary" },
-  cancelled: { label: "Отменено", variant: "destructive" },
-};
-
-function MyBookingsPage() {
+function MyRentalsPage() {
   const { user } = useAuth();
   const { data } = useQuery({
-    queryKey: ["my-bookings"],
+    queryKey: ["my-rentals", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("bookings")
+      const { data } = await supabase.from("rentals")
         .select("*, bike:bikes(model,serial_number)")
         .eq("user_id", user!.id)
         .order("created_at", { ascending: false });
@@ -34,8 +27,8 @@ function MyBookingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Мои бронирования</h1>
-        <p className="text-muted-foreground mt-1">История ваших заказов</p>
+        <h1 className="text-3xl font-bold">Мои аренды</h1>
+        <p className="text-muted-foreground mt-1">История ваших аренд</p>
       </div>
       <Card>
         <CardContent className="p-0">
@@ -45,17 +38,24 @@ function MyBookingsPage() {
               <TableHead>Возврат до</TableHead><TableHead>Сумма</TableHead><TableHead>Статус</TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(data ?? []).map((b: any) => (
-                <TableRow key={b.id}>
-                  <TableCell className="font-medium">{b.bike?.model}<div className="text-xs text-muted-foreground">{b.bike?.serial_number}</div></TableCell>
-                  <TableCell>{periodLabel(b.period)}</TableCell>
-                  <TableCell>{fmtDateTime(b.end_date)}</TableCell>
-                  <TableCell>{fmtMoney(b.total)}</TableCell>
-                  <TableCell><Badge variant={STATUS[b.status]?.variant}>{STATUS[b.status]?.label ?? b.status}</Badge></TableCell>
-                </TableRow>
-              ))}
+              {(data ?? []).map((r: any) => {
+                const overdue = r.status === "active" && new Date(r.end_date) < new Date();
+                return (
+                  <TableRow key={r.id}>
+                    <TableCell className="font-medium">{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
+                    <TableCell>{periodLabel(r.period)}</TableCell>
+                    <TableCell>{fmtDateTime(r.end_date)}</TableCell>
+                    <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
+                    <TableCell>
+                      {r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
+                        : overdue ? <Badge variant="destructive">Просрочка</Badge>
+                        : <Badge>Активна</Badge>}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {(data ?? []).length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">У вас пока нет бронирований</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">У вас пока нет аренд</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
