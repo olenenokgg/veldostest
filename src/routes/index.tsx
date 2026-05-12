@@ -26,7 +26,7 @@ function Dashboard() {
         supabase.from("rentals").select("amount_paid").gte("created_at", start7),
         supabase.from("rentals").select("amount_paid").gte("created_at", start30),
         supabase.from("product_sales").select("total").gte("created_at", start30),
-        supabase.from("repairs").select("parts_cost,labor_cost").gte("created_at", start30),
+        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost)").gte("created_at", start30),
         supabase.from("rentals").select("id").eq("status", "active"),
         supabase.from("products").select("id,name,stock").lte("stock", 3).order("stock"),
         supabase.from("rentals")
@@ -35,12 +35,28 @@ function Dashboard() {
       ]);
 
       const sum = (rows: any[] | null, key: string) => (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0);
+
+      // Repair profit = parts charged - part cost from stock + labor*(1 - master%)
+      const repairsRows = repairs30.data ?? [];
+      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
+      let percentMap: Record<string, number> = {};
+      if (masterIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
+        percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
+      }
+      const repairsProfit = repairsRows.reduce((s, r: any) => {
+        const partCost = Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
+        const partsMargin = Number(r.parts_cost || 0) - partCost;
+        const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
+        return s + partsMargin + laborMargin;
+      }, 0);
+
       return {
         rentalsToday: sum(rentalsToday.data, "amount_paid"),
         rentals7: sum(rentals7.data, "amount_paid"),
         rentals30: sum(rentals30.data, "amount_paid"),
         sales30: sum(sales30.data, "total"),
-        repairs30: (repairs30.data ?? []).reduce((s, r: any) => s + Number(r.parts_cost) + Number(r.labor_cost), 0),
+        repairsProfit,
         activeRentals: activeRentals.data?.length ?? 0,
         lowStock: lowStock.data ?? [],
         upcoming: upcoming.data ?? [],
