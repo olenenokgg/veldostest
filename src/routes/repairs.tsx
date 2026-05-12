@@ -112,13 +112,14 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
   const [productId, setProductId] = useState<string>("__none");
   const [partsQty, setPartsQty] = useState("1");
   const [parts, setParts] = useState(""); const [labor, setLabor] = useState("");
+  const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [busy, setBusy] = useState(false);
 
   const { data: bikes } = useQuery({
@@ -129,6 +130,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { data: products } = useQuery({
     queryKey: ["products-for-repair"],
     queryFn: async () => (await supabase.from("products").select("id,name,price,cost,stock").order("name")).data ?? [],
+  });
+
+  const { data: masters } = useQuery({
+    queryKey: ["masters-list"],
+    enabled: isOwner,
+    queryFn: async () => {
+      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "repair_master");
+      const ids = (roles ?? []).map((r: any) => r.user_id);
+      if (!ids.length) return [];
+      const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", ids);
+      return profs ?? [];
+    },
   });
 
   const selectedProduct = (products ?? []).find((p: any) => p.id === productId);
@@ -153,7 +166,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         parts_qty: productId === "__none" ? 0 : qty,
         parts_cost: Number(parts) || 0,
         labor_cost: Number(labor) || 0,
-        master_id: user?.id,
+        master_id: isOwner ? (masterId || null) : user?.id,
       });
       if (error) throw error;
       toast.success("Добавлено"); onDone();
@@ -200,6 +213,19 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
+      {isOwner && (
+        <div className="space-y-2">
+          <Label>Мастер</Label>
+          <Select value={masterId} onValueChange={setMasterId}>
+            <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
+            <SelectContent>
+              {(masters ?? []).map((m: any) => (
+                <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
     </form>
   );
