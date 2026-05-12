@@ -38,11 +38,11 @@ function BikesPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.from("bikes").insert({
-      model, serial_number: serial || null,
+      model, serial_number: serial || null, image_url: imageUrl,
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
     });
     if (error) return toast.error(error.message);
-    setOpen(false); setModel(""); setSerial(""); setPw1(""); setPw2(""); setPm1("");
+    setOpen(false); setModel(""); setSerial(""); setPw1(""); setPw2(""); setPm1(""); setImageUrl(null);
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Добавлено");
   };
