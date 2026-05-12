@@ -1,7 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bike, Calendar, LogOut, UserCircle } from "lucide-react";
+import { Bike, Calendar, LogOut, UserCircle, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ClientShell({ children }: { children: ReactNode }) {
@@ -18,6 +18,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
   }
 
   const items = [
+    { to: "/catalog", label: "Каталог", icon: LayoutGrid },
     { to: "/book", label: "Забронировать", icon: Bike },
     { to: "/my-bookings", label: "Мои бронирования", icon: Calendar },
     { to: "/profile", label: "Профиль", icon: UserCircle },
