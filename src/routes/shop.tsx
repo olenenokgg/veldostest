@@ -61,7 +61,12 @@ function ShopPage() {
             <TableBody>
               {(products ?? []).map((p: any) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-medium">{p.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-3">
+                      {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
+                      <span>{p.name}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{p.sku ?? "—"}</TableCell>
                   {isOwner && <TableCell>{fmtMoney(p.cost)}</TableCell>}
                   <TableCell>{fmtMoney(p.price)}</TableCell>
