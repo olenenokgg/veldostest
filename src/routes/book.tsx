@@ -45,7 +45,7 @@ function BookPage() {
       user_id: user.id, bike_id: selected.bike.id, period: period as any,
       end_date: end, total, status: "paid",
     });
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("Велосипед забронирован и оплачен!");
     qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
     qc.invalidateQueries({ queryKey: ["my-bookings"] });
