@@ -58,13 +58,15 @@ function RepairsPage() {
           <h1 className="text-3xl font-bold">Ремонты</h1>
           <p className="text-muted-foreground mt-1">Учёт работ мастеров</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый ремонт</Button></DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Новая работа</DialogTitle></DialogHeader>
-            <NewRepairForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />
-          </DialogContent>
-        </Dialog>
+        {canCreate && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый ремонт</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новая работа</DialogTitle></DialogHeader>
+              <NewRepairForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       <Card>
