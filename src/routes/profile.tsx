@@ -8,7 +8,13 @@ import { ClientShell } from "@/components/client-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ShieldCheck, User as UserIcon, History } from "lucide-react";
+import { ShieldCheck, User as UserIcon, History, Wallet, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PaymentDialog } from "@/components/payment-dialog";
+import { useState } from "react";
+import { fmtMoney } from "@/lib/format";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/profile")({ component: ProfileGate });
 
