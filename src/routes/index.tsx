@@ -26,7 +26,7 @@ function Dashboard() {
         supabase.from("rentals").select("amount_paid").gte("created_at", start7),
         supabase.from("rentals").select("amount_paid").gte("created_at", start30),
         supabase.from("product_sales").select("total").gte("created_at", start30),
-        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost)").gte("created_at", start30),
+        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost)").eq("status", "completed").gte("completed_at", start30),
         supabase.from("rentals").select("id").eq("status", "active"),
         supabase.from("products").select("id,name,stock").lte("stock", 3).order("stock"),
         supabase.from("rentals")
