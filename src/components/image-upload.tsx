@@ -1,0 +1,70 @@
+import { useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Upload, X, ImageIcon } from "lucide-react";
+import { toast } from "sonner";
+
+export function ImageUpload({
+  value,
+  onChange,
+  folder = "misc",
+}: {
+  value: string | null | undefined;
+  onChange: (url: string | null) => void;
+  folder?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      const ext = file.name.split(".").pop() || "jpg";
+      const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: false });
+      if (error) throw error;
+      const { data } = supabase.storage.from("product-images").getPublicUrl(path);
+      onChange(data.publicUrl);
+      toast.success("Фото загружено");
+    } catch (e: any) {
+      toast.error(e.message ?? "Не удалось загрузить");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) upload(f);
+          e.target.value = "";
+        }}
+      />
+      {value ? (
+        <div className="relative inline-block">
+          <img src={value} alt="" className="h-32 w-32 rounded-md object-cover border" />
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-1"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : (
+        <div className="h-32 w-32 rounded-md border border-dashed flex items-center justify-center text-muted-foreground">
+          <ImageIcon className="h-8 w-8" />
+        </div>
+      )}
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+        <Upload className="h-4 w-4 mr-1" /> {busy ? "Загрузка..." : value ? "Заменить" : "Загрузить фото"}
+      </Button>
+    </div>
+  );
+}
