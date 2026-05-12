@@ -66,9 +66,11 @@ function ProfileGate() {
 function ProfilePage() {
   const { user, roles, loading } = useAuth();
   const nav = useNavigate();
+  const [topup, setTopup] = useState(false);
+  const [amount, setAmount] = useState("1000");
   useEffect(() => { if (!loading && !user) nav({ to: "/auth" }); }, [loading, user, nav]);
 
-  const { data: profile } = useQuery({
+  const { data: profile, refetch: refetchProfile } = useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -86,6 +88,16 @@ function ProfilePage() {
       return data ?? [];
     },
   });
+
+  const handleTopup = async () => {
+    const sum = Number(amount);
+    if (!sum || sum <= 0) return;
+    const newBalance = Number(profile?.balance ?? 0) + sum;
+    const { error } = await supabase.from("profiles").update({ balance: newBalance }).eq("id", user!.id);
+    if (error) return toast.error(error.message);
+    toast.success(`Баланс пополнен на ${fmtMoney(sum)}`);
+    refetchProfile();
+  };
 
   if (!user) return null;
 
