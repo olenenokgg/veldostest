@@ -98,7 +98,7 @@ function ReportsPage() {
       }
 
       return {
-        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts, masterPayouts,
+        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         perProduct: Object.values(perProduct),
         products: products.data ?? [],
         salesCount: salesRows.length,
