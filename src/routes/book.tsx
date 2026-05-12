@@ -36,22 +36,48 @@ function BookPage() {
     },
   });
 
-  const handlePaid = async () => {
-    if (!selected || !user) return;
+  const { data: profile, refetch: refetchProfile } = useQuery({
+    queryKey: ["profile", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data } = await supabase.from("profiles").select("balance").eq("id", user!.id).maybeSingle();
+      return data;
+    },
+  });
+
+  const createRental = async (total: number) => {
+    if (!selected || !user) return false;
     const period = selected.period;
-    const total = priceFor(selected.bike, period);
     const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
     const { error } = await supabase.from("rentals").insert({
       user_id: user.id, bike_id: selected.bike.id, period: period as any,
       end_date: end, amount_paid: total, status: "active",
     });
-    if (error) { toast.error(error.message); return; }
-    await supabase.from("bikes").update({ status: "rented" }).eq("id", selected.bike.id);
-    toast.success("Аренда оформлена и оплачена!");
+    if (error) { toast.error(error.message); return false; }
     qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
     qc.invalidateQueries({ queryKey: ["my-rentals"] });
     qc.invalidateQueries({ queryKey: ["rentals"] });
     setSelected(null);
+    return true;
+  };
+
+  const handlePaid = async () => {
+    if (!selected) return;
+    const total = priceFor(selected.bike, selected.period);
+    if (await createRental(total)) toast.success("Аренда оформлена и оплачена картой!");
+  };
+
+  const handlePaidWithBalance = async () => {
+    if (!selected || !user) return;
+    const total = priceFor(selected.bike, selected.period);
+    const current = Number(profile?.balance ?? 0);
+    if (current < total) { toast.error("Недостаточно средств на балансе"); return; }
+    const { error } = await supabase.from("profiles").update({ balance: current - total }).eq("id", user.id);
+    if (error) { toast.error(error.message); return; }
+    if (await createRental(total)) {
+      toast.success(`Аренда оплачена с баланса (${fmtMoney(total)})`);
+      refetchProfile();
+    }
   };
 
   return (
