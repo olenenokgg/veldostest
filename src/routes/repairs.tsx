@@ -213,6 +213,19 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
+      {isOwner && (
+        <div className="space-y-2">
+          <Label>Мастер</Label>
+          <Select value={masterId} onValueChange={setMasterId}>
+            <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
+            <SelectContent>
+              {(masters ?? []).map((m: any) => (
+                <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
     </form>
   );
