@@ -1,0 +1,105 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { AppShell } from "@/components/app-shell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+export const Route = createFileRoute("/activity")({ component: () => <AppShell><ActivityPage /></AppShell> });
+
+const ENTITY_LABEL: Record<string, string> = {
+  bikes: "Велосипед", bookings: "Бронирование", rentals: "Аренда",
+  repairs: "Ремонт", products: "Товар", customers: "Клиент", user_roles: "Роль",
+};
+const ACTION_LABEL: Record<string, string> = { INSERT: "Создание", UPDATE: "Изменение", DELETE: "Удаление" };
+
+function ActivityPage() {
+  const { isOwner, loading } = useAuth();
+  const nav = useNavigate();
+  const [userFilter, setUserFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>("all");
+
+  useEffect(() => { if (!loading && !isOwner) nav({ to: "/" }); }, [isOwner, loading, nav]);
+
+  const { data: logs } = useQuery({
+    queryKey: ["all-audit"],
+    enabled: !!isOwner,
+    queryFn: async () => {
+      const [{ data: l }, { data: profs }] = await Promise.all([
+        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500),
+        supabase.from("profiles").select("id,full_name"),
+      ]);
+      const map = new Map((profs ?? []).map((p) => [p.id, p.full_name as string | null]));
+      return (l ?? []).map((x: any) => ({ ...x, user_name: map.get(x.user_id) ?? null }));
+    },
+  });
+
+  const users = useMemo(() => {
+    const m = new Map<string, string>();
+    (logs ?? []).forEach((l: any) => { if (l.user_id) m.set(l.user_id, l.user_name ?? l.user_id.slice(0, 8)); });
+    return Array.from(m.entries());
+  }, [logs]);
+
+  const filtered = (logs ?? []).filter((l: any) =>
+    (userFilter === "all" || l.user_id === userFilter) &&
+    (entityFilter === "all" || l.entity === entityFilter)
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Журнал действий</h1>
+        <p className="text-muted-foreground mt-1">Все изменения, выполненные пользователями системы.</p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <Select value={userFilter} onValueChange={setUserFilter}>
+          <SelectTrigger className="w-64"><SelectValue placeholder="Пользователь" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Все пользователи</SelectItem>
+            {users.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={entityFilter} onValueChange={setEntityFilter}>
+          <SelectTrigger className="w-56"><SelectValue placeholder="Объект" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Все объекты</SelectItem>
+            {Object.entries(ENTITY_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>Дата</TableHead>
+              <TableHead>Пользователь</TableHead>
+              <TableHead>Действие</TableHead>
+              <TableHead>Объект</TableHead>
+              <TableHead>ID записи</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {filtered.length === 0 && (
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Записей нет</TableCell></TableRow>
+              )}
+              {filtered.map((l: any) => (
+                <TableRow key={l.id}>
+                  <TableCell className="text-sm whitespace-nowrap">{new Date(l.created_at).toLocaleString("ru-RU")}</TableCell>
+                  <TableCell>{l.user_name ?? <span className="text-muted-foreground font-mono text-xs">{l.user_id?.slice(0, 8) ?? "—"}</span>}</TableCell>
+                  <TableCell><Badge variant="outline">{ACTION_LABEL[l.action] ?? l.action}</Badge></TableCell>
+                  <TableCell>{ENTITY_LABEL[l.entity] ?? l.entity}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{l.entity_id?.slice(0, 8) ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
