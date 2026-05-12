@@ -68,6 +68,18 @@ function UserProfilePage() {
     qc.invalidateQueries({ queryKey: ["clients"] });
   };
 
+  const setRole = async (role: string) => {
+    await supabase.from("user_roles").delete().eq("user_id", userId);
+    if (role) {
+      const { error } = await supabase.from("user_roles").insert({ user_id: userId, role: role as any });
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Роль обновлена");
+    qc.invalidateQueries({ queryKey: ["user-profile", userId] });
+    qc.invalidateQueries({ queryKey: ["clients"] });
+    qc.invalidateQueries({ queryKey: ["team"] });
+  };
+
   if (!isOwner) return null;
   const isClient = (profile?.roles ?? []).length === 0;
 
