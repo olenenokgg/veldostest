@@ -266,9 +266,10 @@ function ReportsPage() {
           <Stat label="Ремонтов" value={String(data.repairsCount)} />
           <Stat label="Выручка ремонтов" value={fmtMoney(data.repairsRevenue)} />
           <Stat label="Запчасти (расход)" value={fmtMoney(data.repairsParts)} />
+          <Stat label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} />
           <Stat
             label="Итого прибыль"
-            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts)}
+            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts)}
             highlight
           />
         </div>
