@@ -321,6 +321,8 @@ export type Database = {
           labor_cost: number
           master_id: string | null
           parts_cost: number
+          parts_qty: number
+          product_id: string | null
           status: Database["public"]["Enums"]["repair_status"]
         }
         Insert: {
@@ -334,6 +336,8 @@ export type Database = {
           labor_cost?: number
           master_id?: string | null
           parts_cost?: number
+          parts_qty?: number
+          product_id?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
         }
         Update: {
@@ -347,6 +351,8 @@ export type Database = {
           labor_cost?: number
           master_id?: string | null
           parts_cost?: number
+          parts_qty?: number
+          product_id?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
         }
         Relationships: [
@@ -362,6 +368,13 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "repairs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]

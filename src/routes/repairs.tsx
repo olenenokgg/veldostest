@@ -116,6 +116,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [productId, setProductId] = useState<string>("__none");
+  const [partsQty, setPartsQty] = useState("1");
   const [parts, setParts] = useState(""); const [labor, setLabor] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -124,13 +126,33 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     queryFn: async () => (await supabase.from("bikes").select("id,model,serial_number").order("model")).data ?? [],
   });
 
+  const { data: products } = useQuery({
+    queryKey: ["products-for-repair"],
+    queryFn: async () => (await supabase.from("products").select("id,name,price,cost,stock").order("name")).data ?? [],
+  });
+
+  const selectedProduct = (products ?? []).find((p: any) => p.id === productId);
+
+  const onPickProduct = (id: string) => {
+    setProductId(id);
+    if (id !== "__none") {
+      const p = (products ?? []).find((x: any) => x.id === id);
+      if (p && !parts) setParts(String(Number(p.price) * (Number(partsQty) || 1)));
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
     try {
+      const qty = Math.max(1, Number(partsQty) || 1);
       const { error } = await supabase.from("repairs").insert({
         bike_id: bikeId === "__external" ? null : bikeId,
         bike_label: bikeId === "__external" ? bikeLabel : null,
-        description, parts_cost: Number(parts) || 0, labor_cost: Number(labor) || 0,
+        description,
+        product_id: productId === "__none" ? null : productId,
+        parts_qty: productId === "__none" ? 0 : qty,
+        parts_cost: Number(parts) || 0,
+        labor_cost: Number(labor) || 0,
         master_id: user?.id,
       });
       if (error) throw error;
@@ -154,8 +176,28 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Описание велосипеда / клиент</Label><Input value={bikeLabel} onChange={(e) => setBikeLabel(e.target.value)} /></div>
       )}
       <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={3} /></div>
+      <div className="space-y-2">
+        <Label>Деталь со склада</Label>
+        <Select value={productId} onValueChange={onPickProduct}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">Без детали</SelectItem>
+            {(products ?? []).map((p: any) => (
+              <SelectItem key={p.id} value={p.id} disabled={p.stock <= 0}>
+                {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {selectedProduct && (
+          <p className="text-xs text-muted-foreground">Себестоимость: {Number(selectedProduct.cost).toFixed(0)}₽ за шт.</p>
+        )}
+      </div>
+      {productId !== "__none" && (
+        <div className="space-y-2"><Label>Кол-во деталей</Label><Input type="number" min="1" value={partsQty} onChange={(e) => setPartsQty(e.target.value)} /></div>
+      )}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Стоимость деталей, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
