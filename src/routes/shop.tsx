@@ -162,3 +162,47 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
     </form>
   );
 }
+
+function EditProductButton({ product, onSaved }: { product: any; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(product.name);
+  const [sku, setSku] = useState(product.sku ?? "");
+  const [price, setPrice] = useState(String(product.price));
+  const [cost, setCost] = useState(String(product.cost));
+  const [stock, setStock] = useState(String(product.stock));
+  const [imageUrl, setImageUrl] = useState<string | null>(product.image_url ?? null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    const { error } = await supabase.from("products").update({
+      name, sku: sku || null, image_url: imageUrl,
+      price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+    }).eq("id", product.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Сохранено"); setOpen(false); onSaved();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="icon" variant="ghost"><Pencil className="h-4 w-4" /></Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Редактировать товар</DialogTitle></DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
+          <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Остаток</Label><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} required /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Себест.</Label><Input type="number" step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Цена</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
+          </div>
+          <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Сохранить"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
