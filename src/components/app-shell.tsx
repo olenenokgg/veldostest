@@ -1,7 +1,7 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, Calendar } from "lucide-react";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, Calendar, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const items = [
@@ -13,6 +13,7 @@ const items = [
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
+  { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager", "repair_master"] },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
