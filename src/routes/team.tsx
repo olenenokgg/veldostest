@@ -57,7 +57,7 @@ function TeamPage() {
       <Card>
         <CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Текущая роль</TableHead><TableHead>Изменить роль</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Текущая роль</TableHead><TableHead>Изменить роль</TableHead><TableHead>% мастера</TableHead></TableRow></TableHeader>
             <TableBody>
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
@@ -76,13 +76,38 @@ function TeamPage() {
                       </SelectContent>
                     </Select>
                   </TableCell>
+                  <TableCell>
+                    {m.roles.includes("repair_master") ? (
+                      <PercentEditor uid={m.id} initial={Number(m.master_percent ?? 0)} onSaved={() => qc.invalidateQueries({ queryKey: ["team"] })} />
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
                 </TableRow>
               ))}
-              {(members ?? []).length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground py-8">Сотрудников нет</TableCell></TableRow>}
+              {(members ?? []).length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">Сотрудников нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function PercentEditor({ uid, initial, onSaved }: { uid: string; initial: number; onSaved: () => void }) {
+  const [v, setV] = useState(String(initial));
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.from("profiles").update({ master_percent: Number(v) || 0 }).eq("id", uid);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Сохранено");
+    onSaved();
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <Input type="number" min="0" max="100" value={v} onChange={(e) => setV(e.target.value)} className="w-20" />
+      <span className="text-muted-foreground">%</span>
+      <Button size="sm" variant="outline" onClick={save} disabled={busy || Number(v) === initial}>Сохранить</Button>
     </div>
   );
 }
