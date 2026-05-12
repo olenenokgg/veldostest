@@ -27,7 +27,7 @@ function TeamPage() {
     queryKey: ["team"],
     queryFn: async () => {
       const [{ data: profiles }, { data: roles }] = await Promise.all([
-        supabase.from("profiles").select("id,full_name,created_at"),
+        supabase.from("profiles").select("id,full_name,created_at,balance"),
         supabase.from("user_roles").select("user_id,role"),
       ]);
       return (profiles ?? []).map((p) => ({
@@ -36,6 +36,15 @@ function TeamPage() {
     },
     enabled: !!isOwner,
   });
+
+  const setBalance = async (uid: string, value: string) => {
+    const num = Number(value);
+    if (Number.isNaN(num)) return toast.error("Некорректная сумма");
+    const { error } = await supabase.from("profiles").update({ balance: num }).eq("id", uid);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["team"] });
+    toast.success("Баланс обновлён");
+  };
 
   const setRole = async (uid: string, role: string) => {
     await supabase.from("user_roles").delete().eq("user_id", uid);
