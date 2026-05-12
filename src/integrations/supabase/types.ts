@@ -221,16 +221,19 @@ export type Database = {
       }
       profiles: {
         Row: {
+          balance: number
           created_at: string
           full_name: string | null
           id: string
         }
         Insert: {
+          balance?: number
           created_at?: string
           full_name?: string | null
           id: string
         }
         Update: {
+          balance?: number
           created_at?: string
           full_name?: string | null
           id?: string

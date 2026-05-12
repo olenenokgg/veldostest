@@ -8,7 +8,13 @@ import { ClientShell } from "@/components/client-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ShieldCheck, User as UserIcon, History } from "lucide-react";
+import { ShieldCheck, User as UserIcon, History, Wallet, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PaymentDialog } from "@/components/payment-dialog";
+import { useState } from "react";
+import { fmtMoney } from "@/lib/format";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/profile")({ component: ProfileGate });
 
@@ -60,9 +66,11 @@ function ProfileGate() {
 function ProfilePage() {
   const { user, roles, loading } = useAuth();
   const nav = useNavigate();
+  const [topup, setTopup] = useState(false);
+  const [amount, setAmount] = useState("1000");
   useEffect(() => { if (!loading && !user) nav({ to: "/auth" }); }, [loading, user, nav]);
 
-  const { data: profile } = useQuery({
+  const { data: profile, refetch: refetchProfile } = useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -80,6 +88,16 @@ function ProfilePage() {
       return data ?? [];
     },
   });
+
+  const handleTopup = async () => {
+    const sum = Number(amount);
+    if (!sum || sum <= 0) return;
+    const newBalance = Number(profile?.balance ?? 0) + sum;
+    const { error } = await supabase.from("profiles").update({ balance: newBalance }).eq("id", user!.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Баланс пополнен на ${fmtMoney(sum)}`);
+    refetchProfile();
+  };
 
   if (!user) return null;
 
@@ -118,6 +136,29 @@ function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Баланс</CardTitle></CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-4">
+          <div>
+            <div className="text-sm text-muted-foreground">Текущий баланс</div>
+            <div className="text-3xl font-bold">{fmtMoney(Number(profile?.balance ?? 0))}</div>
+          </div>
+          <div className="flex items-end gap-2 ml-auto">
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Сумма пополнения</label>
+              <Input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-36" />
+            </div>
+            <Button onClick={() => setTopup(true)}><Plus className="h-4 w-4 mr-1" /> Пополнить</Button>
+          </div>
+          <PaymentDialog
+            open={topup} onOpenChange={setTopup}
+            amount={Number(amount) || 0}
+            title={`Пополнение баланса на ${fmtMoney(Number(amount) || 0)}`}
+            onPaid={handleTopup}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><History className="h-4 w-4" /> История действий</CardTitle></CardHeader>
