@@ -78,13 +78,16 @@ function ShopPage() {
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
                     {isOwner && (
-                      <Button size="icon" variant="ghost" onClick={async () => {
-                        if (!confirm("Удалить товар?")) return;
-                        const { error } = await supabase.from("products").delete().eq("id", p.id);
-                        if (error) return toast.error(error.message);
-                        qc.invalidateQueries({ queryKey: ["products"] });
-                        toast.success("Удалено");
-                      }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      <>
+                        <EditProductButton product={p} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
+                        <Button size="icon" variant="ghost" onClick={async () => {
+                          if (!confirm("Удалить товар?")) return;
+                          const { error } = await supabase.from("products").delete().eq("id", p.id);
+                          if (error) return toast.error(error.message);
+                          qc.invalidateQueries({ queryKey: ["products"] });
+                          toast.success("Удалено");
+                        }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      </>
                     )}
                   </TableCell>
                 </TableRow>
