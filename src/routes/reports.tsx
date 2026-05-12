@@ -125,7 +125,7 @@ function ReportsPage() {
       // pdfmake's bundled Roboto supports Cyrillic out of the box.
       (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
 
-      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts;
+      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts;
       const totalRevenue = data.salesTotal + data.rentalsTotal + data.repairsRevenue;
 
       const doc: any = {
@@ -152,6 +152,7 @@ function ReportsPage() {
                 ["Количество ремонтов", String(data.repairsCount)],
                 ["Выручка ремонтов (работа)", fmtMoney(data.repairsRevenue)],
                 ["Запчасти (расход)", fmtMoney(data.repairsParts)],
+                ["Выплаты мастерам (% от работ)", fmtMoney(data.masterPayouts)],
                 [{ text: "Итого выручка", bold: true }, { text: fmtMoney(totalRevenue), bold: true }],
                 [{ text: "Итого прибыль", bold: true, color: "#0a7d2c" }, { text: fmtMoney(profit), bold: true, color: "#0a7d2c" }],
               ],
