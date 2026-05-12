@@ -41,14 +41,16 @@ function BookPage() {
     const period = selected.period;
     const total = priceFor(selected.bike, period);
     const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
-    const { error } = await supabase.from("bookings").insert({
+    const { error } = await supabase.from("rentals").insert({
       user_id: user.id, bike_id: selected.bike.id, period: period as any,
-      end_date: end, total, status: "paid",
+      end_date: end, amount_paid: total, status: "active",
     });
     if (error) { toast.error(error.message); return; }
-    toast.success("Велосипед забронирован и оплачен!");
+    await supabase.from("bikes").update({ status: "rented" }).eq("id", selected.bike.id);
+    toast.success("Аренда оформлена и оплачена!");
     qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
-    qc.invalidateQueries({ queryKey: ["my-bookings"] });
+    qc.invalidateQueries({ queryKey: ["my-rentals"] });
+    qc.invalidateQueries({ queryKey: ["rentals"] });
     setSelected(null);
   };
 
