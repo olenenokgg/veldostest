@@ -123,6 +123,22 @@ function UserProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Роль и полномочия</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="text-sm text-muted-foreground">Назначьте роль пользователю. Без роли пользователь является клиентом.</div>
+            <Select onValueChange={(v) => setRole(v === "none" ? "" : v)} value={profile?.roles?.[0] ?? "none"}>
+              <SelectTrigger className="md:w-72"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Клиент</SelectItem>
+                <SelectItem value="owner">Владелец</SelectItem>
+                <SelectItem value="manager">Менеджер</SelectItem>
+                <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
