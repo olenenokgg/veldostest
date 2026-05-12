@@ -8,8 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Wallet, History, User as UserIcon, Save } from "lucide-react";
+import { ArrowLeft, Wallet, History, User as UserIcon, Save, ShieldCheck } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
 import { toast } from "sonner";
 
@@ -67,6 +68,18 @@ function UserProfilePage() {
     qc.invalidateQueries({ queryKey: ["clients"] });
   };
 
+  const setRole = async (role: string) => {
+    await supabase.from("user_roles").delete().eq("user_id", userId);
+    if (role) {
+      const { error } = await supabase.from("user_roles").insert({ user_id: userId, role: role as any });
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Роль обновлена");
+    qc.invalidateQueries({ queryKey: ["user-profile", userId] });
+    qc.invalidateQueries({ queryKey: ["clients"] });
+    qc.invalidateQueries({ queryKey: ["team"] });
+  };
+
   if (!isOwner) return null;
   const isClient = (profile?.roles ?? []).length === 0;
 
@@ -108,6 +121,22 @@ function UserProfilePage() {
               </div>
               <Button onClick={saveBalance}><Save className="h-4 w-4 mr-1" /> Сохранить</Button>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Роль и полномочия</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="text-sm text-muted-foreground">Назначьте роль пользователю. Без роли пользователь является клиентом.</div>
+            <Select onValueChange={(v) => setRole(v === "none" ? "" : v)} value={profile?.roles?.[0] ?? "none"}>
+              <SelectTrigger className="md:w-72"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Клиент</SelectItem>
+                <SelectItem value="owner">Владелец</SelectItem>
+                <SelectItem value="manager">Менеджер</SelectItem>
+                <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
+              </SelectContent>
+            </Select>
           </CardContent>
         </Card>
       </div>
