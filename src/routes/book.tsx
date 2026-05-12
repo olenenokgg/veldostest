@@ -140,6 +140,8 @@ function BookPage() {
           amount={priceFor(selected.bike, selected.period)}
           title={`${selected.bike.model} · ${periodLabel(selected.period)}`}
           onPaid={handlePaid}
+          balance={Number(profile?.balance ?? 0)}
+          onPaidWithBalance={handlePaidWithBalance}
         />
       )}
     </div>
