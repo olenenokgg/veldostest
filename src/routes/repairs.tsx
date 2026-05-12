@@ -22,7 +22,7 @@ export const Route = createFileRoute("/repairs")({ component: () => <AppShell><R
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
-  const canCreate = isOwner || isMaster;
+  const canCreate = isOwner || isManager || isMaster;
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
