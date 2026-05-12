@@ -112,13 +112,14 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
   const [productId, setProductId] = useState<string>("__none");
   const [partsQty, setPartsQty] = useState("1");
   const [parts, setParts] = useState(""); const [labor, setLabor] = useState("");
+  const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [busy, setBusy] = useState(false);
 
   const { data: bikes } = useQuery({
@@ -129,6 +130,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { data: products } = useQuery({
     queryKey: ["products-for-repair"],
     queryFn: async () => (await supabase.from("products").select("id,name,price,cost,stock").order("name")).data ?? [],
+  });
+
+  const { data: masters } = useQuery({
+    queryKey: ["masters-list"],
+    enabled: isOwner,
+    queryFn: async () => {
+      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "repair_master");
+      const ids = (roles ?? []).map((r: any) => r.user_id);
+      if (!ids.length) return [];
+      const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", ids);
+      return profs ?? [];
+    },
   });
 
   const selectedProduct = (products ?? []).find((p: any) => p.id === productId);
