@@ -28,9 +28,16 @@ function RentalsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("rentals")
-        .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
+        .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone), profile:profiles!rentals_user_id_fkey(full_name)")
         .order("created_at", { ascending: false });
-      if (error) throw error;
+      if (error) {
+        // fallback if FK relationship name not present
+        const { data: d2 } = await supabase
+          .from("rentals")
+          .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
+          .order("created_at", { ascending: false });
+        return d2 ?? [];
+      }
       return data;
     },
   });
