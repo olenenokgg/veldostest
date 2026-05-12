@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays } from "@/lib/format";
-import { Plus, Check } from "lucide-react";
+import { Plus, Check, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 
@@ -43,6 +43,14 @@ function RentalsPage() {
     qc.invalidateQueries({ queryKey: ["bikes"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     toast.success("Велосипед возвращён");
+  };
+
+  const remove = async (id: string) => {
+    if (!confirm("Удалить аренду?")) return;
+    const { error } = await supabase.from("rentals").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+    toast.success("Удалено");
   };
 
   return (
@@ -93,11 +101,14 @@ function RentalsPage() {
                         : overdue ? <Badge variant="destructive">Просрочка</Badge>
                         : <Badge>Активна</Badge>}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right space-x-1">
                       {r.status === "active" && (
                         <Button size="sm" variant="outline" onClick={() => markReturned(r.id, r.bike_id)}>
                           <Check className="h-4 w-4 mr-1" /> Возврат
                         </Button>
+                      )}
+                      {isOwner && (
+                        <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                       )}
                     </TableCell>
                   </TableRow>

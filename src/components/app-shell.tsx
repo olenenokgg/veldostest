@@ -1,12 +1,13 @@
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield } from "lucide-react";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const items = [
   { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager", "repair_master"] },
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
+  { to: "/bookings", label: "Бронирования", icon: Calendar, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
   { to: "/shop", label: "Склад", icon: Package, roles: ["owner", "manager"] },
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
@@ -21,21 +22,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) nav({ to: "/auth" });
-  }, [loading, user, nav]);
+    // Клиент (без ролей сотрудника) направляется в клиентский портал
+    else if (!loading && user && roles.length === 0) nav({ to: "/book" });
+  }, [loading, user, roles, nav]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
   if (!user) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление…</div>;
-  if (roles.length === 0) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="max-w-md text-center space-y-4">
-          <h1 className="text-2xl font-semibold">Доступ ожидает подтверждения</h1>
-          <p className="text-muted-foreground">Владелец ещё не назначил вам роль. Обратитесь к администратору.</p>
-          <Button variant="outline" onClick={signOut}>Выйти</Button>
-        </div>
-      </div>
-    );
-  }
+  if (roles.length === 0) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление в клиентский кабинет…</div>;
 
   const visible = items.filter((i) => i.roles.some((r) => roles.includes(r as any)));
 

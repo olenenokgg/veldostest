@@ -20,6 +20,9 @@ export type Database = {
           id: string
           model: string
           notes: string | null
+          price_month_1: number
+          price_week_1: number
+          price_week_2: number
           serial_number: string | null
           status: Database["public"]["Enums"]["bike_status"]
         }
@@ -28,6 +31,9 @@ export type Database = {
           id?: string
           model: string
           notes?: string | null
+          price_month_1?: number
+          price_week_1?: number
+          price_week_2?: number
           serial_number?: string | null
           status?: Database["public"]["Enums"]["bike_status"]
         }
@@ -36,10 +42,60 @@ export type Database = {
           id?: string
           model?: string
           notes?: string | null
+          price_month_1?: number
+          price_week_1?: number
+          price_week_2?: number
           serial_number?: string | null
           status?: Database["public"]["Enums"]["bike_status"]
         }
         Relationships: []
+      }
+      bookings: {
+        Row: {
+          bike_id: string
+          created_at: string
+          end_date: string
+          id: string
+          paid_at: string | null
+          period: Database["public"]["Enums"]["rental_period"]
+          start_date: string
+          status: Database["public"]["Enums"]["booking_status"]
+          total: number
+          user_id: string
+        }
+        Insert: {
+          bike_id: string
+          created_at?: string
+          end_date: string
+          id?: string
+          paid_at?: string | null
+          period: Database["public"]["Enums"]["rental_period"]
+          start_date?: string
+          status?: Database["public"]["Enums"]["booking_status"]
+          total?: number
+          user_id: string
+        }
+        Update: {
+          bike_id?: string
+          created_at?: string
+          end_date?: string
+          id?: string
+          paid_at?: string | null
+          period?: Database["public"]["Enums"]["rental_period"]
+          start_date?: string
+          status?: Database["public"]["Enums"]["booking_status"]
+          total?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_bike_id_fkey"
+            columns: ["bike_id"]
+            isOneToOne: false
+            referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       customers: {
         Row: {
@@ -303,6 +359,7 @@ export type Database = {
     Enums: {
       app_role: "owner" | "manager" | "repair_master"
       bike_status: "available" | "rented" | "maintenance" | "retired"
+      booking_status: "pending" | "paid" | "cancelled" | "confirmed"
       rental_period: "week_1" | "week_2" | "month_1"
       rental_status: "active" | "returned" | "overdue"
       repair_status: "in_progress" | "completed"
@@ -435,6 +492,7 @@ export const Constants = {
     Enums: {
       app_role: ["owner", "manager", "repair_master"],
       bike_status: ["available", "rented", "maintenance", "retired"],
+      booking_status: ["pending", "paid", "cancelled", "confirmed"],
       rental_period: ["week_1", "week_2", "month_1"],
       rental_status: ["active", "returned", "overdue"],
       repair_status: ["in_progress", "completed"],
