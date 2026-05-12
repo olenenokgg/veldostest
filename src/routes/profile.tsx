@@ -94,7 +94,7 @@ function ProfilePage() {
     if (!sum || sum <= 0) return;
     const newBalance = Number(profile?.balance ?? 0) + sum;
     const { error } = await supabase.from("profiles").update({ balance: newBalance }).eq("id", user!.id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success(`Баланс пополнен на ${fmtMoney(sum)}`);
     refetchProfile();
   };
