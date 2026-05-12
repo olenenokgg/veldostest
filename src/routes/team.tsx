@@ -67,7 +67,7 @@ function TeamPage() {
       <Card>
         <CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Текущая роль</TableHead><TableHead>Изменить</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Текущая роль</TableHead><TableHead>Баланс</TableHead><TableHead>Изменить роль</TableHead></TableRow></TableHeader>
             <TableBody>
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
@@ -75,6 +75,9 @@ function TeamPage() {
                   <TableCell>
                     {m.roles.length === 0 ? <Badge variant="outline">Клиент</Badge>
                       : m.roles.map((r: string) => <Badge key={r} className="mr-1">{ROLE_LABEL[r]}</Badge>)}
+                  </TableCell>
+                  <TableCell>
+                    <BalanceEditor value={Number(m.balance ?? 0)} onSave={(v) => setBalance(m.id, v)} />
                   </TableCell>
                   <TableCell>
                     <Select onValueChange={(v) => setRole(m.id, v === "none" ? "" : v)} defaultValue={m.roles[0] ?? "none"}>
