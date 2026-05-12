@@ -166,7 +166,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         parts_qty: productId === "__none" ? 0 : qty,
         parts_cost: Number(parts) || 0,
         labor_cost: Number(labor) || 0,
-        master_id: user?.id,
+        master_id: isOwner ? (masterId || null) : user?.id,
       });
       if (error) throw error;
       toast.success("Добавлено"); onDone();
