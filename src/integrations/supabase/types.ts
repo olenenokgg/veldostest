@@ -225,18 +225,21 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          master_percent: number
         }
         Insert: {
           balance?: number
           created_at?: string
           full_name?: string | null
           id: string
+          master_percent?: number
         }
         Update: {
           balance?: number
           created_at?: string
           full_name?: string | null
           id?: string
+          master_percent?: number
         }
         Relationships: []
       }
