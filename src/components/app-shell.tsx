@@ -13,6 +13,7 @@ const items = [
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
+  { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager", "repair_master"] },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
