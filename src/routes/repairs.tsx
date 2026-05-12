@@ -154,7 +154,9 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   };
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
+    setBusy(true);
     try {
       const qty = Math.max(1, Number(partsQty) || 1);
       const { error } = await supabase.from("repairs").insert({
@@ -165,7 +167,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         parts_qty: productId === "__none" ? 0 : qty,
         parts_cost: Number(parts) || 0,
         labor_cost: Number(labor) || 0,
-        master_id: isOwner ? (masterId || null) : user?.id,
+        master_id: needPickMaster ? masterId : user?.id,
       });
       if (error) throw error;
       toast.success("Добавлено"); onDone();
