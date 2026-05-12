@@ -48,6 +48,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          image_url: string | null
           model: string
           notes: string | null
           price_month_1: number
@@ -59,6 +60,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          image_url?: string | null
           model: string
           notes?: string | null
           price_month_1?: number
@@ -70,6 +72,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          image_url?: string | null
           model?: string
           notes?: string | null
           price_month_1?: number
@@ -194,6 +197,7 @@ export type Database = {
           cost: number
           created_at: string
           id: string
+          image_url: string | null
           name: string
           price: number
           sku: string | null
@@ -203,6 +207,7 @@ export type Database = {
           cost?: number
           created_at?: string
           id?: string
+          image_url?: string | null
           name: string
           price?: number
           sku?: string | null
@@ -212,6 +217,7 @@ export type Database = {
           cost?: number
           created_at?: string
           id?: string
+          image_url?: string | null
           name?: string
           price?: number
           sku?: string | null
