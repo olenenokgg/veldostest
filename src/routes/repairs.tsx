@@ -22,7 +22,7 @@ export const Route = createFileRoute("/repairs")({ component: () => <AppShell><R
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
-  const canCreate = isOwner || isMaster;
+  const canCreate = isOwner || isManager || isMaster;
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
@@ -112,7 +112,8 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user, isOwner } = useAuth();
+  const { user, isOwner, isManager } = useAuth();
+  const needPickMaster = isOwner || isManager;
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
@@ -134,13 +135,11 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 
   const { data: masters } = useQuery({
     queryKey: ["masters-list"],
-    enabled: isOwner,
+    enabled: needPickMaster,
     queryFn: async () => {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "repair_master");
-      const ids = (roles ?? []).map((r: any) => r.user_id);
-      if (!ids.length) return [];
-      const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", ids);
-      return profs ?? [];
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -155,7 +154,9 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   };
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
+    setBusy(true);
     try {
       const qty = Math.max(1, Number(partsQty) || 1);
       const { error } = await supabase.from("repairs").insert({
@@ -166,7 +167,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         parts_qty: productId === "__none" ? 0 : qty,
         parts_cost: Number(parts) || 0,
         labor_cost: Number(labor) || 0,
-        master_id: isOwner ? (masterId || null) : user?.id,
+        master_id: needPickMaster ? masterId : user?.id,
       });
       if (error) throw error;
       toast.success("Добавлено"); onDone();
@@ -213,7 +214,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
-      {isOwner && (
+      {needPickMaster && (
         <div className="space-y-2">
           <Label>Мастер</Label>
           <Select value={masterId} onValueChange={setMasterId}>
