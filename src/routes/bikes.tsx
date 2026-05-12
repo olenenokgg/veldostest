@@ -14,6 +14,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { bikeStatusLabel, fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
 
