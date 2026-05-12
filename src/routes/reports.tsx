@@ -63,7 +63,7 @@ function ReportsPage() {
           .select("id,amount_paid,created_at,status")
           .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("repairs")
-          .select("id,parts_cost,labor_cost,created_at")
+          .select("id,parts_cost,labor_cost,created_at,master_id")
           .gte("created_at", fromIso).lte("created_at", toIso),
         supabase.from("products").select("id,name,sku,stock,price,cost").order("name"),
       ]);
@@ -76,6 +76,17 @@ function ReportsPage() {
       const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0), 0);
       const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.parts_cost || 0), 0);
 
+      // Master payouts: fetch percent per master and sum labor_cost * percent / 100
+      const masterIds = Array.from(new Set((repairs.data ?? []).map((r: any) => r.master_id).filter(Boolean)));
+      let percentMap: Record<string, number> = {};
+      if (masterIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
+        percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
+      }
+      const masterPayouts = (repairs.data ?? []).reduce(
+        (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
+      );
+
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
         const name = s.product?.name ?? "—";
@@ -86,7 +97,7 @@ function ReportsPage() {
       }
 
       return {
-        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts,
+        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts, masterPayouts,
         perProduct: Object.values(perProduct),
         products: products.data ?? [],
         salesCount: salesRows.length,
@@ -114,7 +125,7 @@ function ReportsPage() {
       // pdfmake's bundled Roboto supports Cyrillic out of the box.
       (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
 
-      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts;
+      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts;
       const totalRevenue = data.salesTotal + data.rentalsTotal + data.repairsRevenue;
 
       const doc: any = {
@@ -141,6 +152,7 @@ function ReportsPage() {
                 ["Количество ремонтов", String(data.repairsCount)],
                 ["Выручка ремонтов (работа)", fmtMoney(data.repairsRevenue)],
                 ["Запчасти (расход)", fmtMoney(data.repairsParts)],
+                ["Выплаты мастерам (% от работ)", fmtMoney(data.masterPayouts)],
                 [{ text: "Итого выручка", bold: true }, { text: fmtMoney(totalRevenue), bold: true }],
                 [{ text: "Итого прибыль", bold: true, color: "#0a7d2c" }, { text: fmtMoney(profit), bold: true, color: "#0a7d2c" }],
               ],
@@ -254,9 +266,10 @@ function ReportsPage() {
           <Stat label="Ремонтов" value={String(data.repairsCount)} />
           <Stat label="Выручка ремонтов" value={fmtMoney(data.repairsRevenue)} />
           <Stat label="Запчасти (расход)" value={fmtMoney(data.repairsParts)} />
+          <Stat label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} />
           <Stat
             label="Итого прибыль"
-            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts)}
+            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts)}
             highlight
           />
         </div>
