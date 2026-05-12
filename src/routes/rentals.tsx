@@ -28,17 +28,16 @@ function RentalsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("rentals")
-        .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone), profile:profiles!rentals_user_id_fkey(full_name)")
+        .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
-      if (error) {
-        // fallback if FK relationship name not present
-        const { data: d2 } = await supabase
-          .from("rentals")
-          .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
-          .order("created_at", { ascending: false });
-        return d2 ?? [];
+      if (error) throw error;
+      const userIds = Array.from(new Set((data ?? []).map((r: any) => r.user_id).filter(Boolean)));
+      let profiles: Record<string, any> = {};
+      if (userIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", userIds);
+        profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
       }
-      return data;
+      return (data ?? []).map((r: any) => ({ ...r, profile: r.user_id ? profiles[r.user_id] : null }));
     },
   });
 
