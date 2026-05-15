@@ -18,6 +18,7 @@ import { Plus, Check, Trash2, Clock, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
 
