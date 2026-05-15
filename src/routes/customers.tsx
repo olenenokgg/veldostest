@@ -157,6 +157,29 @@ function CustomersPage() {
   );
 }
 
+function RoleSelect({ uid, current, onChanged }: { uid: string; current: string; onChanged: () => void }) {
+  const apply = async (val: string) => {
+    await supabase.from("user_roles").delete().eq("user_id", uid);
+    if (val !== "client") {
+      const { error } = await supabase.from("user_roles").insert({ user_id: uid, role: val as any });
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Роль обновлена");
+    onChanged();
+  };
+  return (
+    <Select defaultValue={current} onValueChange={apply}>
+      <SelectTrigger className="w-44 h-8 text-xs"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="client">Клиент</SelectItem>
+        <SelectItem value="manager">Менеджер</SelectItem>
+        <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
+        <SelectItem value="owner">Владелец</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(customer?.full_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
