@@ -41,18 +41,49 @@ function CustomersPage() {
   const { data } = useQuery({
     queryKey: ["customers-list", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      // Берём клиентов, у которых есть аренда на велосипеде в выбранном пункте/городе
+      // 1) Клиенты из аренд в выбранном пункте/городе
+      let customersFromRentals: any[] = [];
       let rq = supabase.from("rentals").select("customer_id, bike:bikes!inner(location_id)");
       if (locationId) rq = rq.eq("bike.location_id", locationId);
       else if (cityLocationIds.length > 0) rq = rq.in("bike.location_id", cityLocationIds);
-      else return [];
-      const { data: rents, error: rErr } = await rq;
-      if (rErr) throw rErr;
-      const ids = Array.from(new Set((rents ?? []).map((r: any) => r.customer_id).filter(Boolean)));
-      if (ids.length === 0) return [];
-      const { data, error } = await supabase
-        .from("customers").select("*").in("id", ids).order("created_at", { ascending: false });
-      if (error) throw error; return data ?? [];
+      else rq = null as any;
+      if (rq) {
+        const { data: rents, error: rErr } = await rq;
+        if (rErr) throw rErr;
+        const ids = Array.from(new Set((rents ?? []).map((r: any) => r.customer_id).filter(Boolean)));
+        if (ids.length > 0) {
+          const { data: cs, error } = await supabase
+            .from("customers").select("*").in("id", ids);
+          if (error) throw error;
+          customersFromRentals = cs ?? [];
+        }
+      }
+
+      // 2) Зарегистрированные пользователи-клиенты (профили без ролей сотрудника)
+      const [{ data: profiles }, { data: roles }] = await Promise.all([
+        supabase.from("profiles").select("id, full_name, created_at"),
+        supabase.from("user_roles").select("user_id"),
+      ]);
+      const staffIds = new Set((roles ?? []).map((r: any) => r.user_id));
+      const registered = (profiles ?? [])
+        .filter((p: any) => !staffIds.has(p.id))
+        .map((p: any) => ({
+          id: p.id,
+          full_name: p.full_name,
+          phone: null,
+          notes: "Зарегистрированный клиент",
+          created_at: p.created_at,
+          _registered: true,
+        }));
+
+      // Объединяем, удаляя дубликаты по id
+      const map = new Map<string, any>();
+      [...customersFromRentals, ...registered].forEach((c) => {
+        if (!map.has(c.id)) map.set(c.id, c);
+      });
+      return Array.from(map.values()).sort((a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
     },
   });
 
@@ -97,7 +128,10 @@ function CustomersPage() {
             <TableBody>
               {filtered.map((c: any) => (
                 <TableRow key={c.id} className="cursor-pointer" onClick={() => setHistory(c)}>
-                  <TableCell className="font-medium">{c.full_name ?? <span className="text-muted-foreground">Без имени</span>}</TableCell>
+                  <TableCell className="font-medium">
+                    {c.full_name ?? <span className="text-muted-foreground">Без имени</span>}
+                    {c._registered && <Badge variant="secondary" className="ml-2">Зарегистрирован</Badge>}
+                  </TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
