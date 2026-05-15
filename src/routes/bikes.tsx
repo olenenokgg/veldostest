@@ -29,16 +29,20 @@ const STATUS_GROUPS: { key: string; label: string; color: string }[] = [
 function BikesPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
+  const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes"],
+    queryKey: ["bikes", locationId],
+    enabled: !!locationId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("bikes").select("*").order("model");
+      const { data, error } = await supabase.from("bikes").select("*").eq("location_id" as any, locationId!).order("model");
       if (error) throw error; return data ?? [];
     },
   });
+
+  const currentLocation = locations.find((l) => l.id === locationId);
 
   const remove = async (id: string) => {
     if (!confirm("Удалить велосипед?")) return;
