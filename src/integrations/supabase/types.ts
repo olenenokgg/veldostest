@@ -429,6 +429,7 @@ export type Database = {
           discount: number
           id: string
           labor_cost: number
+          location_id: string | null
           master_id: string | null
           parts_cost: number
           parts_qty: number
@@ -447,6 +448,7 @@ export type Database = {
           discount?: number
           id?: string
           labor_cost?: number
+          location_id?: string | null
           master_id?: string | null
           parts_cost?: number
           parts_qty?: number
@@ -465,6 +467,7 @@ export type Database = {
           discount?: number
           id?: string
           labor_cost?: number
+          location_id?: string | null
           master_id?: string | null
           parts_cost?: number
           parts_qty?: number
@@ -485,6 +488,13 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "repairs_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
             referencedColumns: ["id"]
           },
           {
