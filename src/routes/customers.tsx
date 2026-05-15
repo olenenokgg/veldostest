@@ -115,6 +115,7 @@ function CustomersPage() {
               <TableHead>Имя</TableHead>
               <TableHead>Телефон</TableHead>
               <TableHead>Заметки</TableHead>
+              <TableHead>Роль</TableHead>
               <TableHead>Добавлен</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
@@ -127,17 +128,24 @@ function CustomersPage() {
                   </TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    {c._registered && isOwner ? (
+                      <RoleSelect uid={c.id} current={(c._roles?.[0]) ?? "client"} onChanged={() => qc.invalidateQueries({ queryKey: ["customers-list-all"] })} />
+                    ) : (
+                      <span className="text-muted-foreground text-sm">—</span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
                   <TableCell className="text-right space-x-1" onClick={(e) => e.stopPropagation()}>
                     <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="Карточка клиента"><History className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" onClick={() => setEditing(c)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
-                    {isOwner && (
+                    {isOwner && !c._registered && (
                       <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
                   </TableCell>
                 </TableRow>
               ))}
-              {filtered.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
+              {filtered.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
