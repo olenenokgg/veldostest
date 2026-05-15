@@ -33,6 +33,8 @@ const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value =
 function RentalsPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"active" | "archive">("active");
   const [returning, setReturning] = useState<any | null>(null);
@@ -40,12 +42,20 @@ function RentalsPage() {
   const [viewing, setViewing] = useState<any | null>(null);
 
   const { data: rentals } = useQuery({
-    queryKey: ["rentals"],
+    queryKey: ["rentals", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("rentals")
-        .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
+      if (locationId) {
+        q = q.eq("bike.location_id", locationId);
+      } else if (cityLocationIds.length > 0) {
+        q = q.in("bike.location_id", cityLocationIds);
+      } else {
+        return [];
+      }
+      const { data, error } = await q;
       if (error) throw error;
       return data ?? [];
     },
