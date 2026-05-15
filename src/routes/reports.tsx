@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { useLocationCtx } from "@/lib/location-context";
 import { Download, FileText } from "lucide-react";
 import { toast } from "sonner";
 
