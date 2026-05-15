@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from "@/lib/auth";
@@ -14,15 +14,29 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDate } from "@/lib/format";
-import { Plus, Check, Trash2 } from "lucide-react";
+import { Plus, Check, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/repairs")({ component: () => <AppShell><RepairsPage /></AppShell> });
+
+const computeTotal = (r: any) => {
+  if (r.total_override != null) return Number(r.total_override);
+  const sub = Number(r.parts_cost || 0) + Number(r.labor_cost || 0);
+  const disc = Number(r.discount || 0);
+  return Math.max(0, sub * (1 - disc / 100));
+};
+
+function statusBadge(s: string) {
+  if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
+  if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
+  return <Badge>На ремонте</Badge>;
+}
 
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
   const canCreate = isOwner || isManager || isMaster;
+  const canCloseFinancials = isOwner || isManager;
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
@@ -36,11 +50,14 @@ function RepairsPage() {
     },
   });
 
-  const complete = async (id: string) => {
-    const { error } = await supabase.from("repairs").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", id);
+  const setStatus = async (id: string, status: "completed" | "paid_out") => {
+    const patch: any = { status };
+    if (status === "completed") patch.completed_at = new Date().toISOString();
+    const { error } = await supabase.from("repairs").update(patch).eq("id", id);
     if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["repairs"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
-    toast.success("Ремонт завершён");
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    toast.success(status === "paid_out" ? "Оплачено и выдано" : "Готово");
   };
 
   const remove = async (id: string) => {
@@ -61,7 +78,7 @@ function RepairsPage() {
         {canCreate && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый ремонт</Button></DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Новая работа</DialogTitle></DialogHeader>
               <NewRepairForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />
             </DialogContent>
@@ -70,12 +87,19 @@ function RepairsPage() {
       </div>
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Дата</TableHead><TableHead>Велосипед / клиент</TableHead><TableHead>Описание</TableHead>
-              <TableHead>Детали</TableHead><TableHead>Работа</TableHead><TableHead>Итого</TableHead>
-              <TableHead>Статус</TableHead><TableHead></TableHead>
+              <TableHead>Дата</TableHead>
+              <TableHead>Велосипед / клиент</TableHead>
+              <TableHead>Телефон</TableHead>
+              <TableHead>Описание</TableHead>
+              <TableHead>Детали</TableHead>
+              <TableHead>Работа</TableHead>
+              <TableHead>Скидка</TableHead>
+              <TableHead>Итого</TableHead>
+              <TableHead>Статус</TableHead>
+              <TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {(repairs ?? []).map((r: any) => (
@@ -85,16 +109,19 @@ function RepairsPage() {
                     <div className="font-medium">{r.bike?.model ?? r.bike_label ?? "Внешний"}</div>
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
+                  <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
                   <TableCell className="max-w-[260px] text-sm">{r.description}</TableCell>
                   <TableCell>{fmtMoney(r.parts_cost)}</TableCell>
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
-                  <TableCell className="font-semibold">{fmtMoney(Number(r.parts_cost) + Number(r.labor_cost))}</TableCell>
-                  <TableCell>
-                    {r.status === "completed" ? <Badge variant="secondary">Готово</Badge> : <Badge>В работе</Badge>}
-                  </TableCell>
-                  <TableCell className="text-right space-x-1">
-                    {r.status !== "completed" && (isOwner || isManager || r.master_id === user?.id) && (
-                      <Button size="sm" variant="outline" onClick={() => complete(r.id)}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                  <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
+                  <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
+                  <TableCell>{statusBadge(r.status)}</TableCell>
+                  <TableCell className="text-right space-x-1 whitespace-nowrap">
+                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                    )}
+                    {r.status === "completed" && canCloseFinancials && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -102,7 +129,7 @@ function RepairsPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -119,7 +146,12 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [description, setDescription] = useState("");
   const [productId, setProductId] = useState<string>("__none");
   const [partsQty, setPartsQty] = useState("1");
-  const [parts, setParts] = useState(""); const [labor, setLabor] = useState("");
+  const [parts, setParts] = useState("");
+  const [labor, setLabor] = useState("");
+  const [discount, setDiscount] = useState("0");
+  const [overrideTotal, setOverrideTotal] = useState("");
+  const [phone, setPhone] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [busy, setBusy] = useState(false);
 
@@ -127,37 +159,47 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     queryKey: ["bikes-all"],
     queryFn: async () => (await supabase.from("bikes").select("id,model,serial_number").order("model")).data ?? [],
   });
-
   const { data: products } = useQuery({
     queryKey: ["products-for-repair"],
     queryFn: async () => (await supabase.from("products").select("id,name,price,cost,stock").order("name")).data ?? [],
   });
-
   const { data: masters } = useQuery({
-    queryKey: ["masters-list"],
-    enabled: needPickMaster,
+    queryKey: ["masters-list"], enabled: needPickMaster,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_masters");
-      if (error) throw error;
-      return data ?? [];
+      if (error) throw error; return data ?? [];
     },
   });
 
   const selectedProduct = (products ?? []).find((p: any) => p.id === productId);
+  const computedTotal = useMemo(() => {
+    if (overrideTotal.trim() !== "") return Number(overrideTotal) || 0;
+    return Math.max(0, ((Number(parts) || 0) + (Number(labor) || 0)) * (1 - (Number(discount) || 0) / 100));
+  }, [parts, labor, discount, overrideTotal]);
 
-  const onPickProduct = (id: string) => {
-    setProductId(id);
-    if (id !== "__none") {
-      const p = (products ?? []).find((x: any) => x.id === id);
-      if (p && !parts) setParts(String(Number(p.price) * (Number(partsQty) || 1)));
-    }
-  };
+  // авто-цена детали
+  useEffect(() => {
+    if (productId === "__none") return;
+    const p = (products ?? []).find((x: any) => x.id === productId);
+    if (p) setParts(String(Number(p.price) * (Number(partsQty) || 1)));
+  }, [productId, partsQty, products]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
     setBusy(true);
     try {
+      // upsert customer if phone provided
+      let customerId: string | null = null;
+      if (phone) {
+        const { data: existing } = await supabase.from("customers").select("id").eq("phone", phone).maybeSingle();
+        if (existing) customerId = existing.id;
+        else if (customerName) {
+          const { data: c, error } = await supabase.from("customers").insert({ full_name: customerName, phone }).select().single();
+          if (error) throw error;
+          customerId = c.id;
+        }
+      }
       const qty = Math.max(1, Number(partsQty) || 1);
       const { error } = await supabase.from("repairs").insert({
         bike_id: bikeId === "__external" ? null : bikeId,
@@ -167,6 +209,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         parts_qty: productId === "__none" ? 0 : qty,
         parts_cost: Number(parts) || 0,
         labor_cost: Number(labor) || 0,
+        discount: Number(discount) || 0,
+        total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
+        customer_id: customerId,
+        customer_phone: phone || null,
         master_id: needPickMaster ? masterId : user?.id,
       });
       if (error) throw error;
@@ -187,12 +233,16 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         </Select>
       </div>
       {bikeId === "__external" && (
-        <div className="space-y-2"><Label>Описание велосипеда / клиент</Label><Input value={bikeLabel} onChange={(e) => setBikeLabel(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Описание велосипеда</Label><Input value={bikeLabel} onChange={(e) => setBikeLabel(e.target.value)} /></div>
       )}
-      <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={3} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
+        <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
+      </div>
+      <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
       <div className="space-y-2">
-        <Label>Деталь со склада</Label>
-        <Select value={productId} onValueChange={onPickProduct}>
+        <Label>Деталь со склада (вычитается автоматически)</Label>
+        <Select value={productId} onValueChange={setProductId}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="__none">Без детали</SelectItem>
@@ -214,6 +264,11 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
         <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Скидка, %</Label><Input type="number" step="0.01" min="0" max="100" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
+      </div>
+      <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
       {needPickMaster && (
         <div className="space-y-2">
           <Label>Мастер</Label>
