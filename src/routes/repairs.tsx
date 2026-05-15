@@ -121,7 +121,8 @@ function RepairsPage() {
             </TableRow></TableHeader>
             <TableBody>
               {(repairs ?? []).map((r: any) => {
-                const loc = r.bike?.location_id ? locById.get(r.bike.location_id) : null;
+                const locId = r.location_id ?? r.bike?.location_id ?? null;
+                const loc = locId ? locById.get(locId) : null;
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
