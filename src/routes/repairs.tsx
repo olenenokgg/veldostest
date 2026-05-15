@@ -217,6 +217,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pickedLocationId) { toast.error("Выберите пункт"); return; }
     if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
     setBusy(true);
     try {
