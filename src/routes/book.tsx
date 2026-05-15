@@ -25,14 +25,18 @@ const priceFor = (b: any, p: Period) =>
 function BookPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { cityLocationIds, cities, cityId } = useClientCity();
+  const cityName = cities.find((c) => c.id === cityId)?.name;
+  const ids = cityLocationIds.length ? cityLocationIds : ["00000000-0000-0000-0000-000000000000"];
   const [selected, setSelected] = useState<{ bike: any; period: Period } | null>(null);
   const [periods, setPeriods] = useState<Record<string, Period>>({});
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available-public"],
+    queryKey: ["bikes-available-public", ids.join(",")],
+    enabled: !!cityId,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("bikes").select("*").eq("status", "available").order("model");
+        .from("bikes").select("*").eq("status", "available").in("location_id", ids).order("model");
       if (error) throw error; return data;
     },
   });
