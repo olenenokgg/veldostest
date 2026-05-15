@@ -128,7 +128,10 @@ function CustomersPage() {
             <TableBody>
               {filtered.map((c: any) => (
                 <TableRow key={c.id} className="cursor-pointer" onClick={() => setHistory(c)}>
-                  <TableCell className="font-medium">{c.full_name ?? <span className="text-muted-foreground">Без имени</span>}</TableCell>
+                  <TableCell className="font-medium">
+                    {c.full_name ?? <span className="text-muted-foreground">Без имени</span>}
+                    {c._registered && <Badge variant="secondary" className="ml-2">Зарегистрирован</Badge>}
+                  </TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
