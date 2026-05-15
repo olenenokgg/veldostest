@@ -25,9 +25,10 @@ const priceFor = (b: any, p: Period) =>
 function BookPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { cityLocationIds, cities, cityId } = useClientCity();
+  const { cityLocationIds, cities, cityId, locations } = useClientCity();
   const cityName = cities.find((c) => c.id === cityId)?.name;
   const ids = cityLocationIds.length ? cityLocationIds : ["00000000-0000-0000-0000-000000000000"];
+  const locById = new Map(locations.map((l: any) => [l.id, l]));
   const [selected, setSelected] = useState<{ bike: any; period: Period } | null>(null);
   const [periods, setPeriods] = useState<Record<string, Period>>({});
 
