@@ -255,6 +255,19 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2">
+        <Label>Пункт</Label>
+        <Select value={pickedLocationId} onValueChange={setPickedLocationId}>
+          <SelectTrigger><SelectValue placeholder="Выберите пункт" /></SelectTrigger>
+          <SelectContent>
+            {allowedLocations.map((l) => {
+              const c = cities.find((x) => x.id === l.city_id);
+              return <SelectItem key={l.id} value={l.id}>{c?.name} · {l.name}</SelectItem>;
+            })}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Велосипеды и детали со склада — только этого пункта</p>
+      </div>
+      <div className="space-y-2">
         <Label>Велосипед</Label>
         <Select value={bikeId} onValueChange={setBikeId}>
           <SelectTrigger><SelectValue /></SelectTrigger>
