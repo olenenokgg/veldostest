@@ -11,6 +11,7 @@ import { Bike } from "lucide-react";
 import { fmtMoney, periodDays, periodLabel } from "@/lib/format";
 import { PaymentDialog } from "@/components/payment-dialog";
 import { useAuth } from "@/lib/auth";
+import { useClientCity } from "@/lib/client-city";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/book")({ component: () => <ClientShell><BookPage /></ClientShell> });
@@ -24,14 +25,18 @@ const priceFor = (b: any, p: Period) =>
 function BookPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { cityLocationIds, cities, cityId } = useClientCity();
+  const cityName = cities.find((c) => c.id === cityId)?.name;
+  const ids = cityLocationIds.length ? cityLocationIds : ["00000000-0000-0000-0000-000000000000"];
   const [selected, setSelected] = useState<{ bike: any; period: Period } | null>(null);
   const [periods, setPeriods] = useState<Record<string, Period>>({});
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available-public"],
+    queryKey: ["bikes-available-public", ids.join(",")],
+    enabled: !!cityId,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("bikes").select("*").eq("status", "available").order("model");
+        .from("bikes").select("*").eq("status", "available").in("location_id", ids).order("model");
       if (error) throw error; return data;
     },
   });
@@ -84,7 +89,7 @@ function BookPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Забронировать велосипед</h1>
-        <p className="text-muted-foreground mt-1">Выберите модель, период и оплатите онлайн</p>
+        <p className="text-muted-foreground mt-1">Выберите модель, период и оплатите онлайн{cityName ? ` · ${cityName}` : ""}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

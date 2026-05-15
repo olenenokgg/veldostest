@@ -7,21 +7,28 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Bike, Package } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
+import { useClientCity } from "@/lib/client-city";
 
 export const Route = createFileRoute("/catalog")({ component: () => <ClientShell><CatalogPage /></ClientShell> });
 
 function CatalogPage() {
+  const { cityLocationIds, cities, cityId } = useClientCity();
+  const cityName = cities.find((c) => c.id === cityId)?.name;
+  const ids = cityLocationIds.length ? cityLocationIds : ["00000000-0000-0000-0000-000000000000"];
+
   const { data: bikes } = useQuery({
-    queryKey: ["catalog-bikes"],
+    queryKey: ["catalog-bikes", ids.join(",")],
+    enabled: !!cityId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("bikes").select("*").order("model");
+      const { data, error } = await supabase.from("bikes").select("*").in("location_id", ids).order("model");
       if (error) throw error; return data;
     },
   });
   const { data: products } = useQuery({
-    queryKey: ["catalog-products"],
+    queryKey: ["catalog-products", ids.join(",")],
+    enabled: !!cityId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").order("name");
+      const { data, error } = await supabase.from("products").select("*").in("location_id", ids).order("name");
       if (error) throw error; return data;
     },
   });
@@ -30,7 +37,7 @@ function CatalogPage() {
     <div className="space-y-10">
       <div>
         <h1 className="text-3xl font-bold">Каталог</h1>
-        <p className="text-muted-foreground mt-1">Услуги аренды и товары нашего магазина</p>
+        <p className="text-muted-foreground mt-1">Услуги аренды и товары{cityName ? ` · ${cityName}` : ""}</p>
       </div>
 
       <section className="space-y-4">
