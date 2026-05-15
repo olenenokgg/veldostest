@@ -45,21 +45,15 @@ function RepairsPage() {
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
     queryFn: async () => {
-      // Master sees ALL his repairs across every location — no location filter
-      if (isMaster) {
-        const { data, error } = await supabase
-          .from("repairs")
-          .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
-          .order("created_at", { ascending: false });
-        if (error) throw error; return data;
-      }
       let q = supabase
-        .from("repairs")
-        .select("*, bike:bikes!inner(model,location_id), customer:customers(full_name,phone)")
+        .from("repairs" as any)
+        .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
-      if (locationId) q = q.eq("bike.location_id", locationId);
-      else if (cityLocationIds.length > 0) q = q.in("bike.location_id", cityLocationIds);
-      else return [];
+      if (!isMaster) {
+        if (locationId) q = q.eq("location_id", locationId);
+        else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+        else return [];
+      }
       const { data, error } = await q;
       if (error) throw error; return data;
     },
