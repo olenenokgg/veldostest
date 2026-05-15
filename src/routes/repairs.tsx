@@ -50,12 +50,14 @@ function RepairsPage() {
     },
   });
 
-  const setStatus = async (id: string, status: "completed" | "paid_out") => {
+  const setStatus = async (r: any, status: "completed" | "paid_out") => {
     const patch: any = { status };
     if (status === "completed") patch.completed_at = new Date().toISOString();
-    const { error } = await supabase.from("repairs").update(patch).eq("id", id);
+    if (isMaster && !r.master_id && user?.id) patch.master_id = user.id;
+    const { error } = await supabase.from("repairs").update(patch).eq("id", r.id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["repairs"] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     toast.success(status === "paid_out" ? "Оплачено и выдано" : "Готово");
   };
