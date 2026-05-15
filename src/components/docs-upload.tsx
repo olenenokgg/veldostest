@@ -19,6 +19,15 @@ export function DocsUpload({
 }) {
   const [busy, setBusy] = useState(false);
 
+  const buildStoragePath = (file: File) => {
+    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    const safeFolder = folder.replace(/[^a-zA-Z0-9/_-]/g, "").replace(/^\/+|\/+$/g, "") || "misc";
+    const uniqueId = typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    return `${safeFolder}/${uniqueId}.${ext}`;
+  };
+
   const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (!files.length) return;
@@ -26,9 +35,7 @@ export function DocsUpload({
     try {
       const uploaded: DocItem[] = [];
       for (const file of files) {
-        const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const safeExt = ext ? `.${ext}` : "";
-        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${safeExt}`;
+        const path = buildStoragePath(file);
         const { error } = await supabase.storage.from(bucket).upload(path, file, {
           cacheControl: "3600",
           upsert: false,
@@ -40,7 +47,7 @@ export function DocsUpload({
       onChange([...value, ...uploaded]);
       toast.success(`Загружено: ${uploaded.length}`);
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || "Не удалось загрузить файл");
     } finally {
       setBusy(false);
       e.target.value = "";

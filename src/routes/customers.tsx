@@ -11,11 +11,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Trash2, Pencil, History } from "lucide-react";
-import { fmtDate, fmtMoney } from "@/lib/format";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
+import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
+
+const PAYMENT_SOURCES = [
+  { value: "yandex_pro", label: "Яндекс.Про" },
+  { value: "qr", label: "QR" },
+  { value: "transfer", label: "Перевод" },
+  { value: "cash", label: "Наличные" },
+];
+const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
 function CustomersPage() {
   const [q, setQ] = useState("");
@@ -73,14 +83,14 @@ function CustomersPage() {
             </TableRow></TableHeader>
             <TableBody>
               {filtered.map((c: any) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className="cursor-pointer" onClick={() => setHistory(c)}>
                   <TableCell className="font-medium">{c.full_name ?? <span className="text-muted-foreground">Без имени</span>}</TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
-                  <TableCell className="text-right space-x-1">
-                    <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="История"><History className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)}><Pencil className="h-4 w-4" /></Button>
+                  <TableCell className="text-right space-x-1" onClick={(e) => e.stopPropagation()}>
+                    <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="Карточка клиента"><History className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
@@ -136,7 +146,11 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
     enabled: !!customer,
     queryFn: async () => {
       const [r, rep] = await Promise.all([
-        supabase.from("rentals").select("id,created_at,amount_paid,status,bike:bikes(model)").eq("customer_id", customer.id).order("created_at", { ascending: false }),
+        supabase
+          .from("rentals")
+          .select("*, bike:bikes(model,serial_number)")
+          .eq("customer_id", customer.id)
+          .order("created_at", { ascending: false }),
         supabase.from("repairs").select("id,created_at,description,parts_cost,labor_cost,status").eq("customer_id", customer.id).order("created_at", { ascending: false }),
       ]);
       return { rentals: r.data ?? [], repairs: rep.data ?? [] };
@@ -147,17 +161,24 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
   return (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>История: {customer.full_name}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <Info label="Телефон" value={customer.phone ?? "—"} />
+            <Info label="Добавлен" value={fmtDate(customer.created_at)} />
+          </div>
+          {customer.notes && (
+            <div>
+              <div className="text-xs text-muted-foreground mb-1">Заметки по клиенту</div>
+              <div className="bg-muted rounded p-3 text-sm whitespace-pre-wrap">{customer.notes}</div>
+            </div>
+          )}
           <div>
             <h3 className="font-semibold mb-2">Аренды ({data?.rentals.length ?? 0})</h3>
-            <div className="space-y-1 text-sm">
-              {(data?.rentals ?? []).map((r: any) => (
-                <div key={r.id} className="flex justify-between border-b py-1">
-                  <span>{fmtDate(r.created_at)} · {r.bike?.model ?? "—"}</span>
-                  <span>{fmtMoney(r.amount_paid)} · {r.status}</span>
-                </div>
-              ))}
+            <div className="text-sm">
+              <Accordion type="multiple" className="w-full">
+                {(data?.rentals ?? []).map((r: any) => <RentalHistoryItem key={r.id} rental={r} />)}
+              </Accordion>
               {(data?.rentals ?? []).length === 0 && <p className="text-muted-foreground">Нет</p>}
             </div>
           </div>
@@ -176,5 +197,91 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RentalHistoryItem({ rental }: { rental: any }) {
+  const docs = Array.isArray(rental.documents) ? rental.documents : [];
+  const { data: urls } = useQuery({
+    queryKey: ["customer-rental-doc-urls", rental.id],
+    enabled: docs.length > 0,
+    queryFn: async () => {
+      const out: Record<string, string> = {};
+      await Promise.all(docs.map(async (d: any) => {
+        const { data } = await supabase.storage.from("rental-docs").createSignedUrl(d.path, 60 * 60);
+        if (data?.signedUrl) out[d.path] = data.signedUrl;
+      }));
+      return out;
+    },
+  });
+  const isReturned = rental.status === "returned";
+  const isImage = (name: string) => /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(name);
+
+  return (
+    <AccordionItem value={rental.id}>
+      <AccordionTrigger className="hover:no-underline">
+        <div className="flex flex-1 items-center justify-between gap-3 pr-3 text-left">
+          <div>
+            <div className="font-medium">{rental.contract_number ? `Договор № ${rental.contract_number}` : "Аренда без номера договора"}</div>
+            <div className="text-xs text-muted-foreground">{fmtDate(rental.created_at)} · {rental.bike?.model ?? "Велосипед"}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant={isReturned ? "secondary" : "default"}>{isReturned ? "Возвращён" : "Активна"}</Badge>
+            <span className="font-medium whitespace-nowrap">{fmtMoney(rental.amount_paid)}</span>
+          </div>
+        </div>
+      </AccordionTrigger>
+      <AccordionContent>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Info label="Велосипед" value={`${rental.bike?.model ?? "—"} · ${rental.bike?.serial_number ?? "—"}`} />
+            <Info label="Период" value={periodLabel(rental.period)} />
+            <Info label="Начало аренды" value={fmtDateTime(rental.start_date)} />
+            <Info label="Возврат до" value={fmtDateTime(rental.end_date)} />
+            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source)} />
+            <Info label="Залог" value={fmtMoney(rental.deposit)} />
+            {isReturned && <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />}
+            {isReturned && <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />}
+            {isReturned && <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />}
+          </div>
+          {rental.notes && (
+            <div>
+              <div className="text-xs text-muted-foreground mb-1">Заметки по аренде</div>
+              <div className="bg-muted rounded p-3 whitespace-pre-wrap">{rental.notes}</div>
+            </div>
+          )}
+          <div>
+            <div className="text-xs text-muted-foreground mb-2">Документы и фото ({docs.length})</div>
+            {docs.length === 0 && <p className="text-muted-foreground">Не прикреплены</p>}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {docs.map((d: any) => {
+                const url = urls?.[d.path];
+                return (
+                  <a key={d.path} href={url} target="_blank" rel="noreferrer" className="block border rounded overflow-hidden hover:border-primary transition">
+                    {url && isImage(d.name) ? (
+                      <img src={url} alt={d.name} className="w-full h-28 object-cover" />
+                    ) : (
+                      <div className="h-28 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
+                        <FileText className="h-6 w-6 mb-1" />
+                        <span className="truncate w-full">{d.name}</span>
+                      </div>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+
+function Info({ label, value }: { label: string; value: any }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
+    </div>
   );
 }
