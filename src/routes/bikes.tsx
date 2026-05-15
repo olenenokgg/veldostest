@@ -150,7 +150,8 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
   );
 }
 
-function BikeForm({ bike, onDone }: { bike?: any; onDone: () => void }) {
+function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLocationId?: string | null; onDone: () => void }) {
+  const { locations, cities } = useLocationCtx();
   const [model, setModel] = useState(bike?.model ?? "");
   const [serial, setSerial] = useState(bike?.serial_number ?? "");
   const [frame, setFrame] = useState(bike?.frame_number ?? "");
@@ -162,15 +163,19 @@ function BikeForm({ bike, onDone }: { bike?: any; onDone: () => void }) {
   const [pw2, setPw2] = useState(String(bike?.price_week_2 ?? ""));
   const [pm1, setPm1] = useState(String(bike?.price_month_1 ?? ""));
   const [imageUrl, setImageUrl] = useState<string | null>(bike?.image_url ?? null);
+  const [locId, setLocId] = useState<string | null>(bike?.location_id ?? defaultLocationId ?? null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (!locId) return toast.error("Выберите пункт выдачи");
+    setBusy(true);
     const payload: any = {
       model, serial_number: serial || null, image_url: imageUrl, status,
       frame_number: frame || null, motor_number: motor || null,
       iot_module: iot || null, repair_note: repairNote || null,
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
+      location_id: locId,
     };
     const { error } = bike
       ? await supabase.from("bikes").update(payload).eq("id", bike.id)
