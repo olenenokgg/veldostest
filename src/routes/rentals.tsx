@@ -360,6 +360,8 @@ function Info({ label, value }: { label: string; value: any }) {
 }
 
 function NewRentalForm({ onDone }: { onDone: () => void }) {
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [contractNumber, setContractNumber] = useState("");
@@ -373,8 +375,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available"],
-    queryFn: async () => (await supabase.from("bikes").select("id,model,serial_number").eq("status", "available").order("model")).data ?? [],
+    queryKey: ["bikes-available", locationId ?? cityId],
+    queryFn: async () => {
+      let q = supabase.from("bikes").select("id,model,serial_number,location_id").eq("status", "available").order("model");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      const { data } = await q;
+      return data ?? [];
+    },
   });
 
   const { data: customers } = useQuery({
