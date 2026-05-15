@@ -44,7 +44,7 @@ function Dashboard() {
         rentalsQ(start7),
         rentalsQ(start30),
         supabase.from("product_sales").select("total, product:products!inner(location_id)").gte("created_at", start30).in("product.location_id", scopeIds),
-        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost),bike:bikes!inner(location_id)").eq("status", "completed").gte("completed_at", start30).in("bike.location_id", scopeIds),
+        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,location_id,product:products(cost),bike:bikes(location_id)").eq("status", "completed").gte("completed_at", start30),
         supabase.from("rentals").select("id, bike:bikes!inner(location_id)").eq("status", "active").in("bike.location_id", scopeIds),
         supabase.from("products").select("id,name,stock").lte("stock", 3).in("location_id", scopeIds).order("stock"),
         supabase.from("rentals")
@@ -54,7 +54,11 @@ function Dashboard() {
 
       const sum = (rows: any[] | null, key: string) => (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0);
 
-      const repairsRows = repairs30.data ?? [];
+      const scopeSet = new Set(scopeIds);
+      const repairsRows = (repairs30.data ?? []).filter((r: any) => {
+        const lid = r.location_id ?? r.bike?.location_id;
+        return lid && scopeSet.has(lid);
+      });
       const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
