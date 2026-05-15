@@ -37,7 +37,7 @@ function BikesPage() {
     queryKey: ["bikes", locationId],
     enabled: !!locationId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("bikes").select("*").eq("location_id" as any, locationId!).order("model");
+      const { data, error } = await (supabase.from("bikes") as any).select("*").eq("location_id", locationId!).order("model");
       if (error) throw error; return data ?? [];
     },
   });
