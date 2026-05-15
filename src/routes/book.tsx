@@ -25,9 +25,10 @@ const priceFor = (b: any, p: Period) =>
 function BookPage() {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { cityLocationIds, cities, cityId } = useClientCity();
+  const { cityLocationIds, cities, cityId, locations } = useClientCity();
   const cityName = cities.find((c) => c.id === cityId)?.name;
   const ids = cityLocationIds.length ? cityLocationIds : ["00000000-0000-0000-0000-000000000000"];
+  const locById = new Map(locations.map((l: any) => [l.id, l]));
   const [selected, setSelected] = useState<{ bike: any; period: Period } | null>(null);
   const [periods, setPeriods] = useState<Record<string, Period>>({});
 
@@ -106,7 +107,19 @@ function BookPage() {
                   <CardTitle className="flex items-center gap-2"><Bike className="h-5 w-5 text-primary" /> {b.model}</CardTitle>
                   <Badge variant="secondary">Доступен</Badge>
                 </div>
-                <CardDescription>{b.serial_number ?? ""}</CardDescription>
+                <CardDescription>
+                  {b.serial_number ?? ""}
+                  {(() => {
+                    const loc = locById.get(b.location_id) as any;
+                    if (!loc) return null;
+                    return (
+                      <span className="block mt-1 text-foreground">
+                        Пункт выдачи: <span className="font-medium">{loc.name}</span>
+                        {loc.address && <span className="text-muted-foreground"> · {loc.address}</span>}
+                      </span>
+                    );
+                  })()}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 flex-1 flex flex-col">
                 <div className="text-sm space-y-1 text-muted-foreground">

@@ -13,10 +13,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { toast } from "sonner";
-import { useLocationCtx } from "@/lib/location-context";
+
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
 
@@ -35,50 +36,42 @@ function CustomersPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [history, setHistory] = useState<any | null>(null);
 
-  const { locationId, cityId, locations } = useLocationCtx();
-  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
 
   const { data } = useQuery({
-    queryKey: ["customers-list", locationId ?? cityId, cityLocationIds.join(",")],
+    queryKey: ["customers-list-all"],
     queryFn: async () => {
-      // 1) Клиенты из аренд в выбранном пункте/городе
-      let customersFromRentals: any[] = [];
-      let rq = supabase.from("rentals").select("customer_id, bike:bikes!inner(location_id)");
-      if (locationId) rq = rq.eq("bike.location_id", locationId);
-      else if (cityLocationIds.length > 0) rq = rq.in("bike.location_id", cityLocationIds);
-      else rq = null as any;
-      if (rq) {
-        const { data: rents, error: rErr } = await rq;
-        if (rErr) throw rErr;
-        const ids = Array.from(new Set((rents ?? []).map((r: any) => r.customer_id).filter(Boolean)));
-        if (ids.length > 0) {
-          const { data: cs, error } = await supabase
-            .from("customers").select("*").in("id", ids);
-          if (error) throw error;
-          customersFromRentals = cs ?? [];
-        }
-      }
+      // 1) Полный список клиентов из таблицы customers (созданы при оформлении аренд)
+      const { data: allCustomers, error: cErr } = await supabase
+        .from("customers").select("*");
+      if (cErr) throw cErr;
 
-      // 2) Зарегистрированные пользователи-клиенты (профили без ролей сотрудника)
+      // 2) Все профили + роли — чтобы определить «зарегистрированных клиентов» (без сотруднических ролей)
       const [{ data: profiles }, { data: roles }] = await Promise.all([
         supabase.from("profiles").select("id, full_name, created_at"),
-        supabase.from("user_roles").select("user_id"),
+        supabase.from("user_roles").select("user_id, role"),
       ]);
-      const staffIds = new Set((roles ?? []).map((r: any) => r.user_id));
+      const rolesByUser = new Map<string, string[]>();
+      (roles ?? []).forEach((r: any) => {
+        const arr = rolesByUser.get(r.user_id) ?? [];
+        arr.push(r.role);
+        rolesByUser.set(r.user_id, arr);
+      });
+      const STAFF = new Set(["owner", "manager", "repair_master"]);
       const registered = (profiles ?? [])
-        .filter((p: any) => !staffIds.has(p.id))
+        .filter((p: any) => !(rolesByUser.get(p.id) ?? []).some((r) => STAFF.has(r)))
         .map((p: any) => ({
           id: p.id,
           full_name: p.full_name,
           phone: null,
-          notes: "Зарегистрированный клиент",
+          notes: "Зарегистрированный пользователь",
           created_at: p.created_at,
           _registered: true,
+          _roles: rolesByUser.get(p.id) ?? [],
         }));
 
-      // Объединяем, удаляя дубликаты по id
+      // Объединяем — у одного id из customers нет связи с auth, поэтому дубликатов почти не будет
       const map = new Map<string, any>();
-      [...customersFromRentals, ...registered].forEach((c) => {
+      [...(allCustomers ?? []), ...registered].forEach((c: any) => {
         if (!map.has(c.id)) map.set(c.id, c);
       });
       return Array.from(map.values()).sort((a, b) =>
@@ -99,7 +92,7 @@ function CustomersPage() {
     if (!confirm("Удалить клиента?")) return;
     const { error } = await supabase.from("customers").delete().eq("id", id);
     if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["customers-list"] });
+    qc.invalidateQueries({ queryKey: ["customers-list-all"] });
     toast.success("Удалено");
   };
 
@@ -122,6 +115,7 @@ function CustomersPage() {
               <TableHead>Имя</TableHead>
               <TableHead>Телефон</TableHead>
               <TableHead>Заметки</TableHead>
+              <TableHead>Роль</TableHead>
               <TableHead>Добавлен</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
@@ -134,25 +128,55 @@ function CustomersPage() {
                   </TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    {c._registered && isOwner ? (
+                      <RoleSelect uid={c.id} current={(c._roles?.[0]) ?? "client"} onChanged={() => qc.invalidateQueries({ queryKey: ["customers-list-all"] })} />
+                    ) : (
+                      <span className="text-muted-foreground text-sm">—</span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
                   <TableCell className="text-right space-x-1" onClick={(e) => e.stopPropagation()}>
                     <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="Карточка клиента"><History className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" onClick={() => setEditing(c)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
-                    {isOwner && (
+                    {isOwner && !c._registered && (
                       <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
                   </TableCell>
                 </TableRow>
               ))}
-              {filtered.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
+              {filtered.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
 
-      <EditCustomerDialog customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list"] }); }} />
+      <EditCustomerDialog customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
+  );
+}
+
+function RoleSelect({ uid, current, onChanged }: { uid: string; current: string; onChanged: () => void }) {
+  const apply = async (val: string) => {
+    await supabase.from("user_roles").delete().eq("user_id", uid);
+    if (val !== "client") {
+      const { error } = await supabase.from("user_roles").insert({ user_id: uid, role: val as any });
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Роль обновлена");
+    onChanged();
+  };
+  return (
+    <Select defaultValue={current} onValueChange={apply}>
+      <SelectTrigger className="w-44 h-8 text-xs"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="client">Клиент</SelectItem>
+        <SelectItem value="manager">Менеджер</SelectItem>
+        <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
+        <SelectItem value="owner">Владелец</SelectItem>
+      </SelectContent>
+    </Select>
   );
 }
 
