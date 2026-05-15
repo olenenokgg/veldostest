@@ -36,8 +36,6 @@ function CustomersPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [history, setHistory] = useState<any | null>(null);
 
-  const { locationId, cityId, locations } = useLocationCtx();
-  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
 
   const { data } = useQuery({
     queryKey: ["customers-list-all"],
