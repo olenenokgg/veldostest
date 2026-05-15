@@ -50,12 +50,14 @@ function RepairsPage() {
     },
   });
 
-  const setStatus = async (id: string, status: "completed" | "paid_out") => {
+  const setStatus = async (r: any, status: "completed" | "paid_out") => {
     const patch: any = { status };
     if (status === "completed") patch.completed_at = new Date().toISOString();
-    const { error } = await supabase.from("repairs").update(patch).eq("id", id);
+    if (isMaster && !r.master_id && user?.id) patch.master_id = user.id;
+    const { error } = await supabase.from("repairs").update(patch).eq("id", r.id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["repairs"] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     toast.success(status === "paid_out" ? "Оплачено и выдано" : "Готово");
   };
@@ -117,11 +119,11 @@ function RepairsPage() {
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
                     )}
                     {r.status === "completed" && canCloseFinancials && (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
