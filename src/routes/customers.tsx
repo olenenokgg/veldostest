@@ -11,11 +11,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Trash2, Pencil, History } from "lucide-react";
-import { fmtDate, fmtMoney } from "@/lib/format";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
+import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
+
+const PAYMENT_SOURCES = [
+  { value: "yandex_pro", label: "Яндекс.Про" },
+  { value: "qr", label: "QR" },
+  { value: "transfer", label: "Перевод" },
+  { value: "cash", label: "Наличные" },
+];
+const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
 function CustomersPage() {
   const [q, setQ] = useState("");
