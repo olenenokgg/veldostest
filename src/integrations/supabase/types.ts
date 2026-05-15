@@ -51,6 +51,7 @@ export type Database = {
           id: string
           image_url: string | null
           iot_module: string | null
+          location_id: string | null
           model: string
           motor_number: string | null
           notes: string | null
@@ -67,6 +68,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           iot_module?: string | null
+          location_id?: string | null
           model: string
           motor_number?: string | null
           notes?: string | null
@@ -83,6 +85,7 @@ export type Database = {
           id?: string
           image_url?: string | null
           iot_module?: string | null
+          location_id?: string | null
           model?: string
           motor_number?: string | null
           notes?: string | null
@@ -93,7 +96,15 @@ export type Database = {
           serial_number?: string | null
           status?: Database["public"]["Enums"]["bike_status"]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bikes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       bookings: {
         Row: {
@@ -142,6 +153,24 @@ export type Database = {
           },
         ]
       }
+      cities: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       customers: {
         Row: {
           created_at: string
@@ -165,6 +194,38 @@ export type Database = {
           phone?: string | null
         }
         Relationships: []
+      }
+      locations: {
+        Row: {
+          address: string | null
+          city_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          address?: string | null
+          city_id: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          address?: string | null
+          city_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "locations_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       product_sales: {
         Row: {
@@ -424,6 +485,35 @@ export type Database = {
           },
         ]
       }
+      user_locations: {
+        Row: {
+          created_at: string
+          id: string
+          location_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          location_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          location_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_locations_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -473,6 +563,10 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      user_has_location: {
+        Args: { _location_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "owner" | "manager" | "repair_master"
