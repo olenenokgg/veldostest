@@ -246,9 +246,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         }
       }
       const qty = Math.max(1, Number(partsQty) || 1);
-      const { error } = await supabase.from("repairs").insert({
+      const { error } = await supabase.from("repairs" as any).insert({
         bike_id: bikeId === "__external" ? null : bikeId,
         bike_label: bikeId === "__external" ? bikeLabel : null,
+        location_id: pickedLocationId,
         description,
         product_id: productId === "__none" ? null : productId,
         parts_qty: productId === "__none" ? 0 : qty,
