@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { fmtMoney, fmtDate } from "@/lib/format";
 import { Plus, Check, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/repairs")({ component: () => <AppShell><RepairsPage /></AppShell> });
 
