@@ -427,7 +427,7 @@ export type Database = {
       booking_status: "pending" | "paid" | "cancelled" | "confirmed"
       rental_period: "week_1" | "week_2" | "month_1"
       rental_status: "active" | "returned" | "overdue"
-      repair_status: "in_progress" | "completed"
+      repair_status: "in_progress" | "completed" | "paid_out"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -560,7 +560,7 @@ export const Constants = {
       booking_status: ["pending", "paid", "cancelled", "confirmed"],
       rental_period: ["week_1", "week_2", "month_1"],
       rental_status: ["active", "returned", "overdue"],
-      repair_status: ["in_progress", "completed"],
+      repair_status: ["in_progress", "completed", "paid_out"],
     },
   },
 } as const
