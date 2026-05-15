@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtDateTime, periodLabel } from "@/lib/format";
-import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp } from "lucide-react";
+import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
 
@@ -14,100 +14,137 @@ export const Route = createFileRoute("/")({ component: () => <AppShell><Dashboar
 function Dashboard() {
   const { isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
+
+  // Scope: selected location → that one; else selected city → all its locations; else → all visible locations
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
-  const scopeIds: string[] | null = locationId ? [locationId] : (cityLocationIds.length ? cityLocationIds : null);
+  const allVisibleIds = locations.map((l) => l.id);
+  const scopeIds: string[] = locationId
+    ? [locationId]
+    : (cityLocationIds.length ? cityLocationIds : allVisibleIds);
+
   const scopeLabel = locationId
     ? (() => {
         const l = locations.find((x) => x.id === locationId);
         const c = cities.find((x) => x.id === l?.city_id);
         return l ? `${c?.name ?? ""} · ${l.name}` : "";
       })()
-    : (cities.find((c) => c.id === cityId)?.name ?? "");
+    : (cities.find((c) => c.id === cityId)?.name ?? "Все пункты");
 
   const { data: stats } = useQuery({
-    queryKey: ["dashboard-stats", locationId ?? cityId, (scopeIds ?? []).join(",")],
+    queryKey: ["dashboard-stats", scopeIds.join(",")],
+    enabled: scopeIds.length > 0,
     queryFn: async () => {
       const now = new Date();
       const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
       const start7 = new Date(now.getTime() - 7 * 86400_000).toISOString();
       const start30 = new Date(now.getTime() - 30 * 86400_000).toISOString();
 
-      if (!scopeIds || scopeIds.length === 0) {
-        return { rentalsToday: 0, rentals7: 0, rentals30: 0, sales30: 0, repairsProfit: 0, activeRentals: 0, lowStock: [], upcoming: [] };
-      }
+      const scopeSet = new Set(scopeIds);
+      const inScope = (lid: string | null | undefined) => !!lid && scopeSet.has(lid);
 
-      const rentalsQ = (since: string) =>
-        supabase.from("rentals").select("amount_paid, bike:bikes!inner(location_id)").gte("created_at", since).in("bike.location_id", scopeIds);
-
-      const [rentalsToday, rentals7, rentals30, sales30, repairs30, activeRentals, lowStock, upcoming] = await Promise.all([
-        rentalsQ(startToday),
-        rentalsQ(start7),
-        rentalsQ(start30),
-        supabase.from("product_sales").select("total, product:products!inner(location_id)").gte("created_at", start30).in("product.location_id", scopeIds),
-        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,location_id,product:products(cost),bike:bikes(location_id)").eq("status", "completed").gte("completed_at", start30),
-        supabase.from("rentals").select("id, bike:bikes!inner(location_id)").eq("status", "active").in("bike.location_id", scopeIds),
-        supabase.from("products").select("id,name,stock").lte("stock", 3).in("location_id", scopeIds).order("stock"),
+      // Pull all rentals for last 30 days, sales for 30 days, repairs completed in 30 days, then filter client-side by scope
+      const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ] = await Promise.all([
         supabase.from("rentals")
-          .select("id,end_date,period,bike:bikes!inner(model,location_id),customer:customers(full_name,phone)")
-          .eq("status", "active").in("bike.location_id", scopeIds).order("end_date").limit(8),
+          .select("amount_paid,deposit_returned,damage_charge,created_at,bike:bikes(location_id)")
+          .gte("created_at", start30),
+        supabase.from("product_sales")
+          .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
+          .gte("created_at", start30),
+        supabase.from("repairs")
+          .select("parts_cost,labor_cost,master_id,parts_qty,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
+          .eq("status", "completed").gte("completed_at", start30),
+        supabase.from("rentals")
+          .select("id,bike:bikes(location_id)").eq("status", "active"),
+        supabase.from("products").select("id,name,stock,location_id").lte("stock", 3).order("stock"),
+        supabase.from("rentals")
+          .select("id,end_date,period,bike:bikes(model,location_id),customer:customers(full_name,phone)")
+          .eq("status", "active").order("end_date").limit(40),
       ]);
 
-      const sum = (rows: any[] | null, key: string) => (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0);
+      const rentals = (rentals30q.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
+      const sales = (sales30q.data ?? []).filter((s: any) => inScope(s.product?.location_id));
+      const repairs = (repairs30q.data ?? []).filter((r: any) => inScope(r.location_id ?? r.bike?.location_id));
+      const activeRentals = (activeRentalsQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
+      const lowStock = (lowStockQ.data ?? []).filter((p: any) => inScope(p.location_id));
+      const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id)).slice(0, 8);
 
-      const scopeSet = new Set(scopeIds);
-      const repairsRows = (repairs30.data ?? []).filter((r: any) => {
-        const lid = r.location_id ?? r.bike?.location_id;
-        return lid && scopeSet.has(lid);
-      });
-      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
+      const sumBy = (rows: any[], key: string, since?: string) =>
+        rows.filter((r) => !since || r.created_at >= since).reduce((s, r) => s + Number(r[key] ?? 0), 0);
+
+      const rentalsToday = sumBy(rentals, "amount_paid", startToday);
+      const rentals7 = sumBy(rentals, "amount_paid", start7);
+      const rentals30 = sumBy(rentals, "amount_paid");
+      const damages30 = rentals.reduce((s, r) => s + Number(r.damage_charge ?? 0), 0);
+
+      const sales30 = sales.reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
+      const salesProfit = sales.reduce((s: number, r: any) => {
+        const cost = Number(r.product?.cost ?? 0) * Number(r.quantity ?? 0);
+        return s + (Number(r.total ?? 0) - cost);
+      }, 0);
+
+      // Repair profit = parts margin + labor margin (after master percent)
+      const masterIds = Array.from(new Set(repairs.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
-      const repairsProfit = repairsRows.reduce((s, r: any) => {
+      const repairsRevenue = repairs.reduce((s, r: any) => s + Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0), 0);
+      const repairsProfit = repairs.reduce((s, r: any) => {
         const partCost = Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
         const partsMargin = Number(r.parts_cost || 0) - partCost;
         const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
         return s + partsMargin + laborMargin;
       }, 0);
 
+      const turnover30 = rentals30 + sales30 + repairsRevenue + damages30;
+      const totalProfit30 = rentals30 + damages30 + salesProfit + repairsProfit;
+
       return {
-        rentalsToday: sum(rentalsToday.data, "amount_paid"),
-        rentals7: sum(rentals7.data, "amount_paid"),
-        rentals30: sum(rentals30.data, "amount_paid"),
-        sales30: sum(sales30.data, "total"),
-        repairsProfit,
-        activeRentals: activeRentals.data?.length ?? 0,
-        lowStock: lowStock.data ?? [],
-        upcoming: upcoming.data ?? [],
+        rentalsToday, rentals7, rentals30, damages30,
+        sales30, salesProfit,
+        repairsRevenue, repairsProfit,
+        turnover30, totalProfit30,
+        activeRentals: activeRentals.length,
+        lowStock, upcoming,
       };
     },
   });
+
+  const noScope = scopeIds.length === 0;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Дашборд</h1>
         <p className="text-muted-foreground mt-1">
-          {scopeLabel ? `Сводка: ${scopeLabel}` : "Сначала добавьте город и пункт выдачи"}
+          {noScope ? "Сначала добавьте город и пункт выдачи" : `Сводка: ${scopeLabel} · за 30 дней`}
         </p>
       </div>
 
       {isOwner && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Сегодня" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} hint="доход с аренды" />
-          <StatCard label="За 7 дней" value={fmtMoney(stats?.rentals7)} icon={KeyRound} hint="доход с аренды" />
-          <StatCard label="За 30 дней" value={fmtMoney((stats?.rentals30 ?? 0) + (stats?.sales30 ?? 0))} icon={TrendingUp} hint="общий оборот" />
-          <StatCard label="Прибыль ремонтов" value={fmtMoney(stats?.repairsProfit)} icon={Wrench} hint="за 30 дней" />
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Сегодня (аренда)" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} />
+            <StatCard label="За 7 дней (аренда)" value={fmtMoney(stats?.rentals7)} icon={KeyRound} />
+            <StatCard label="Оборот 30 дней" value={fmtMoney(stats?.turnover30)} icon={TrendingUp} hint="аренда + продажи + ремонты" />
+            <StatCard label="Чистая прибыль 30 дней" value={fmtMoney(stats?.totalProfit30)} icon={Coins} hint="за вычетом себестоимости" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Аренда 30 дней" value={fmtMoney(stats?.rentals30)} icon={KeyRound} />
+            <StatCard label="Продажи 30 дней" value={fmtMoney(stats?.sales30)} icon={ShoppingCart} hint={`прибыль ${fmtMoney(stats?.salesProfit)}`} />
+            <StatCard label="Ремонты 30 дней" value={fmtMoney(stats?.repairsRevenue)} icon={Wrench} hint={`прибыль ${fmtMoney(stats?.repairsProfit)}`} />
+            <StatCard label="Активных аренд" value={String(stats?.activeRentals ?? 0)} icon={KeyRound} />
+          </div>
+        </>
       )}
 
       {(isManager && !isOwner) && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard label="Активные аренды" value={String(stats?.activeRentals ?? 0)} icon={KeyRound} />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Сегодня (аренда)" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} />
+          <StatCard label="Аренда 30 дней" value={fmtMoney(stats?.rentals30)} icon={KeyRound} />
+          <StatCard label="Активных аренд" value={String(stats?.activeRentals ?? 0)} icon={KeyRound} />
           <StatCard label="Низкий остаток" value={String(stats?.lowStock?.length ?? 0)} icon={Package} />
-          <StatCard label="Сегодня сдано" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} />
         </div>
       )}
 
