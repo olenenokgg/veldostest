@@ -57,9 +57,11 @@ function BikesPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl font-bold">Велосипеды</h1>
-          <p className="text-muted-foreground mt-1">Парк электровелосипедов</p>
+          <p className="text-muted-foreground mt-1">
+            {currentLocation ? `Парк пункта «${currentLocation.name}»` : "Выберите пункт выдачи"}
+          </p>
         </div>
-        {isOwner && (
+        {isOwner && locationId && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
