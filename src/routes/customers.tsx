@@ -146,7 +146,11 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
     enabled: !!customer,
     queryFn: async () => {
       const [r, rep] = await Promise.all([
-        supabase.from("rentals").select("id,created_at,amount_paid,status,bike:bikes(model)").eq("customer_id", customer.id).order("created_at", { ascending: false }),
+        supabase
+          .from("rentals")
+          .select("*, bike:bikes(model,serial_number)")
+          .eq("customer_id", customer.id)
+          .order("created_at", { ascending: false }),
         supabase.from("repairs").select("id,created_at,description,parts_cost,labor_cost,status").eq("customer_id", customer.id).order("created_at", { ascending: false }),
       ]);
       return { rentals: r.data ?? [], repairs: rep.data ?? [] };
@@ -157,17 +161,24 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
   return (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>История: {customer.full_name}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <Info label="Телефон" value={customer.phone ?? "—"} />
+            <Info label="Добавлен" value={fmtDate(customer.created_at)} />
+          </div>
+          {customer.notes && (
+            <div>
+              <div className="text-xs text-muted-foreground mb-1">Заметки по клиенту</div>
+              <div className="bg-muted rounded p-3 text-sm whitespace-pre-wrap">{customer.notes}</div>
+            </div>
+          )}
           <div>
             <h3 className="font-semibold mb-2">Аренды ({data?.rentals.length ?? 0})</h3>
-            <div className="space-y-1 text-sm">
-              {(data?.rentals ?? []).map((r: any) => (
-                <div key={r.id} className="flex justify-between border-b py-1">
-                  <span>{fmtDate(r.created_at)} · {r.bike?.model ?? "—"}</span>
-                  <span>{fmtMoney(r.amount_paid)} · {r.status}</span>
-                </div>
-              ))}
+            <div className="text-sm">
+              <Accordion type="multiple" className="w-full">
+                {(data?.rentals ?? []).map((r: any) => <RentalHistoryItem key={r.id} rental={r} />)}
+              </Accordion>
               {(data?.rentals ?? []).length === 0 && <p className="text-muted-foreground">Нет</p>}
             </div>
           </div>
