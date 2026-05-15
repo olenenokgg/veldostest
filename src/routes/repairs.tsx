@@ -149,10 +149,15 @@ function RepairsPage() {
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { user, isOwner, isManager } = useAuth();
-  const { locationId, cityId, locations } = useLocationCtx();
+  const { locationId, cityId, locations, cities } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
-  const scopeIds: string[] = locationId ? [locationId] : cityLocationIds;
+  const allowedLocations = locationId
+    ? locations.filter((l) => l.id === locationId)
+    : locations.filter((l) => l.city_id === cityId);
   const needPickMaster = isOwner || isManager;
+  const [pickedLocationId, setPickedLocationId] = useState<string>(
+    locationId ?? (allowedLocations[0]?.id ?? "")
+  );
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
@@ -167,19 +172,25 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [busy, setBusy] = useState(false);
 
+  // reset bike/product when location changes
+  useEffect(() => {
+    setBikeId("__external");
+    setProductId("__none");
+  }, [pickedLocationId]);
+
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-for-repair", scopeIds.join(",")],
+    queryKey: ["bikes-for-repair", pickedLocationId],
     queryFn: async () => {
-      if (scopeIds.length === 0) return [];
-      const { data } = await supabase.from("bikes").select("id,model,serial_number,location_id").in("location_id", scopeIds).order("model");
+      if (!pickedLocationId) return [];
+      const { data } = await supabase.from("bikes").select("id,model,serial_number,location_id").eq("location_id", pickedLocationId).order("model");
       return data ?? [];
     },
   });
   const { data: products } = useQuery({
-    queryKey: ["products-for-repair", scopeIds.join(",")],
+    queryKey: ["products-for-repair", pickedLocationId],
     queryFn: async () => {
-      if (scopeIds.length === 0) return [];
-      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").in("location_id", scopeIds).order("name");
+      if (!pickedLocationId) return [];
+      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").eq("location_id", pickedLocationId).order("name");
       return data ?? [];
     },
   });
