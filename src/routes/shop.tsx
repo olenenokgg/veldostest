@@ -9,25 +9,34 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney } from "@/lib/format";
 import { Plus, ShoppingCart, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ImageUpload } from "@/components/image-upload";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/shop")({ component: () => <AppShell><ShopPage /></AppShell> });
 
 function ShopPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
+  const noLocations = locations.length === 0;
   const [openNew, setOpenNew] = useState(false);
   const [openSell, setOpenSell] = useState<string | null>(null);
 
   const { data: products } = useQuery({
-    queryKey: ["products"],
+    queryKey: ["products", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").order("name");
+      let q = (supabase.from("products") as any).select("*").order("name");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      const { data, error } = await q;
       if (error) throw error; return data;
     },
   });
@@ -37,14 +46,16 @@ function ShopPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl font-bold">Склад</h1>
-          <p className="text-muted-foreground mt-1">Товары и остатки</p>
+          <p className="text-muted-foreground mt-1">
+            {noLocations ? "Сначала добавьте пункт выдачи" : "Товары и остатки выбранного пункта"}
+          </p>
         </div>
-        {isOwner && (
+        {isOwner && !noLocations && (
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый товар</Button></DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Добавить товар</DialogTitle></DialogHeader>
-              <NewProductForm onDone={() => { setOpenNew(false); qc.invalidateQueries({ queryKey: ["products"] }); }} />
+              <NewProductForm defaultLocationId={locationId} onDone={() => { setOpenNew(false); qc.invalidateQueries({ queryKey: ["products"] }); }} />
             </DialogContent>
           </Dialog>
         )}
@@ -115,15 +126,33 @@ function ShopPage() {
   );
 }
 
-function NewProductForm({ onDone }: { onDone: () => void }) {
+function LocationPicker({ value, onChange }: { value: string | null; onChange: (v: string) => void }) {
+  const { locations, cities } = useLocationCtx();
+  return (
+    <Select value={value ?? ""} onValueChange={onChange}>
+      <SelectTrigger><SelectValue placeholder="Выберите пункт" /></SelectTrigger>
+      <SelectContent>
+        {locations.map((l) => {
+          const city = cities.find((c) => c.id === l.city_id);
+          return <SelectItem key={l.id} value={l.id}>{city?.name} · {l.name}</SelectItem>;
+        })}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function NewProductForm({ defaultLocationId, onDone }: { defaultLocationId: string | null; onDone: () => void }) {
   const [name, setName] = useState(""); const [sku, setSku] = useState("");
-  const [price, setPrice] = useState(""); const [cost, setCost] = useState (""); const [stock, setStock] = useState("");
+  const [price, setPrice] = useState(""); const [cost, setCost] = useState(""); const [stock, setStock] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [locId, setLocId] = useState<string | null>(defaultLocationId);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from("products").insert({
+    if (!locId) return toast.error("Выберите пункт выдачи");
+    const { error } = await (supabase.from("products") as any).insert({
       name, sku: sku || null, image_url: imageUrl,
       price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      location_id: locId,
     });
     if (error) return toast.error(error.message);
     toast.success("Добавлено"); onDone();
@@ -132,6 +161,7 @@ function NewProductForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
       <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+      <div className="space-y-2"><Label>Пункт выдачи</Label><LocationPicker value={locId} onChange={setLocId} /></div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>
         <div className="space-y-2"><Label>Остаток</Label><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} required /></div>
@@ -178,13 +208,15 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
   const [cost, setCost] = useState(String(product.cost));
   const [stock, setStock] = useState(String(product.stock));
   const [imageUrl, setImageUrl] = useState<string | null>(product.image_url ?? null);
+  const [locId, setLocId] = useState<string | null>(product.location_id ?? null);
   const [busy, setBusy] = useState(false);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
-    const { error } = await supabase.from("products").update({
+    const { error } = await (supabase.from("products") as any).update({
       name, sku: sku || null, image_url: imageUrl,
       price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      location_id: locId,
     }).eq("id", product.id);
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -199,6 +231,7 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
         <form onSubmit={save} className="space-y-3">
           <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
           <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+          <div className="space-y-2"><Label>Пункт выдачи</Label><LocationPicker value={locId} onChange={setLocId} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>
             <div className="space-y-2"><Label>Остаток</Label><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} required /></div>

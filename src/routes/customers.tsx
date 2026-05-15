@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
 
@@ -34,11 +35,23 @@ function CustomersPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [history, setHistory] = useState<any | null>(null);
 
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
+
   const { data } = useQuery({
-    queryKey: ["customers-list"],
+    queryKey: ["customers-list", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
+      // Берём клиентов, у которых есть аренда на велосипеде в выбранном пункте/городе
+      let rq = supabase.from("rentals").select("customer_id, bike:bikes!inner(location_id)");
+      if (locationId) rq = rq.eq("bike.location_id", locationId);
+      else if (cityLocationIds.length > 0) rq = rq.in("bike.location_id", cityLocationIds);
+      else return [];
+      const { data: rents, error: rErr } = await rq;
+      if (rErr) throw rErr;
+      const ids = Array.from(new Set((rents ?? []).map((r: any) => r.customer_id).filter(Boolean)));
+      if (ids.length === 0) return [];
       const { data, error } = await supabase
-        .from("customers").select("*").order("created_at", { ascending: false });
+        .from("customers").select("*").in("id", ids).order("created_at", { ascending: false });
       if (error) throw error; return data ?? [];
     },
   });

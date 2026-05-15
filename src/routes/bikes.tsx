@@ -33,16 +33,21 @@ function BikesPage() {
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
 
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const { data: bikes } = useQuery({
-    queryKey: ["bikes", locationId],
-    enabled: !!locationId,
+    queryKey: ["bikes", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("bikes") as any).select("*").eq("location_id", locationId!).order("model");
+      let q = (supabase.from("bikes") as any).select("*").order("model");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      const { data, error } = await q;
       if (error) throw error; return data ?? [];
     },
   });
 
   const currentLocation = locations.find((l) => l.id === locationId);
+  const noLocations = locations.length === 0;
 
   const remove = async (id: string) => {
     if (!confirm("Удалить велосипед?")) return;
@@ -58,10 +63,10 @@ function BikesPage() {
         <div>
           <h1 className="text-3xl font-bold">Велосипеды</h1>
           <p className="text-muted-foreground mt-1">
-            {currentLocation ? `Парк пункта «${currentLocation.name}»` : "Выберите пункт выдачи"}
+            {currentLocation ? `Парк пункта «${currentLocation.name}»` : noLocations ? "Сначала добавьте пункт выдачи в разделе «Сотрудники»" : "Все пункты выбранного города"}
           </p>
         </div>
-        {isOwner && locationId && (
+        {isOwner && !noLocations && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
