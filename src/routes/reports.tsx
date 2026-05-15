@@ -38,9 +38,12 @@ const presetLabel: Record<Preset, string> = {
 
 function ReportsPage() {
   const { isOwner } = useAuth();
+  const { cities, locations } = useLocationCtx();
   const [preset, setPreset] = useState<Preset>("month");
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
+  // scope: "all" | city:<id> | loc:<id>
+  const [scope, setScope] = useState<string>("all");
 
   const range = useMemo(() => {
     if (preset === "custom") {
@@ -51,24 +54,78 @@ function ReportsPage() {
     return presetRange(preset);
   }, [preset, from, to]);
 
+  const scopeLocationIds = useMemo<string[] | null>(() => {
+    if (scope === "all") return null;
+    if (scope.startsWith("loc:")) return [scope.slice(4)];
+    if (scope.startsWith("city:")) {
+      const cId = scope.slice(5);
+      return locations.filter((l) => l.city_id === cId).map((l) => l.id);
+    }
+    return null;
+  }, [scope, locations]);
+
+  const scopeLabel = useMemo(() => {
+    if (scope === "all") return "Все города и пункты";
+    if (scope.startsWith("loc:")) {
+      const l = locations.find((x) => x.id === scope.slice(4));
+      const c = cities.find((x) => x.id === l?.city_id);
+      return l ? `${c?.name ?? ""} · ${l.name}` : "—";
+    }
+    if (scope.startsWith("city:")) {
+      const c = cities.find((x) => x.id === scope.slice(5));
+      return c ? `Город: ${c.name}` : "—";
+    }
+    return "—";
+  }, [scope, locations, cities]);
+
   const { data, isLoading } = useQuery({
-    queryKey: ["report", preset, from, to],
+    queryKey: ["report", preset, from, to, scope],
     queryFn: async () => {
       const fromIso = range.from.toISOString();
       const toIso = range.to.toISOString();
-      const [sales, rentals, repairs, products] = await Promise.all([
-        supabase.from("product_sales")
-          .select("id,quantity,unit_price,total,created_at,product:products(name,cost)")
-          .gte("created_at", fromIso).lte("created_at", toIso),
-        supabase.from("rentals")
-          .select("id,amount_paid,created_at,status")
-          .gte("created_at", fromIso).lte("created_at", toIso),
-        supabase.from("repairs")
-          .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,product:products(name,cost)")
-          .eq("status", "completed")
-          .gte("completed_at", fromIso).lte("completed_at", toIso),
-        supabase.from("products").select("id,name,sku,stock,price,cost").order("name"),
-      ]);
+
+      // Resolve filter helpers
+      const locFilter = scopeLocationIds; // null = no scope (all)
+      let bikeIds: string[] | null = null;
+      let productIds: string[] | null = null;
+      if (locFilter !== null) {
+        if (locFilter.length === 0) {
+          return {
+            itemsSold: 0, salesTotal: 0, salesCost: 0, rentalsTotal: 0,
+            repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
+            perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
+          };
+        }
+        const [{ data: bs }, { data: ps }] = await Promise.all([
+          supabase.from("bikes").select("id").in("location_id", locFilter),
+          (supabase.from("products") as any).select("id").in("location_id", locFilter),
+        ]);
+        bikeIds = (bs ?? []).map((x: any) => x.id);
+        productIds = (ps ?? []).map((x: any) => x.id);
+      }
+
+      const salesQ = supabase.from("product_sales")
+        .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
+        .gte("created_at", fromIso).lte("created_at", toIso);
+      const rentalsQ = supabase.from("rentals")
+        .select("id,amount_paid,created_at,status,bike_id")
+        .gte("created_at", fromIso).lte("created_at", toIso);
+      const repairsQ = supabase.from("repairs")
+        .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
+        .eq("status", "completed")
+        .gte("completed_at", fromIso).lte("completed_at", toIso);
+      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id").order("name");
+
+      if (productIds !== null) {
+        salesQ.in("product_id", productIds);
+        productsQ.in("location_id", locFilter!);
+      }
+      if (bikeIds !== null) {
+        rentalsQ.in("bike_id", bikeIds);
+        repairsQ.in("bike_id", bikeIds);
+      }
+
+      const [sales, rentals, repairs, products] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ]);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
@@ -78,7 +135,6 @@ function ReportsPage() {
       const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
       const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
 
-      // Master payouts: fetch percent per master and sum labor_cost * percent / 100
       const masterIds = Array.from(new Set((repairs.data ?? []).map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
