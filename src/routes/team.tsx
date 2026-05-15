@@ -130,14 +130,14 @@ function UserLocationsEditor({ uid }: { uid: string }) {
     queryKey: ["locations"],
     queryFn: async () => {
       const { data, error } = await supabase.from("locations" as any).select("*").order("name");
-      if (error) throw error; return data ?? [];
+      if (error) throw error; return (data ?? []) as any[];
     },
   });
   const { data: cities = [] } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
       const { data, error } = await supabase.from("cities" as any).select("*").order("name");
-      if (error) throw error; return data ?? [];
+      if (error) throw error; return (data ?? []) as any[];
     },
   });
   const { data: assigned = [] } = useQuery({
@@ -183,14 +183,14 @@ function CitiesAndLocationsManager() {
     queryKey: ["cities"],
     queryFn: async () => {
       const { data, error } = await supabase.from("cities" as any).select("*").order("name");
-      if (error) throw error; return data ?? [];
+      if (error) throw error; return (data ?? []) as any[];
     },
   });
   const { data: locations = [] } = useQuery({
     queryKey: ["locations"],
     queryFn: async () => {
       const { data, error } = await supabase.from("locations" as any).select("*").order("name");
-      if (error) throw error; return data ?? [];
+      if (error) throw error; return (data ?? []) as any[];
     },
   });
 
