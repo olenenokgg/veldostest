@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
 
