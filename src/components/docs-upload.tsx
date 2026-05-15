@@ -26,11 +26,16 @@ export function DocsUpload({
     try {
       const uploaded: DocItem[] = [];
       for (const file of files) {
-        const path = `${folder}/${Date.now()}-${file.name}`;
-        const { error } = await supabase.storage.from(bucket).upload(path, file);
+        const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const safeExt = ext ? `.${ext}` : "";
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${safeExt}`;
+        const { error } = await supabase.storage.from(bucket).upload(path, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type || undefined,
+        });
         if (error) throw error;
-        const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60 * 24 * 7);
-        uploaded.push({ name: file.name, path, url: signed?.signedUrl });
+        uploaded.push({ name: file.name, path });
       }
       onChange([...value, ...uploaded]);
       toast.success(`Загружено: ${uploaded.length}`);

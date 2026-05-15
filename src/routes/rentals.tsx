@@ -104,7 +104,7 @@ function RentalsPage() {
                   {list.map((r: any) => {
                     const overdue = r.status === "active" && new Date(r.end_date) < new Date();
                     return (
-                      <TableRow key={r.id}>
+                      <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
@@ -139,7 +139,7 @@ function RentalsPage() {
                             : overdue ? <Badge variant="destructive">Просрочка</Badge>
                             : <Badge>Активна</Badge>}
                         </TableCell>
-                        <TableCell className="text-right space-x-1 whitespace-nowrap">
+                        <TableCell className="text-right space-x-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {(Array.isArray(r.documents) && r.documents.length > 0) && (
                             <Button size="icon" variant="ghost" onClick={() => setViewing(r)} title="Документы">
                               <FileText className="h-4 w-4" />
@@ -174,7 +174,7 @@ function RentalsPage() {
 
       <ReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
       <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
-      <DocsDialog rental={viewing} onClose={() => setViewing(null)} />
+      <RentalDetailsDialog rental={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }
@@ -265,27 +265,86 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   );
 }
 
-function DocsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+  const { data: urls } = useQuery({
+    queryKey: ["rental-doc-urls", rental?.id],
+    enabled: !!rental && Array.isArray(rental?.documents) && rental.documents.length > 0,
+    queryFn: async () => {
+      const docs: DocItem[] = rental.documents;
+      const out: Record<string, string> = {};
+      await Promise.all(docs.map(async (d) => {
+        const { data } = await supabase.storage.from("rental-docs").createSignedUrl(d.path, 60 * 60);
+        if (data?.signedUrl) out[d.path] = data.signedUrl;
+      }));
+      return out;
+    },
+  });
+
   if (!rental) return null;
   const docs: DocItem[] = Array.isArray(rental.documents) ? rental.documents : [];
-  const open = async (path: string) => {
-    const { data } = await supabase.storage.from("rental-docs").createSignedUrl(path, 60 * 5);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-  };
+  const isImage = (name: string) => /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(name);
+
   return (
     <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Документы аренды</DialogTitle></DialogHeader>
-        <div className="space-y-2">
-          {docs.map((d) => (
-            <button key={d.path} onClick={() => open(d.path)} className="flex items-center gap-2 hover:underline text-sm">
-              <FileText className="h-4 w-4" /> {d.name}
-            </button>
-          ))}
-          {docs.length === 0 && <p className="text-muted-foreground text-sm">Нет документов</p>}
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Аренда {rental.contract_number ? `№ ${rental.contract_number}` : ""}</DialogTitle></DialogHeader>
+        <div className="space-y-4 text-sm">
+          <div className="grid grid-cols-2 gap-3">
+            <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
+            <Info label="Телефон" value={rental.customer?.phone ?? "—"} />
+            <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
+            <Info label="Период" value={periodLabel(rental.period)} />
+            <Info label="Начало" value={fmtDateTime(rental.start_date)} />
+            <Info label="Возврат до" value={fmtDateTime(rental.end_date)} />
+            <Info label="Оплачено" value={fmtMoney(rental.amount_paid)} />
+            <Info label="Залог" value={fmtMoney(rental.deposit)} />
+            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source)} />
+            <Info label="Статус" value={rental.status === "returned" ? "Возвращён" : "Активна"} />
+            {rental.status === "returned" && <>
+              <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />
+              <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
+              <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />
+            </>}
+          </div>
+          {rental.notes && (
+            <div>
+              <div className="text-xs text-muted-foreground mb-1">Заметки</div>
+              <div className="bg-muted rounded p-3 whitespace-pre-wrap">{rental.notes}</div>
+            </div>
+          )}
+          <div>
+            <div className="text-xs text-muted-foreground mb-2">Документы и фото ({docs.length})</div>
+            {docs.length === 0 && <p className="text-muted-foreground">Не прикреплены</p>}
+            <div className="grid grid-cols-3 gap-2">
+              {docs.map((d) => {
+                const url = urls?.[d.path];
+                return (
+                  <a key={d.path} href={url} target="_blank" rel="noreferrer" className="block border rounded overflow-hidden hover:border-primary transition">
+                    {url && isImage(d.name) ? (
+                      <img src={url} alt={d.name} className="w-full h-32 object-cover" />
+                    ) : (
+                      <div className="h-32 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
+                        <FileText className="h-6 w-6 mb-1" />
+                        <span className="truncate w-full">{d.name}</span>
+                      </div>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Info({ label, value }: { label: string; value: any }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
+    </div>
   );
 }
 
