@@ -286,6 +286,22 @@ function ReportsPage() {
         <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-4 w-4" /> Параметры отчёта</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-4 items-end">
+            <div className="space-y-2 w-64">
+              <Label>Охват</Label>
+              <Select value={scope} onValueChange={setScope}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Все города и пункты</SelectItem>
+                  {cities.map((c) => (
+                    <SelectItem key={`city-${c.id}`} value={`city:${c.id}`}>Город: {c.name}</SelectItem>
+                  ))}
+                  {locations.map((l) => {
+                    const c = cities.find((x) => x.id === l.city_id);
+                    return <SelectItem key={`loc-${l.id}`} value={`loc:${l.id}`}>{c?.name} · {l.name}</SelectItem>;
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2 w-48">
               <Label>Период</Label>
               <Select value={preset} onValueChange={(v) => setPreset(v as Preset)}>
@@ -313,7 +329,7 @@ function ReportsPage() {
               <Download className="h-4 w-4 mr-2" /> Скачать PDF
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">Диапазон: {fmtRange()}</p>
+          <p className="text-xs text-muted-foreground">Охват: {scopeLabel} · Диапазон: {fmtRange()}</p>
         </CardContent>
       </Card>
 
