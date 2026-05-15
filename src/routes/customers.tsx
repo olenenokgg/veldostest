@@ -40,46 +40,40 @@ function CustomersPage() {
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
 
   const { data } = useQuery({
-    queryKey: ["customers-list", locationId ?? cityId, cityLocationIds.join(",")],
+    queryKey: ["customers-list-all"],
     queryFn: async () => {
-      // 1) Клиенты из аренд в выбранном пункте/городе
-      let customersFromRentals: any[] = [];
-      let rq = supabase.from("rentals").select("customer_id, bike:bikes!inner(location_id)");
-      if (locationId) rq = rq.eq("bike.location_id", locationId);
-      else if (cityLocationIds.length > 0) rq = rq.in("bike.location_id", cityLocationIds);
-      else rq = null as any;
-      if (rq) {
-        const { data: rents, error: rErr } = await rq;
-        if (rErr) throw rErr;
-        const ids = Array.from(new Set((rents ?? []).map((r: any) => r.customer_id).filter(Boolean)));
-        if (ids.length > 0) {
-          const { data: cs, error } = await supabase
-            .from("customers").select("*").in("id", ids);
-          if (error) throw error;
-          customersFromRentals = cs ?? [];
-        }
-      }
+      // 1) Полный список клиентов из таблицы customers (созданы при оформлении аренд)
+      const { data: allCustomers, error: cErr } = await supabase
+        .from("customers").select("*");
+      if (cErr) throw cErr;
 
-      // 2) Зарегистрированные пользователи-клиенты (профили без ролей сотрудника)
+      // 2) Все профили + роли — чтобы определить «зарегистрированных клиентов» (без сотруднических ролей)
       const [{ data: profiles }, { data: roles }] = await Promise.all([
         supabase.from("profiles").select("id, full_name, created_at"),
-        supabase.from("user_roles").select("user_id"),
+        supabase.from("user_roles").select("user_id, role"),
       ]);
-      const staffIds = new Set((roles ?? []).map((r: any) => r.user_id));
+      const rolesByUser = new Map<string, string[]>();
+      (roles ?? []).forEach((r: any) => {
+        const arr = rolesByUser.get(r.user_id) ?? [];
+        arr.push(r.role);
+        rolesByUser.set(r.user_id, arr);
+      });
+      const STAFF = new Set(["owner", "manager", "repair_master"]);
       const registered = (profiles ?? [])
-        .filter((p: any) => !staffIds.has(p.id))
+        .filter((p: any) => !(rolesByUser.get(p.id) ?? []).some((r) => STAFF.has(r)))
         .map((p: any) => ({
           id: p.id,
           full_name: p.full_name,
           phone: null,
-          notes: "Зарегистрированный клиент",
+          notes: "Зарегистрированный пользователь",
           created_at: p.created_at,
           _registered: true,
+          _roles: rolesByUser.get(p.id) ?? [],
         }));
 
-      // Объединяем, удаляя дубликаты по id
+      // Объединяем — у одного id из customers нет связи с auth, поэтому дубликатов почти не будет
       const map = new Map<string, any>();
-      [...customersFromRentals, ...registered].forEach((c) => {
+      [...(allCustomers ?? []), ...registered].forEach((c: any) => {
         if (!map.has(c.id)) map.set(c.id, c);
       });
       return Array.from(map.values()).sort((a, b) =>
