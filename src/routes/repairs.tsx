@@ -43,8 +43,16 @@ function RepairsPage() {
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
-    queryKey: ["repairs", locationId ?? cityId, cityLocationIds.join(",")],
+    queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
     queryFn: async () => {
+      // Master sees ALL his repairs across every location — no location filter
+      if (isMaster) {
+        const { data, error } = await supabase
+          .from("repairs")
+          .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
+          .order("created_at", { ascending: false });
+        if (error) throw error; return data;
+      }
       let q = supabase
         .from("repairs")
         .select("*, bike:bikes!inner(model,location_id), customer:customers(full_name,phone)")
@@ -56,6 +64,12 @@ function RepairsPage() {
       if (error) throw error; return data;
     },
   });
+
+  const locById = useMemo(() => {
+    const m = new Map<string, any>();
+    locations.forEach((l) => m.set(l.id, l));
+    return m;
+  }, [locations]);
 
   const setStatus = async (r: any, status: "completed" | "paid_out") => {
     const patch: any = { status };
@@ -107,11 +121,14 @@ function RepairsPage() {
               <TableHead>Работа</TableHead>
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
+              <TableHead>Пункт</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(repairs ?? []).map((r: any) => (
+              {(repairs ?? []).map((r: any) => {
+                const loc = r.bike?.location_id ? locById.get(r.bike.location_id) : null;
+                return (
                 <TableRow key={r.id}>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
                   <TableCell>
@@ -124,6 +141,7 @@ function RepairsPage() {
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
+                  <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
@@ -137,8 +155,9 @@ function RepairsPage() {
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+                );
+              })}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -148,12 +167,13 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user, isOwner, isManager } = useAuth();
+  const { user, isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
-  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
-  const allowedLocations = locationId
-    ? locations.filter((l) => l.id === locationId)
-    : locations.filter((l) => l.city_id === cityId);
+  const allowedLocations = isMaster
+    ? locations
+    : locationId
+      ? locations.filter((l) => l.id === locationId)
+      : locations.filter((l) => l.city_id === cityId);
   const needPickMaster = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
