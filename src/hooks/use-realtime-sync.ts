@@ -17,27 +17,45 @@ export function useRealtimeSync() {
       .channel("global-sync")
       .on("postgres_changes", { event: "*", schema: "public", table: "rentals" }, () => {
         invalidate([
-          "rentals", "my-rentals", "bikes", "bikes-available", "bikes-available-public",
-          "dashboard-stats", "report",
+          "rentals", "my-rentals", "bikes", "bikes-all", "bikes-available", "bikes-available-public",
+          "dashboard-stats", "report", "customer-history", "bike-profit",
         ]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "bikes" }, () => {
         invalidate([
-          "bikes", "bikes-available", "bikes-available-public", "rentals",
-          "dashboard-stats", "catalog-bikes",
+          "bikes", "bikes-all", "bikes-available", "bikes-available-public", "rentals",
+          "dashboard-stats", "catalog-bikes", "bike-profit",
         ]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
-        invalidate(["products", "shop", "catalog-products", "dashboard-stats", "report"]);
+        invalidate([
+          "products", "products-for-repair", "shop", "catalog-products",
+          "dashboard-stats", "report",
+        ]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "product_sales" }, () => {
         invalidate(["sales", "products", "shop", "dashboard-stats", "report"]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs" }, () => {
-        invalidate(["repairs", "dashboard-stats", "report"]);
+        invalidate([
+          "repairs", "dashboard-stats", "report", "bike-profit",
+          "customer-history", "bikes", "bikes-all",
+        ]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {
-        invalidate(["profiles", "clients", "team", "user-profile"]);
+        invalidate(["profiles", "team", "user-profile", "masters-list"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "customers" }, () => {
+        invalidate(["customers-list", "customer-history"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, () => {
+        invalidate(["bookings-admin", "my-rentals", "bikes", "dashboard-stats"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_roles" }, () => {
+        invalidate(["team", "masters-list", "user-profile"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, () => {
+        invalidate(["all-audit", "audit", "user-audit"]);
       })
       .subscribe();
 
