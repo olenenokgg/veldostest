@@ -83,14 +83,14 @@ function CustomersPage() {
             </TableRow></TableHeader>
             <TableBody>
               {filtered.map((c: any) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className="cursor-pointer" onClick={() => setHistory(c)}>
                   <TableCell className="font-medium">{c.full_name ?? <span className="text-muted-foreground">Без имени</span>}</TableCell>
                   <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
-                  <TableCell className="text-right space-x-1">
-                    <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="История"><History className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)}><Pencil className="h-4 w-4" /></Button>
+                  <TableCell className="text-right space-x-1" onClick={(e) => e.stopPropagation()}>
+                    <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="Карточка клиента"><History className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
