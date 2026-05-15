@@ -2,8 +2,10 @@ import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText } from "lucide-react";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LocationProvider, useLocationCtx } from "@/lib/location-context";
 
 const items = [
   { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager"] },
@@ -19,6 +21,35 @@ const items = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return <LocationProvider><AppShellInner>{children}</AppShellInner></LocationProvider>;
+}
+
+function CityLocationSwitcher() {
+  const { cities, locations, cityId, locationId, setCity, setLocation } = useLocationCtx();
+  const cityLocs = locations.filter((l) => l.city_id === cityId);
+  if (cities.length === 0) {
+    return <div className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3" /> Нет доступных пунктов</div>;
+  }
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <MapPin className="h-4 w-4 text-muted-foreground" />
+      <Select value={cityId ?? ""} onValueChange={(v) => setCity(v)}>
+        <SelectTrigger className="h-8 w-36"><SelectValue placeholder="Город" /></SelectTrigger>
+        <SelectContent>
+          {cities.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={locationId ?? ""} onValueChange={(v) => setLocation(v)} disabled={cityLocs.length === 0}>
+        <SelectTrigger className="h-8 w-44"><SelectValue placeholder={cityLocs.length === 0 ? "Нет пунктов" : "Пункт"} /></SelectTrigger>
+        <SelectContent>
+          {cityLocs.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function AppShellInner({ children }: { children: ReactNode }) {
   const { user, loading, roles, signOut } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
@@ -87,6 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">
+        <div className="border-b bg-card/50 px-6 md:px-8 py-3 sticky top-0 z-20 backdrop-blur">
+          <CityLocationSwitcher />
+        </div>
         <div className="max-w-7xl mx-auto p-6 md:p-8">{children}</div>
       </main>
     </div>

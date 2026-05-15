@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { useLocationCtx } from "@/lib/location-context";
 import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
@@ -28,16 +29,20 @@ const STATUS_GROUPS: { key: string; label: string; color: string }[] = [
 function BikesPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
+  const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes"],
+    queryKey: ["bikes", locationId],
+    enabled: !!locationId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("bikes").select("*").order("model");
+      const { data, error } = await (supabase.from("bikes") as any).select("*").eq("location_id", locationId!).order("model");
       if (error) throw error; return data ?? [];
     },
   });
+
+  const currentLocation = locations.find((l) => l.id === locationId);
 
   const remove = async (id: string) => {
     if (!confirm("Удалить велосипед?")) return;
@@ -52,14 +57,16 @@ function BikesPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-3xl font-bold">Велосипеды</h1>
-          <p className="text-muted-foreground mt-1">Парк электровелосипедов</p>
+          <p className="text-muted-foreground mt-1">
+            {currentLocation ? `Парк пункта «${currentLocation.name}»` : "Выберите пункт выдачи"}
+          </p>
         </div>
-        {isOwner && (
+        {isOwner && locationId && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
-              <BikeForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
+              <BikeForm defaultLocationId={locationId} onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
             </DialogContent>
           </Dialog>
         )}
@@ -143,7 +150,8 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
   );
 }
 
-function BikeForm({ bike, onDone }: { bike?: any; onDone: () => void }) {
+function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLocationId?: string | null; onDone: () => void }) {
+  const { locations, cities } = useLocationCtx();
   const [model, setModel] = useState(bike?.model ?? "");
   const [serial, setSerial] = useState(bike?.serial_number ?? "");
   const [frame, setFrame] = useState(bike?.frame_number ?? "");
@@ -155,15 +163,19 @@ function BikeForm({ bike, onDone }: { bike?: any; onDone: () => void }) {
   const [pw2, setPw2] = useState(String(bike?.price_week_2 ?? ""));
   const [pm1, setPm1] = useState(String(bike?.price_month_1 ?? ""));
   const [imageUrl, setImageUrl] = useState<string | null>(bike?.image_url ?? null);
+  const [locId, setLocId] = useState<string | null>(bike?.location_id ?? defaultLocationId ?? null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (!locId) return toast.error("Выберите пункт выдачи");
+    setBusy(true);
     const payload: any = {
       model, serial_number: serial || null, image_url: imageUrl, status,
       frame_number: frame || null, motor_number: motor || null,
       iot_module: iot || null, repair_note: repairNote || null,
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
+      location_id: locId,
     };
     const { error } = bike
       ? await supabase.from("bikes").update(payload).eq("id", bike.id)
@@ -177,6 +189,18 @@ function BikeForm({ bike, onDone }: { bike?: any; onDone: () => void }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="bikes" /></div>
       <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
+      <div className="space-y-2">
+        <Label>Пункт выдачи</Label>
+        <Select value={locId ?? ""} onValueChange={(v) => setLocId(v)}>
+          <SelectTrigger><SelectValue placeholder="Выберите пункт" /></SelectTrigger>
+          <SelectContent>
+            {locations.map((l) => {
+              const city = cities.find((c) => c.id === l.city_id);
+              return <SelectItem key={l.id} value={l.id}>{city?.name} · {l.name}</SelectItem>;
+            })}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>№ велосипеда</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
         <div className="space-y-2"><Label>№ рамы</Label><Input value={frame} onChange={(e) => setFrame(e.target.value)} /></div>

@@ -57,6 +57,15 @@ export function useRealtimeSync() {
       .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, () => {
         invalidate(["all-audit", "audit", "user-audit"]);
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "cities" }, () => {
+        invalidate(["cities"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "locations" }, () => {
+        invalidate(["locations"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_locations" }, () => {
+        invalidate(["my-locations", "user-locations"]);
+      })
       .subscribe();
 
     return () => {
