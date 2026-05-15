@@ -54,7 +54,11 @@ function Dashboard() {
 
       const sum = (rows: any[] | null, key: string) => (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0);
 
-      const repairsRows = repairs30.data ?? [];
+      const scopeSet = new Set(scopeIds);
+      const repairsRows = (repairs30.data ?? []).filter((r: any) => {
+        const lid = r.location_id ?? r.bike?.location_id;
+        return lid && scopeSet.has(lid);
+      });
       const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
