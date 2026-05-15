@@ -44,7 +44,7 @@ function Dashboard() {
         rentalsQ(start7),
         rentalsQ(start30),
         supabase.from("product_sales").select("total, product:products!inner(location_id)").gte("created_at", start30).in("product.location_id", scopeIds),
-        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,location_id,product:products(cost),bike:bikes(location_id)").eq("status", "completed").gte("completed_at", start30).or(`location_id.in.(${scopeIds.join(",")}),and(location_id.is.null,bike_id.not.is.null)`),
+        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,location_id,product:products(cost),bike:bikes(location_id)").eq("status", "completed").gte("completed_at", start30),
         supabase.from("rentals").select("id, bike:bikes!inner(location_id)").eq("status", "active").in("bike.location_id", scopeIds),
         supabase.from("products").select("id,name,stock").lte("stock", 3).in("location_id", scopeIds).order("stock"),
         supabase.from("rentals")
