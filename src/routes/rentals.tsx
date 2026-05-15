@@ -1,27 +1,42 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays } from "@/lib/format";
-import { Plus, Check, Trash2 } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { DocsUpload, type DocItem } from "@/components/docs-upload";
 
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
+
+const PAYMENT_SOURCES = [
+  { value: "yandex_pro", label: "Яндекс.Про" },
+  { value: "qr", label: "QR" },
+  { value: "transfer", label: "Перевод" },
+  { value: "cash", label: "Наличные" },
+];
+const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
 function RentalsPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"active" | "archive">("active");
+  const [returning, setReturning] = useState<any | null>(null);
+  const [extending, setExtending] = useState<any | null>(null);
+  const [viewing, setViewing] = useState<any | null>(null);
 
   const { data: rentals } = useQuery({
     queryKey: ["rentals"],
@@ -31,28 +46,14 @@ function RentalsPage() {
         .select("*, bike:bikes(model,serial_number), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      const userIds = Array.from(new Set((data ?? []).map((r: any) => r.user_id).filter(Boolean)));
-      let profiles: Record<string, any> = {};
-      if (userIds.length) {
-        const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", userIds);
-        profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
-      }
-      return (data ?? []).map((r: any) => ({ ...r, profile: r.user_id ? profiles[r.user_id] : null }));
+      return data ?? [];
     },
   });
 
-  const markReturned = async (id: string, bike_id: string) => {
-    const { error } = await supabase.from("rentals").update({ status: "returned", returned_at: new Date().toISOString() }).eq("id", id);
-    if (error) return toast.error(error.message);
-    await supabase.from("bikes").update({ status: "available" }).eq("id", bike_id);
-    qc.invalidateQueries({ queryKey: ["rentals"] });
-    qc.invalidateQueries({ queryKey: ["bikes"] });
-    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
-    toast.success("Велосипед возвращён");
-  };
+  const list = (rentals ?? []).filter((r: any) => (tab === "archive" ? r.archived : !r.archived));
 
   const remove = async (id: string) => {
-    if (!confirm("Удалить аренду?")) return;
+    if (!confirm("Удалить аренду безвозвратно?")) return;
     const { error } = await supabase.from("rentals").delete().eq("id", id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
@@ -66,101 +67,286 @@ function RentalsPage() {
           <h1 className="text-3xl font-bold">Аренды</h1>
           <p className="text-muted-foreground mt-1">Управление прокатом велосипедов</p>
         </div>
-        {isOwner && (
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новая аренда</Button></DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Новая аренда</DialogTitle></DialogHeader>
-              <NewRentalForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
-            </DialogContent>
-          </Dialog>
-        )}
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новая аренда</Button></DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>Новая аренда</DialogTitle></DialogHeader>
+            <NewRentalForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); qc.invalidateQueries({ queryKey: ["customers-list"] }); }} />
+          </DialogContent>
+        </Dialog>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Клиент</TableHead>
-                <TableHead>Велосипед</TableHead>
-                <TableHead>Период</TableHead>
-                <TableHead>Возврат до</TableHead>
-                <TableHead>Оплачено</TableHead>
-                <TableHead>Статус</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(rentals ?? []).map((r: any) => {
-                const overdue = r.status === "active" && new Date(r.end_date) < new Date();
-                return (
-                  <TableRow key={r.id}>
-                    <TableCell>
-                      <div className="font-medium">{r.customer?.full_name ?? r.profile?.full_name ?? "Клиент"}</div>
-                      <div className="text-xs text-muted-foreground">{r.customer?.phone ?? (r.user_id ? "онлайн-бронь" : "")}</div>
-                    </TableCell>
-                    <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
-                    <TableCell>{periodLabel(r.period)}</TableCell>
-                    <TableCell>{fmtDateTime(r.end_date)}</TableCell>
-                    <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
-                    <TableCell>
-                      {r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
-                        : overdue ? <Badge variant="destructive">Просрочка</Badge>
-                        : <Badge>Активна</Badge>}
-                    </TableCell>
-                    <TableCell className="text-right space-x-1">
-                      {r.status === "active" && (
-                        <Button size="sm" variant="outline" onClick={() => markReturned(r.id, r.bike_id)}>
-                          <Check className="h-4 w-4 mr-1" /> Возврат
-                        </Button>
-                      )}
-                      {isOwner && (
-                        <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                      )}
-                    </TableCell>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+        <TabsList>
+          <TabsTrigger value="active">Активные</TabsTrigger>
+          <TabsTrigger value="archive">Архив</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab} className="mt-4">
+          <Card>
+            <CardContent className="p-0 overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>№ договора</TableHead>
+                    <TableHead>Клиент</TableHead>
+                    <TableHead>Велосипед</TableHead>
+                    <TableHead>Период</TableHead>
+                    <TableHead>Начало</TableHead>
+                    <TableHead>Возврат до / факт</TableHead>
+                    <TableHead>Оплачено</TableHead>
+                    <TableHead>Залог</TableHead>
+                    <TableHead>Источник</TableHead>
+                    <TableHead>Статус</TableHead>
+                    <TableHead></TableHead>
                   </TableRow>
-                );
-              })}
-              {(rentals ?? []).length === 0 && (
-                <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Аренд пока нет</TableCell></TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {list.map((r: any) => {
+                    const overdue = r.status === "active" && new Date(r.end_date) < new Date();
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
+                        <TableCell>
+                          <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
+                          <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
+                          {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
+                        </TableCell>
+                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
+                        <TableCell>{periodLabel(r.period)}</TableCell>
+                        <TableCell className="text-xs">{fmtDateTime(r.start_date)}</TableCell>
+                        <TableCell className="text-xs">
+                          {r.status === "returned" ? (
+                            <span className="text-muted-foreground">Возвращён: {fmtDateTime(r.returned_at)}</span>
+                          ) : fmtDateTime(r.end_date)}
+                        </TableCell>
+                        <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
+                        <TableCell className="text-xs">
+                          {Number(r.deposit) > 0 ? (
+                            <>
+                              <div>{fmtMoney(r.deposit)}</div>
+                              {r.status === "returned" && (
+                                <div className="text-muted-foreground">
+                                  возврат: {fmtMoney(r.deposit_returned)}
+                                  {Number(r.damage_charge) > 0 && <>, ущерб: {fmtMoney(r.damage_charge)}</>}
+                                </div>
+                              )}
+                            </>
+                          ) : "—"}
+                        </TableCell>
+                        <TableCell className="text-xs">{sourceLabel(r.payment_source)}</TableCell>
+                        <TableCell>
+                          {r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
+                            : overdue ? <Badge variant="destructive">Просрочка</Badge>
+                            : <Badge>Активна</Badge>}
+                        </TableCell>
+                        <TableCell className="text-right space-x-1 whitespace-nowrap">
+                          {(Array.isArray(r.documents) && r.documents.length > 0) && (
+                            <Button size="icon" variant="ghost" onClick={() => setViewing(r)} title="Документы">
+                              <FileText className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {r.status === "active" && (
+                            <>
+                              <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
+                                <Clock className="h-3.5 w-3.5 mr-1" />Продлить
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                                <Check className="h-4 w-4 mr-1" />Возврат
+                              </Button>
+                            </>
+                          )}
+                          {isOwner && (
+                            <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {list.length === 0 && (
+                    <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">{tab === "archive" ? "Архив пуст" : "Активных аренд нет"}</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <ReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
+      <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
+      <DocsDialog rental={viewing} onClose={() => setViewing(null)} />
     </div>
+  );
+}
+
+function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
+  const [depositReturned, setDepositReturned] = useState("");
+  const [damage, setDamage] = useState("0");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); }
+  }, [rental]);
+
+  if (!rental) return null;
+
+  const submit = async () => {
+    setBusy(true);
+    const { error } = await supabase.from("rentals").update({
+      status: "returned",
+      returned_at: new Date().toISOString(),
+      archived: true,
+      deposit_returned: Number(depositReturned) || 0,
+      damage_charge: Number(damage) || 0,
+    }).eq("id", rental.id);
+    if (error) { setBusy(false); return toast.error(error.message); }
+    await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+    setBusy(false);
+    toast.success("Возврат оформлен, перенесено в архив");
+    onDone();
+  };
+
+  return (
+    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Оформить возврат</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="text-sm text-muted-foreground">Залог по договору: <b>{fmtMoney(rental.deposit)}</b></div>
+          <div className="space-y-2">
+            <Label>Сколько возвращаем клиенту, ₽</Label>
+            <Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Удержание за поломки, ₽</Label>
+            <Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} />
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Удержано из залога: {fmtMoney((Number(rental.deposit) || 0) - (Number(depositReturned) || 0))}
+          </div>
+          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
+  const [days, setDays] = useState("7");
+  const [extra, setExtra] = useState("0");
+  const [busy, setBusy] = useState(false);
+
+  if (!rental) return null;
+
+  const submit = async () => {
+    setBusy(true);
+    const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    const { error } = await supabase.from("rentals").update({
+      end_date: newEnd,
+      amount_paid: Number(rental.amount_paid) + (Number(extra) || 0),
+    }).eq("id", rental.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Продлено на ${days} дн.`);
+    onDone();
+  };
+
+  return (
+    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Продление аренды</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
+          <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DocsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+  if (!rental) return null;
+  const docs: DocItem[] = Array.isArray(rental.documents) ? rental.documents : [];
+  const open = async (path: string) => {
+    const { data } = await supabase.storage.from("rental-docs").createSignedUrl(path, 60 * 5);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  };
+  return (
+    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Документы аренды</DialogTitle></DialogHeader>
+        <div className="space-y-2">
+          {docs.map((d) => (
+            <button key={d.path} onClick={() => open(d.path)} className="flex items-center gap-2 hover:underline text-sm">
+              <FileText className="h-4 w-4" /> {d.name}
+            </button>
+          ))}
+          {docs.length === 0 && <p className="text-muted-foreground text-sm">Нет документов</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [contractNumber, setContractNumber] = useState("");
+  const [paymentSource, setPaymentSource] = useState("cash");
   const [bikeId, setBikeId] = useState("");
   const [period, setPeriod] = useState("week_1");
   const [amount, setAmount] = useState("");
+  const [deposit, setDeposit] = useState("0");
+  const [notes, setNotes] = useState("");
+  const [docs, setDocs] = useState<DocItem[]>([]);
   const [busy, setBusy] = useState(false);
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available"],
-    queryFn: async () => {
-      const { data } = await supabase.from("bikes").select("id,model,serial_number").eq("status", "available").order("model");
-      return data ?? [];
-    },
+    queryFn: async () => (await supabase.from("bikes").select("id,model,serial_number").eq("status", "available").order("model")).data ?? [],
   });
+
+  const { data: customers } = useQuery({
+    queryKey: ["customers-list"],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").order("full_name")).data ?? [],
+  });
+
+  // авто-подставка существующего клиента по телефону
+  useEffect(() => {
+    if (!customerPhone || !customers) return;
+    const found = customers.find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));
+    if (found && !customerName) setCustomerName(found.full_name);
+  }, [customerPhone, customers]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const { data: customer, error: cErr } = await supabase
-        .from("customers").insert({ full_name: customerName, phone: customerPhone }).select().single();
-      if (cErr) throw cErr;
+      // upsert клиента по телефону
+      let customerId: string | null = null;
+      if (customerPhone) {
+        const found = (customers ?? []).find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));
+        if (found) customerId = found.id;
+      }
+      if (!customerId) {
+        const { data: c, error: cErr } = await supabase
+          .from("customers").insert({ full_name: customerName, phone: customerPhone || null }).select().single();
+        if (cErr) throw cErr;
+        customerId = c.id;
+      } else {
+        await supabase.from("customers").update({ full_name: customerName }).eq("id", customerId);
+      }
 
       const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
       const { error: rErr } = await supabase.from("rentals").insert({
-        bike_id: bikeId, customer_id: customer.id, period: period as any,
+        bike_id: bikeId, customer_id: customerId, period: period as any,
         end_date: end, amount_paid: Number(amount) || 0,
+        contract_number: contractNumber || null,
+        payment_source: paymentSource,
+        deposit: Number(deposit) || 0,
+        notes: notes || null,
+        documents: docs as any,
       });
       if (rErr) throw rErr;
       await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
@@ -170,21 +356,33 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} placeholder="например, 2026-001" /></div>
+        <div className="space-y-2">
+          <Label>Источник оплаты</Label>
+          <Select value={paymentSource} onValueChange={setPaymentSource}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Телефон клиента</Label><Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+7..." /></div>
         <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required /></div>
-        <div className="space-y-2"><Label>Телефон</Label><Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} /></div>
       </div>
       <div className="space-y-2">
         <Label>Велосипед</Label>
         <Select value={bikeId} onValueChange={setBikeId} required>
           <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
           <SelectContent>
-            {(bikes ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
+            {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2">
           <Label>Период</Label>
           <Select value={period} onValueChange={setPeriod}>
@@ -197,6 +395,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
         <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+      </div>
+      <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Условия, особенности клиента..." /></div>
+      <div className="space-y-2">
+        <Label>Документы (паспорт, договор)</Label>
+        <DocsUpload value={docs} onChange={setDocs} folder="rentals" />
       </div>
       <Button type="submit" disabled={busy || !bikeId} className="w-full">{busy ? "..." : "Оформить аренду"}</Button>
     </form>
