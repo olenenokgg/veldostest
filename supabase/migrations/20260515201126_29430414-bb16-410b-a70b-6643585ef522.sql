@@ -1,0 +1,14 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.customers;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.bookings;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.user_roles;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.audit_logs;
+ALTER TABLE public.bikes REPLICA IDENTITY FULL;
+ALTER TABLE public.rentals REPLICA IDENTITY FULL;
+ALTER TABLE public.repairs REPLICA IDENTITY FULL;
+ALTER TABLE public.products REPLICA IDENTITY FULL;
+ALTER TABLE public.product_sales REPLICA IDENTITY FULL;
+ALTER TABLE public.profiles REPLICA IDENTITY FULL;
+ALTER TABLE public.customers REPLICA IDENTITY FULL;
+ALTER TABLE public.bookings REPLICA IDENTITY FULL;
+ALTER TABLE public.user_roles REPLICA IDENTITY FULL;
+ALTER TABLE public.audit_logs REPLICA IDENTITY FULL;
