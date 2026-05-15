@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,8 +8,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, ExternalLink } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Search, Trash2, Pencil, History } from "lucide-react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { toast } from "sonner";
 
@@ -19,19 +21,15 @@ function CustomersPage() {
   const [q, setQ] = useState("");
   const { isOwner } = useAuth();
   const qc = useQueryClient();
+  const [editing, setEditing] = useState<any | null>(null);
+  const [history, setHistory] = useState<any | null>(null);
 
   const { data } = useQuery({
-    queryKey: ["clients"],
+    queryKey: ["customers-list"],
     queryFn: async () => {
-      const [{ data: profiles }, { data: roles }] = await Promise.all([
-        supabase.from("profiles").select("id,full_name,balance,created_at").order("created_at", { ascending: false }),
-        supabase.from("user_roles").select("user_id,role"),
-      ]);
-      const roleMap = new Map<string, string[]>();
-      (roles ?? []).forEach((r) => {
-        roleMap.set(r.user_id, [...(roleMap.get(r.user_id) ?? []), r.role]);
-      });
-      return (profiles ?? []).map((p) => ({ ...p, roles: roleMap.get(p.id) ?? [] }));
+      const { data, error } = await supabase
+        .from("customers").select("*").order("created_at", { ascending: false });
+      if (error) throw error; return data ?? [];
     },
   });
 
@@ -39,73 +37,144 @@ function CustomersPage() {
     const s = q.trim().toLowerCase();
     if (!s) return data ?? [];
     return (data ?? []).filter((c: any) =>
-      (c.full_name ?? "").toLowerCase().includes(s) || c.id.toLowerCase().includes(s));
+      (c.full_name ?? "").toLowerCase().includes(s) ||
+      (c.phone ?? "").toLowerCase().includes(s));
   }, [data, q]);
 
-  const setRole = async (uid: string, role: string) => {
-    await supabase.from("user_roles").delete().eq("user_id", uid);
-    if (role) {
-      const { error } = await supabase.from("user_roles").insert({ user_id: uid, role: role as any });
-      if (error) return toast.error(error.message);
-    }
-    qc.invalidateQueries({ queryKey: ["clients"] });
-    qc.invalidateQueries({ queryKey: ["team"] });
-    toast.success("Роль обновлена");
+  const remove = async (id: string) => {
+    if (!confirm("Удалить клиента?")) return;
+    const { error } = await supabase.from("customers").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["customers-list"] });
+    toast.success("Удалено");
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Клиенты</h1>
-        <p className="text-muted-foreground mt-1">Все зарегистрированные пользователи сервиса. Владелец может назначить роль и сделать пользователя сотрудником.</p>
+        <p className="text-muted-foreground mt-1">База клиентов проката и сервиса. Запись добавляется автоматически при оформлении аренды.</p>
       </div>
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по имени или ID…" className="pl-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по имени или телефону…" className="pl-9" />
       </div>
 
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Имя</TableHead><TableHead>Баланс</TableHead><TableHead>Зарегистрирован</TableHead>
-              {isOwner && <TableHead>Роль</TableHead>}
+              <TableHead>Имя</TableHead>
+              <TableHead>Телефон</TableHead>
+              <TableHead>Заметки</TableHead>
+              <TableHead>Добавлен</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {filtered.map((c: any) => (
                 <TableRow key={c.id}>
                   <TableCell className="font-medium">{c.full_name ?? <span className="text-muted-foreground">Без имени</span>}</TableCell>
-                  <TableCell>{fmtMoney(Number(c.balance ?? 0))}</TableCell>
+                  <TableCell>{c.phone ?? "—"}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(c.created_at)}</TableCell>
-                  {isOwner && (
-                    <TableCell>
-                      <Select onValueChange={(v) => setRole(c.id, v === "none" ? "" : v)} defaultValue={c.roles[0] ?? "none"}>
-                        <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Клиент</SelectItem>
-                          <SelectItem value="owner">Владелец</SelectItem>
-                          <SelectItem value="manager">Менеджер</SelectItem>
-                          <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                  )}
-                  <TableCell className="text-right">
-                    <Button asChild size="sm" variant="outline">
-                      <Link to="/users/$userId" params={{ userId: c.id }}>
-                        <ExternalLink className="h-3.5 w-3.5 mr-1" /> Профиль
-                      </Link>
-                    </Button>
+                  <TableCell className="text-right space-x-1">
+                    <Button size="icon" variant="ghost" onClick={() => setHistory(c)} title="История"><History className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => setEditing(c)}><Pencil className="h-4 w-4" /></Button>
+                    {isOwner && (
+                      <Button size="icon" variant="ghost" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
-              {filtered.length === 0 && <TableRow><TableCell colSpan={isOwner ? 5 : 4} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
+              {filtered.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Клиентов не найдено</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      <EditCustomerDialog customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list"] }); }} />
+      <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
+  );
+}
+
+function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState(customer?.full_name ?? "");
+  const [phone, setPhone] = useState(customer?.phone ?? "");
+  const [notes, setNotes] = useState(customer?.notes ?? "");
+  const [busy, setBusy] = useState(false);
+
+  if (!customer) return null;
+
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.from("customers").update({ full_name: name, phone: phone || null, notes: notes || null }).eq("id", customer.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Сохранено"); onDone();
+  };
+
+  return (
+    <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Редактировать клиента</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-2"><Label>Имя</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></div>
+          <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => void }) {
+  const { data } = useQuery({
+    queryKey: ["customer-history", customer?.id],
+    enabled: !!customer,
+    queryFn: async () => {
+      const [r, rep] = await Promise.all([
+        supabase.from("rentals").select("id,created_at,amount_paid,status,bike:bikes(model)").eq("customer_id", customer.id).order("created_at", { ascending: false }),
+        supabase.from("repairs").select("id,created_at,description,parts_cost,labor_cost,status").eq("customer_id", customer.id).order("created_at", { ascending: false }),
+      ]);
+      return { rentals: r.data ?? [], repairs: rep.data ?? [] };
+    },
+  });
+
+  if (!customer) return null;
+  return (
+    <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>История: {customer.full_name}</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-semibold mb-2">Аренды ({data?.rentals.length ?? 0})</h3>
+            <div className="space-y-1 text-sm">
+              {(data?.rentals ?? []).map((r: any) => (
+                <div key={r.id} className="flex justify-between border-b py-1">
+                  <span>{fmtDate(r.created_at)} · {r.bike?.model ?? "—"}</span>
+                  <span>{fmtMoney(r.amount_paid)} · {r.status}</span>
+                </div>
+              ))}
+              {(data?.rentals ?? []).length === 0 && <p className="text-muted-foreground">Нет</p>}
+            </div>
+          </div>
+          <div>
+            <h3 className="font-semibold mb-2">Ремонты ({data?.repairs.length ?? 0})</h3>
+            <div className="space-y-1 text-sm">
+              {(data?.repairs ?? []).map((r: any) => (
+                <div key={r.id} className="flex justify-between border-b py-1">
+                  <span>{fmtDate(r.created_at)} · {r.description}</span>
+                  <span>{fmtMoney(Number(r.parts_cost) + Number(r.labor_cost))}</span>
+                </div>
+              ))}
+              {(data?.repairs ?? []).length === 0 && <p className="text-muted-foreground">Нет</p>}
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
