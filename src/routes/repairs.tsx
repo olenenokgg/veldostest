@@ -167,12 +167,13 @@ function RepairsPage() {
 }
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
-  const { user, isOwner, isManager } = useAuth();
+  const { user, isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
-  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
-  const allowedLocations = locationId
-    ? locations.filter((l) => l.id === locationId)
-    : locations.filter((l) => l.city_id === cityId);
+  const allowedLocations = isMaster
+    ? locations
+    : locationId
+      ? locations.filter((l) => l.id === locationId)
+      : locations.filter((l) => l.city_id === cityId);
   const needPickMaster = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
