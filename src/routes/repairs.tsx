@@ -149,10 +149,15 @@ function RepairsPage() {
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { user, isOwner, isManager } = useAuth();
-  const { locationId, cityId, locations } = useLocationCtx();
+  const { locationId, cityId, locations, cities } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
-  const scopeIds: string[] = locationId ? [locationId] : cityLocationIds;
+  const allowedLocations = locationId
+    ? locations.filter((l) => l.id === locationId)
+    : locations.filter((l) => l.city_id === cityId);
   const needPickMaster = isOwner || isManager;
+  const [pickedLocationId, setPickedLocationId] = useState<string>(
+    locationId ?? (allowedLocations[0]?.id ?? "")
+  );
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
@@ -167,19 +172,25 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [busy, setBusy] = useState(false);
 
+  // reset bike/product when location changes
+  useEffect(() => {
+    setBikeId("__external");
+    setProductId("__none");
+  }, [pickedLocationId]);
+
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-for-repair", scopeIds.join(",")],
+    queryKey: ["bikes-for-repair", pickedLocationId],
     queryFn: async () => {
-      if (scopeIds.length === 0) return [];
-      const { data } = await supabase.from("bikes").select("id,model,serial_number,location_id").in("location_id", scopeIds).order("model");
+      if (!pickedLocationId) return [];
+      const { data } = await supabase.from("bikes").select("id,model,serial_number,location_id").eq("location_id", pickedLocationId).order("model");
       return data ?? [];
     },
   });
   const { data: products } = useQuery({
-    queryKey: ["products-for-repair", scopeIds.join(",")],
+    queryKey: ["products-for-repair", pickedLocationId],
     queryFn: async () => {
-      if (scopeIds.length === 0) return [];
-      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").in("location_id", scopeIds).order("name");
+      if (!pickedLocationId) return [];
+      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").eq("location_id", pickedLocationId).order("name");
       return data ?? [];
     },
   });
@@ -206,6 +217,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pickedLocationId) { toast.error("Выберите пункт"); return; }
     if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
     setBusy(true);
     try {
@@ -242,6 +254,19 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2">
+        <Label>Пункт</Label>
+        <Select value={pickedLocationId} onValueChange={setPickedLocationId}>
+          <SelectTrigger><SelectValue placeholder="Выберите пункт" /></SelectTrigger>
+          <SelectContent>
+            {allowedLocations.map((l) => {
+              const c = cities.find((x) => x.id === l.city_id);
+              return <SelectItem key={l.id} value={l.id}>{c?.name} · {l.name}</SelectItem>;
+            })}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Велосипеды и детали со склада — только этого пункта</p>
+      </div>
       <div className="space-y-2">
         <Label>Велосипед</Label>
         <Select value={bikeId} onValueChange={setBikeId}>
