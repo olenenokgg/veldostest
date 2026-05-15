@@ -43,8 +43,16 @@ function RepairsPage() {
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
-    queryKey: ["repairs", locationId ?? cityId, cityLocationIds.join(",")],
+    queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
     queryFn: async () => {
+      // Master sees ALL his repairs across every location — no location filter
+      if (isMaster) {
+        const { data, error } = await supabase
+          .from("repairs")
+          .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
+          .order("created_at", { ascending: false });
+        if (error) throw error; return data;
+      }
       let q = supabase
         .from("repairs")
         .select("*, bike:bikes!inner(model,location_id), customer:customers(full_name,phone)")
@@ -56,6 +64,12 @@ function RepairsPage() {
       if (error) throw error; return data;
     },
   });
+
+  const locById = useMemo(() => {
+    const m = new Map<string, any>();
+    locations.forEach((l) => m.set(l.id, l));
+    return m;
+  }, [locations]);
 
   const setStatus = async (r: any, status: "completed" | "paid_out") => {
     const patch: any = { status };
