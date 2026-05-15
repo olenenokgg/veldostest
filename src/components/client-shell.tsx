@@ -72,6 +72,7 @@ function ClientShellInner({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
+            <CitySelector />
             <Button variant="ghost" size="sm" onClick={signOut}><LogOut className="h-4 w-4" /></Button>
           </nav>
         </div>
