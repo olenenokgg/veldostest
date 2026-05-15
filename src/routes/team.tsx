@@ -60,7 +60,7 @@ function TeamPage() {
       <Card>
         <CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Текущая роль</TableHead><TableHead>Изменить роль</TableHead><TableHead>% мастера</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Роль</TableHead><TableHead>Изменить роль</TableHead><TableHead>Пункты доступа</TableHead><TableHead>% мастера</TableHead></TableRow></TableHeader>
             <TableBody>
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
@@ -80,17 +80,26 @@ function TeamPage() {
                     </Select>
                   </TableCell>
                   <TableCell>
+                    {m.roles.includes("owner") ? (
+                      <span className="text-muted-foreground text-sm">Все пункты</span>
+                    ) : (
+                      <UserLocationsEditor uid={m.id} />
+                    )}
+                  </TableCell>
+                  <TableCell>
                     {m.roles.includes("repair_master") ? (
                       <PercentEditor uid={m.id} initial={Number(m.master_percent ?? 0)} onSaved={() => qc.invalidateQueries({ queryKey: ["team"] })} />
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                 </TableRow>
               ))}
-              {(members ?? []).length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">Сотрудников нет</TableCell></TableRow>}
+              {(members ?? []).length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Сотрудников нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      <CitiesAndLocationsManager />
     </div>
   );
 }
