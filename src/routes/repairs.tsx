@@ -263,69 +263,78 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             })}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">Велосипеды и детали со склада — только этого пункта</p>
+        <p className="text-xs text-muted-foreground">Сначала выберите пункт — велосипеды и детали со склада подгрузятся только из него</p>
       </div>
-      <div className="space-y-2">
-        <Label>Велосипед</Label>
-        <Select value={bikeId} onValueChange={setBikeId}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__external">Внешний (клиентский)</SelectItem>
-            {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      {bikeId === "__external" && (
-        <div className="space-y-2"><Label>Описание велосипеда</Label><Input value={bikeLabel} onChange={(e) => setBikeLabel(e.target.value)} /></div>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
-        <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
-      </div>
-      <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
-      <div className="space-y-2">
-        <Label>Деталь со склада (вычитается автоматически)</Label>
-        <Select value={productId} onValueChange={setProductId}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none">Без детали</SelectItem>
-            {(products ?? []).map((p: any) => (
-              <SelectItem key={p.id} value={p.id} disabled={p.stock <= 0}>
-                {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {selectedProduct && (
-          <p className="text-xs text-muted-foreground">Себестоимость: {Number(selectedProduct.cost).toFixed(0)}₽ за шт.</p>
-        )}
-      </div>
-      {productId !== "__none" && (
-        <div className="space-y-2"><Label>Кол-во деталей</Label><Input type="number" min="1" value={partsQty} onChange={(e) => setPartsQty(e.target.value)} /></div>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Скидка, %</Label><Input type="number" step="0.01" min="0" max="100" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
-      </div>
-      <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
-      {needPickMaster && (
-        <div className="space-y-2">
-          <Label>Мастер</Label>
-          <Select value={masterId} onValueChange={setMasterId}>
-            <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
-            <SelectContent>
-              {(masters ?? []).map((m: any) => (
-                <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+      {!pickedLocationId ? (
+        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Выберите пункт, чтобы продолжить
         </div>
+      ) : (
+        <>
+          <div className="space-y-2">
+            <Label>Велосипед</Label>
+            <Select value={bikeId} onValueChange={setBikeId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__external">Внешний (клиентский)</SelectItem>
+                {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {bikeId === "__external" && (
+            <div className="space-y-2"><Label>Описание велосипеда</Label><Input value={bikeLabel} onChange={(e) => setBikeLabel(e.target.value)} /></div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
+            <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
+          </div>
+          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
+          <div className="space-y-2">
+            <Label>Деталь со склада (вычитается автоматически)</Label>
+            <Select value={productId} onValueChange={setProductId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">Без детали</SelectItem>
+                {(products ?? []).map((p: any) => (
+                  <SelectItem key={p.id} value={p.id} disabled={p.stock <= 0}>
+                    {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedProduct && (
+              <p className="text-xs text-muted-foreground">Себестоимость: {Number(selectedProduct.cost).toFixed(0)}₽ за шт.</p>
+            )}
+          </div>
+          {productId !== "__none" && (
+            <div className="space-y-2"><Label>Кол-во деталей</Label><Input type="number" min="1" value={partsQty} onChange={(e) => setPartsQty(e.target.value)} /></div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Скидка, %</Label><Input type="number" step="0.01" min="0" max="100" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
+          </div>
+          <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
+          {needPickMaster && (
+            <div className="space-y-2">
+              <Label>Мастер</Label>
+              <Select value={masterId} onValueChange={setMasterId}>
+                <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
+                <SelectContent>
+                  {(masters ?? []).map((m: any) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
+        </>
       )}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
     </form>
   );
 }
