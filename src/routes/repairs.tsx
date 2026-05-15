@@ -119,11 +119,11 @@ function RepairsPage() {
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
                     )}
                     {r.status === "completed" && canCloseFinancials && (
-                      <Button size="sm" variant="outline" onClick={() => setStatus(r.id, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
