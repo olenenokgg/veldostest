@@ -97,7 +97,8 @@ function ShopPage() {
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
               {(products ?? []).length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Товаров нет</TableCell></TableRow>}
             </TableBody>
           </Table>
