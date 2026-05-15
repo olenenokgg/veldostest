@@ -271,6 +271,7 @@ export type Database = {
           created_at: string
           id: string
           image_url: string | null
+          location_id: string | null
           name: string
           price: number
           sku: string | null
@@ -281,6 +282,7 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          location_id?: string | null
           name: string
           price?: number
           sku?: string | null
@@ -291,12 +293,21 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          location_id?: string | null
           name?: string
           price?: number
           sku?: string | null
           stock?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
