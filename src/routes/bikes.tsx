@@ -189,6 +189,18 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="bikes" /></div>
       <div className="space-y-2"><Label>Модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} required /></div>
+      <div className="space-y-2">
+        <Label>Пункт выдачи</Label>
+        <Select value={locId ?? ""} onValueChange={(v) => setLocId(v)}>
+          <SelectTrigger><SelectValue placeholder="Выберите пункт" /></SelectTrigger>
+          <SelectContent>
+            {locations.map((l) => {
+              const city = cities.find((c) => c.id === l.city_id);
+              return <SelectItem key={l.id} value={l.id}>{city?.name} · {l.name}</SelectItem>;
+            })}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>№ велосипеда</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
         <div className="space-y-2"><Label>№ рамы</Label><Input value={frame} onChange={(e) => setFrame(e.target.value)} /></div>
