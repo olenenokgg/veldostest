@@ -66,7 +66,7 @@ function BikesPage() {
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
               <DialogHeader><DialogTitle>Новый велосипед</DialogTitle></DialogHeader>
-              <BikeForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
+              <BikeForm defaultLocationId={locationId} onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
             </DialogContent>
           </Dialog>
         )}
