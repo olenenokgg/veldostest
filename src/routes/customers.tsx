@@ -151,7 +151,7 @@ function CustomersPage() {
         </CardContent>
       </Card>
 
-      <EditCustomerDialog customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list"] }); }} />
+      <EditCustomerDialog customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
   );
