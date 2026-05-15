@@ -59,8 +59,12 @@ function ShopPage() {
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(products ?? []).map((p: any) => (
-                <TableRow key={p.id}>
+              {(products ?? []).map((p: any) => {
+                const lowStock = p.stock > 0 && p.stock < 5;
+                const noStock = p.stock === 0;
+                const rowCls = noStock ? "bg-red-50 dark:bg-red-950/30" : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
+                return (
+                <TableRow key={p.id} className={rowCls}>
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
@@ -71,7 +75,9 @@ function ShopPage() {
                   {isOwner && <TableCell>{fmtMoney(p.cost)}</TableCell>}
                   <TableCell>{fmtMoney(p.price)}</TableCell>
                   <TableCell>
-                    <Badge variant={p.stock === 0 ? "destructive" : p.stock <= 3 ? "outline" : "secondary"}>{p.stock} шт.</Badge>
+                    <Badge variant={noStock ? "destructive" : lowStock ? "outline" : "secondary"} className={lowStock ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}>
+                      {noStock ? "Нет в наличии" : lowStock ? `${p.stock} шт. — заканчивается` : `${p.stock} шт.`}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-right space-x-1">
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
