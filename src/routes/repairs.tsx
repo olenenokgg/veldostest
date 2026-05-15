@@ -121,11 +121,14 @@ function RepairsPage() {
               <TableHead>Работа</TableHead>
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
+              <TableHead>Пункт</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(repairs ?? []).map((r: any) => (
+              {(repairs ?? []).map((r: any) => {
+                const loc = r.bike?.location_id ? locById.get(r.bike.location_id) : null;
+                return (
                 <TableRow key={r.id}>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
                   <TableCell>
@@ -138,6 +141,7 @@ function RepairsPage() {
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
+                  <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
@@ -151,8 +155,9 @@ function RepairsPage() {
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+                );
+              })}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
