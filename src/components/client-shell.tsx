@@ -2,10 +2,36 @@ import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
-import { Bike, Calendar, LogOut, UserCircle, LayoutGrid } from "lucide-react";
+import { Bike, Calendar, LogOut, UserCircle, LayoutGrid, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ClientCityProvider, useClientCity } from "@/lib/client-city";
+
+function CitySelector() {
+  const { cities, cityId, setCityId } = useClientCity();
+  if (!cities.length) return null;
+  return (
+    <Select value={cityId ?? undefined} onValueChange={(v) => setCityId(v)}>
+      <SelectTrigger className="h-9 w-[160px]">
+        <MapPin className="h-4 w-4 mr-1 text-primary" />
+        <SelectValue placeholder="Город" />
+      </SelectTrigger>
+      <SelectContent>
+        {cities.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export function ClientShell({ children }: { children: ReactNode }) {
+  return (
+    <ClientCityProvider>
+      <ClientShellInner>{children}</ClientShellInner>
+    </ClientCityProvider>
+  );
+}
+
+function ClientShellInner({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
