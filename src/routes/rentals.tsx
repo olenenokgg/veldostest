@@ -104,7 +104,7 @@ function RentalsPage() {
                   {list.map((r: any) => {
                     const overdue = r.status === "active" && new Date(r.end_date) < new Date();
                     return (
-                      <TableRow key={r.id}>
+                      <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
@@ -139,7 +139,7 @@ function RentalsPage() {
                             : overdue ? <Badge variant="destructive">Просрочка</Badge>
                             : <Badge>Активна</Badge>}
                         </TableCell>
-                        <TableCell className="text-right space-x-1 whitespace-nowrap">
+                        <TableCell className="text-right space-x-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {(Array.isArray(r.documents) && r.documents.length > 0) && (
                             <Button size="icon" variant="ghost" onClick={() => setViewing(r)} title="Документы">
                               <FileText className="h-4 w-4" />
