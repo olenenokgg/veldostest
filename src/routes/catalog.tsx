@@ -37,7 +37,7 @@ function CatalogPage() {
     <div className="space-y-10">
       <div>
         <h1 className="text-3xl font-bold">Каталог</h1>
-        <p className="text-muted-foreground mt-1">Услуги аренды и товары нашего магазина</p>
+        <p className="text-muted-foreground mt-1">Услуги аренды и товары{cityName ? ` · ${cityName}` : ""}</p>
       </div>
 
       <section className="space-y-4">
