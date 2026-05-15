@@ -144,7 +144,7 @@ function UserLocationsEditor({ uid }: { uid: string }) {
     queryKey: ["user-locations", uid],
     queryFn: async () => {
       const { data, error } = await supabase.from("user_locations" as any).select("location_id").eq("user_id", uid);
-      if (error) throw error; return (data ?? []).map((r: any) => r.location_id as string);
+      if (error) throw error; return ((data ?? []) as any[]).map((r: any) => r.location_id as string);
     },
   });
 
