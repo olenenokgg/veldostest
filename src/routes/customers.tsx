@@ -92,7 +92,7 @@ function CustomersPage() {
     if (!confirm("Удалить клиента?")) return;
     const { error } = await supabase.from("customers").delete().eq("id", id);
     if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["customers-list"] });
+    qc.invalidateQueries({ queryKey: ["customers-list-all"] });
     toast.success("Удалено");
   };
 
