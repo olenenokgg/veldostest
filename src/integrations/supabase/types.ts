@@ -47,37 +47,49 @@ export type Database = {
       bikes: {
         Row: {
           created_at: string
+          frame_number: string | null
           id: string
           image_url: string | null
+          iot_module: string | null
           model: string
+          motor_number: string | null
           notes: string | null
           price_month_1: number
           price_week_1: number
           price_week_2: number
+          repair_note: string | null
           serial_number: string | null
           status: Database["public"]["Enums"]["bike_status"]
         }
         Insert: {
           created_at?: string
+          frame_number?: string | null
           id?: string
           image_url?: string | null
+          iot_module?: string | null
           model: string
+          motor_number?: string | null
           notes?: string | null
           price_month_1?: number
           price_week_1?: number
           price_week_2?: number
+          repair_note?: string | null
           serial_number?: string | null
           status?: Database["public"]["Enums"]["bike_status"]
         }
         Update: {
           created_at?: string
+          frame_number?: string | null
           id?: string
           image_url?: string | null
+          iot_module?: string | null
           model?: string
+          motor_number?: string | null
           notes?: string | null
           price_month_1?: number
           price_week_1?: number
           price_week_2?: number
+          repair_note?: string | null
           serial_number?: string | null
           status?: Database["public"]["Enums"]["bike_status"]
         }
@@ -252,12 +264,20 @@ export type Database = {
       rentals: {
         Row: {
           amount_paid: number
+          archived: boolean
           bike_id: string
+          contract_number: string | null
           created_at: string
           created_by: string | null
           customer_id: string | null
+          damage_charge: number
+          deposit: number
+          deposit_returned: number
+          documents: Json
           end_date: string
           id: string
+          notes: string | null
+          payment_source: string | null
           period: Database["public"]["Enums"]["rental_period"]
           returned_at: string | null
           start_date: string
@@ -266,12 +286,20 @@ export type Database = {
         }
         Insert: {
           amount_paid?: number
+          archived?: boolean
           bike_id: string
+          contract_number?: string | null
           created_at?: string
           created_by?: string | null
           customer_id?: string | null
+          damage_charge?: number
+          deposit?: number
+          deposit_returned?: number
+          documents?: Json
           end_date: string
           id?: string
+          notes?: string | null
+          payment_source?: string | null
           period: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
@@ -280,12 +308,20 @@ export type Database = {
         }
         Update: {
           amount_paid?: number
+          archived?: boolean
           bike_id?: string
+          contract_number?: string | null
           created_at?: string
           created_by?: string | null
           customer_id?: string | null
+          damage_charge?: number
+          deposit?: number
+          deposit_returned?: number
+          documents?: Json
           end_date?: string
           id?: string
+          notes?: string | null
+          payment_source?: string | null
           period?: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
@@ -316,7 +352,9 @@ export type Database = {
           completed_at: string | null
           created_at: string
           customer_id: string | null
+          customer_phone: string | null
           description: string
+          discount: number
           id: string
           labor_cost: number
           master_id: string | null
@@ -324,6 +362,7 @@ export type Database = {
           parts_qty: number
           product_id: string | null
           status: Database["public"]["Enums"]["repair_status"]
+          total_override: number | null
         }
         Insert: {
           bike_id?: string | null
@@ -331,7 +370,9 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           customer_id?: string | null
+          customer_phone?: string | null
           description: string
+          discount?: number
           id?: string
           labor_cost?: number
           master_id?: string | null
@@ -339,6 +380,7 @@ export type Database = {
           parts_qty?: number
           product_id?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
+          total_override?: number | null
         }
         Update: {
           bike_id?: string | null
@@ -346,7 +388,9 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           customer_id?: string | null
+          customer_phone?: string | null
           description?: string
+          discount?: number
           id?: string
           labor_cost?: number
           master_id?: string | null
@@ -354,6 +398,7 @@ export type Database = {
           parts_qty?: number
           product_id?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
+          total_override?: number | null
         }
         Relationships: [
           {
@@ -405,6 +450,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      bike_profit: {
+        Args: { _bike_id: string }
+        Returns: {
+          profit: number
+          rentals_total: number
+          repairs_total: number
+        }[]
+      }
       get_masters: {
         Args: never
         Returns: {
@@ -427,7 +480,7 @@ export type Database = {
       booking_status: "pending" | "paid" | "cancelled" | "confirmed"
       rental_period: "week_1" | "week_2" | "month_1"
       rental_status: "active" | "returned" | "overdue"
-      repair_status: "in_progress" | "completed"
+      repair_status: "in_progress" | "completed" | "paid_out"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -560,7 +613,7 @@ export const Constants = {
       booking_status: ["pending", "paid", "cancelled", "confirmed"],
       rental_period: ["week_1", "week_2", "month_1"],
       rental_status: ["active", "returned", "overdue"],
-      repair_status: ["in_progress", "completed"],
+      repair_status: ["in_progress", "completed", "paid_out"],
     },
   },
 } as const
