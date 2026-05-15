@@ -118,6 +118,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
       </div>
 
       <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">
+        <div className="border-b bg-card/50 px-6 md:px-8 py-3 sticky top-0 z-20 backdrop-blur">
+          <CityLocationSwitcher />
+        </div>
         <div className="max-w-7xl mx-auto p-6 md:p-8">{children}</div>
       </main>
     </div>
