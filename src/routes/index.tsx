@@ -7,36 +7,53 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtDateTime, periodLabel } from "@/lib/format";
 import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/")({ component: () => <AppShell><Dashboard /></AppShell> });
 
 function Dashboard() {
   const { isOwner, isManager, isMaster } = useAuth();
+  const { locationId, cityId, locations, cities } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
+  const scopeIds: string[] | null = locationId ? [locationId] : (cityLocationIds.length ? cityLocationIds : null);
+  const scopeLabel = locationId
+    ? (() => {
+        const l = locations.find((x) => x.id === locationId);
+        const c = cities.find((x) => x.id === l?.city_id);
+        return l ? `${c?.name ?? ""} · ${l.name}` : "";
+      })()
+    : (cities.find((c) => c.id === cityId)?.name ?? "");
 
   const { data: stats } = useQuery({
-    queryKey: ["dashboard-stats"],
+    queryKey: ["dashboard-stats", locationId ?? cityId, (scopeIds ?? []).join(",")],
     queryFn: async () => {
       const now = new Date();
       const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
       const start7 = new Date(now.getTime() - 7 * 86400_000).toISOString();
       const start30 = new Date(now.getTime() - 30 * 86400_000).toISOString();
 
+      if (!scopeIds || scopeIds.length === 0) {
+        return { rentalsToday: 0, rentals7: 0, rentals30: 0, sales30: 0, repairsProfit: 0, activeRentals: 0, lowStock: [], upcoming: [] };
+      }
+
+      const rentalsQ = (since: string) =>
+        supabase.from("rentals").select("amount_paid, bike:bikes!inner(location_id)").gte("created_at", since).in("bike.location_id", scopeIds);
+
       const [rentalsToday, rentals7, rentals30, sales30, repairs30, activeRentals, lowStock, upcoming] = await Promise.all([
-        supabase.from("rentals").select("amount_paid").gte("created_at", startToday),
-        supabase.from("rentals").select("amount_paid").gte("created_at", start7),
-        supabase.from("rentals").select("amount_paid").gte("created_at", start30),
-        supabase.from("product_sales").select("total").gte("created_at", start30),
-        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost)").eq("status", "completed").gte("completed_at", start30),
-        supabase.from("rentals").select("id").eq("status", "active"),
-        supabase.from("products").select("id,name,stock").lte("stock", 3).order("stock"),
+        rentalsQ(startToday),
+        rentalsQ(start7),
+        rentalsQ(start30),
+        supabase.from("product_sales").select("total, product:products!inner(location_id)").gte("created_at", start30).in("product.location_id", scopeIds),
+        supabase.from("repairs").select("parts_cost,labor_cost,master_id,parts_qty,product:products(cost),bike:bikes!inner(location_id)").eq("status", "completed").gte("completed_at", start30).in("bike.location_id", scopeIds),
+        supabase.from("rentals").select("id, bike:bikes!inner(location_id)").eq("status", "active").in("bike.location_id", scopeIds),
+        supabase.from("products").select("id,name,stock").lte("stock", 3).in("location_id", scopeIds).order("stock"),
         supabase.from("rentals")
-          .select("id,end_date,period,bike:bikes(model),customer:customers(full_name,phone)")
-          .eq("status", "active").order("end_date").limit(8),
+          .select("id,end_date,period,bike:bikes!inner(model,location_id),customer:customers(full_name,phone)")
+          .eq("status", "active").in("bike.location_id", scopeIds).order("end_date").limit(8),
       ]);
 
       const sum = (rows: any[] | null, key: string) => (rows ?? []).reduce((s, r) => s + Number(r[key] ?? 0), 0);
 
-      // Repair profit = parts charged - part cost from stock + labor*(1 - master%)
       const repairsRows = repairs30.data ?? [];
       const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
@@ -68,7 +85,9 @@ function Dashboard() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Дашборд</h1>
-        <p className="text-muted-foreground mt-1">Сводка по бизнесу</p>
+        <p className="text-muted-foreground mt-1">
+          {scopeLabel ? `Сводка: ${scopeLabel}` : "Сначала добавьте город и пункт выдачи"}
+        </p>
       </div>
 
       {isOwner && (

@@ -149,6 +149,9 @@ function RepairsPage() {
 
 function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { user, isOwner, isManager } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
+  const scopeIds: string[] = locationId ? [locationId] : cityLocationIds;
   const needPickMaster = isOwner || isManager;
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
@@ -165,12 +168,20 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-all"],
-    queryFn: async () => (await supabase.from("bikes").select("id,model,serial_number").order("model")).data ?? [],
+    queryKey: ["bikes-for-repair", scopeIds.join(",")],
+    queryFn: async () => {
+      if (scopeIds.length === 0) return [];
+      const { data } = await supabase.from("bikes").select("id,model,serial_number,location_id").in("location_id", scopeIds).order("model");
+      return data ?? [];
+    },
   });
   const { data: products } = useQuery({
-    queryKey: ["products-for-repair"],
-    queryFn: async () => (await supabase.from("products").select("id,name,price,cost,stock").order("name")).data ?? [],
+    queryKey: ["products-for-repair", scopeIds.join(",")],
+    queryFn: async () => {
+      if (scopeIds.length === 0) return [];
+      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").in("location_id", scopeIds).order("name");
+      return data ?? [];
+    },
   });
   const { data: masters } = useQuery({
     queryKey: ["masters-list"], enabled: needPickMaster,
