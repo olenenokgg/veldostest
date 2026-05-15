@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { useLocationCtx } from "@/lib/location-context";
 import { ImageUpload } from "@/components/image-upload";
 
 export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
