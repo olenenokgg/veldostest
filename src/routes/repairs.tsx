@@ -45,21 +45,15 @@ function RepairsPage() {
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
     queryFn: async () => {
-      // Master sees ALL his repairs across every location — no location filter
-      if (isMaster) {
-        const { data, error } = await supabase
-          .from("repairs")
-          .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
-          .order("created_at", { ascending: false });
-        if (error) throw error; return data;
-      }
       let q = supabase
-        .from("repairs")
-        .select("*, bike:bikes!inner(model,location_id), customer:customers(full_name,phone)")
+        .from("repairs" as any)
+        .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
-      if (locationId) q = q.eq("bike.location_id", locationId);
-      else if (cityLocationIds.length > 0) q = q.in("bike.location_id", cityLocationIds);
-      else return [];
+      if (!isMaster) {
+        if (locationId) q = q.eq("location_id", locationId);
+        else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+        else return [];
+      }
       const { data, error } = await q;
       if (error) throw error; return data;
     },
@@ -127,7 +121,8 @@ function RepairsPage() {
             </TableRow></TableHeader>
             <TableBody>
               {(repairs ?? []).map((r: any) => {
-                const loc = r.bike?.location_id ? locById.get(r.bike.location_id) : null;
+                const locId = r.location_id ?? r.bike?.location_id ?? null;
+                const loc = locId ? locById.get(locId) : null;
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
@@ -251,9 +246,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         }
       }
       const qty = Math.max(1, Number(partsQty) || 1);
-      const { error } = await supabase.from("repairs").insert({
+      const { error } = await supabase.from("repairs" as any).insert({
         bike_id: bikeId === "__external" ? null : bikeId,
         bike_label: bikeId === "__external" ? bikeLabel : null,
+        location_id: pickedLocationId,
         description,
         product_id: productId === "__none" ? null : productId,
         parts_qty: productId === "__none" ? 0 : qty,
