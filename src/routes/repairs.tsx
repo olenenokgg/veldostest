@@ -36,17 +36,23 @@ function statusBadge(s: string) {
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const canCreate = isOwner || isManager || isMaster;
   const canCloseFinancials = isOwner || isManager;
   const [open, setOpen] = useState(false);
 
   const { data: repairs } = useQuery({
-    queryKey: ["repairs"],
+    queryKey: ["repairs", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("repairs")
-        .select("*, bike:bikes(model), customer:customers(full_name,phone)")
+        .select("*, bike:bikes!inner(model,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
+      if (locationId) q = q.eq("bike.location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("bike.location_id", cityLocationIds);
+      else return [];
+      const { data, error } = await q;
       if (error) throw error; return data;
     },
   });
