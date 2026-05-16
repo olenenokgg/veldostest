@@ -453,6 +453,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
       setBatteryCount(String(bk.battery_count ?? 2));
+      const { detectBikeBrand } = await import("@/lib/contract-pdf");
+      setBikeBrand(detectBikeBrand(bk.model));
       setLoaded(true);
     })();
   }, [rental.id]);
