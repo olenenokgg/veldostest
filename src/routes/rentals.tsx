@@ -365,6 +365,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [passportSn, setPassportSn] = useState("");
+  const [passportIssuedBy, setPassportIssuedBy] = useState("");
+  const [passportIssuedDate, setPassportIssuedDate] = useState("");
+  const [regAddress, setRegAddress] = useState("");
   const [contractNumber, setContractNumber] = useState("");
   const [paymentSource, setPaymentSource] = useState("cash");
   const [bikeId, setBikeId] = useState("");
