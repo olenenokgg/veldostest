@@ -532,23 +532,6 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       setBusy(false);
     }
   };
-      }
-
-      const { error: rErr } = await supabase.from("rentals").insert({
-        bike_id: bikeId, customer_id: customerId, period: period as any,
-        end_date: endDate.toISOString(), amount_paid: Number(amount) || 0,
-        contract_number: contractNumber || null,
-        payment_source: paymentSource,
-        deposit: Number(deposit) || 0,
-        notes: notes || null,
-        documents: [...docs, ...generatedDocs] as any,
-      });
-      if (rErr) throw rErr;
-      await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
-      toast.success("Аренда оформлена, договор и акт прикреплены");
-      onDone();
-    } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
-  };
 
   return (
     <form onSubmit={submit} className="space-y-3">
