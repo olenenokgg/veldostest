@@ -277,6 +277,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 }
 
 function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+  const { isOwner } = useAuth();
   const { data: urls } = useQuery({
     queryKey: ["rental-doc-urls", rental?.id],
     enabled: !!rental && Array.isArray(rental?.documents) && rental.documents.length > 0,
