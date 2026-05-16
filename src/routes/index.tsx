@@ -55,7 +55,7 @@ function Dashboard() {
           .eq("status", "completed").gte("completed_at", start30),
         supabase.from("rentals")
           .select("id,bike:bikes(location_id)").eq("status", "active"),
-        supabase.from("products").select("id,name,stock,location_id").lte("stock", 3).order("stock"),
+        supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
           .select("id,end_date,period,bike:bikes(model,location_id),customer:customers(full_name,phone)")
           .eq("status", "active").order("end_date").limit(40),
