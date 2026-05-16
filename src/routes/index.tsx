@@ -140,9 +140,8 @@ function Dashboard() {
       )}
 
       {(isManager && !isOwner) && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard label="Сегодня (аренда)" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} />
-          <StatCard label="Аренда 30 дней" value={fmtMoney(stats?.rentals30)} icon={KeyRound} />
           <StatCard label="Активных аренд" value={String(stats?.activeRentals ?? 0)} icon={KeyRound} />
           <StatCard label="Низкий остаток" value={String(stats?.lowStock?.length ?? 0)} icon={Package} />
         </div>
