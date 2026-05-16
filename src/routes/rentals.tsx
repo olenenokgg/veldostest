@@ -427,6 +427,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [color, setColor] = useState("");
   const [estimatedValue, setEstimatedValue] = useState("0");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
 
   useEffect(() => {
     (async () => {
@@ -452,6 +453,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
       setBatteryCount(String(bk.battery_count ?? 2));
+      const { detectBikeBrand } = await import("@/lib/contract-pdf");
+      setBikeBrand(detectBikeBrand(bk.model));
       setLoaded(true);
     })();
   }, [rental.id]);
@@ -459,7 +462,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const submit = async () => {
     setBusy(true);
     try {
-      const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
+      const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
       const startDate = new Date(date);
       const endDate = new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
       const contractData = {
@@ -486,26 +489,29 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
       };
-      const [contractBlob, handoverBlob] = await Promise.all([
+      const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData),
         buildHandoverPdfBlob(contractData),
+        buildDamagePricingPdfBlob(contractData, bikeBrand),
       ]);
       const stamp = Date.now();
       const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
       const newDocs: DocItem[] = [
         { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rental.id}/contract-${stamp}.pdf` },
         { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rental.id}/handover-${stamp}.pdf` },
+        { name: `Приложение2_Прайс_${bikeBrand}_${safeNumber}.pdf`, path: `rentals/${rental.id}/pricing-${stamp}.pdf` },
       ];
       await Promise.all([
         supabase.storage.from("rental-docs").upload(newDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
         supabase.storage.from("rental-docs").upload(newDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+        supabase.storage.from("rental-docs").upload(newDocs[2].path, pricingBlob, { contentType: "application/pdf", upsert: true }),
       ]);
       // remove previous auto-generated docs
-      const oldAuto = docs.filter((d) => /\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      const oldAuto = docs.filter((d) => /\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       if (oldAuto.length > 0) {
         await supabase.storage.from("rental-docs").remove(oldAuto.map((d) => d.path));
       }
-      const kept = docs.filter((d) => !/\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
@@ -557,6 +563,18 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
               <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
               <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
               <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+              <div>
+                <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
+                <Select value={bikeBrand} onValueChange={(v) => setBikeBrand(v as any)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Wenbox">Wenbox</SelectItem>
+                    <SelectItem value="TRUCK+">TRUCK+</SelectItem>
+                    <SelectItem value="H8">H8</SelectItem>
+                    <SelectItem value="H10">H10</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Отмена</Button>
@@ -600,6 +618,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [notes, setNotes] = useState("");
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
@@ -634,11 +653,22 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     }
   }, [customerPhone, customers]);
 
-  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any) => {
-    const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
-    const [contractBlob, handoverBlob] = await Promise.all([
+  // авто-определение бренда по выбранному велосипеду
+  useEffect(() => {
+    const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
+    if (!bike) return;
+    (async () => {
+      const { detectBikeBrand } = await import("@/lib/contract-pdf");
+      setBikeBrand(detectBikeBrand(bike.model));
+    })();
+  }, [bikeId, bikes]);
+
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+    const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
+    const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
       buildContractPdfBlob(contractData),
       buildHandoverPdfBlob(contractData),
+      buildDamagePricingPdfBlob(contractData, brand),
     ]);
 
     const stamp = Date.now();
@@ -646,11 +676,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     const generatedDocs: DocItem[] = [
       { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rentalId}/contract-${stamp}.pdf` },
       { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rentalId}/handover-${stamp}.pdf` },
+      { name: `Приложение2_Прайс_${brand}_${safeNumber}.pdf`, path: `rentals/${rentalId}/pricing-${stamp}.pdf` },
     ];
 
     const uploads = [
       supabase.storage.from("rental-docs").upload(generatedDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
       supabase.storage.from("rental-docs").upload(generatedDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+      supabase.storage.from("rental-docs").upload(generatedDocs[2].path, pricingBlob, { contentType: "application/pdf", upsert: true }),
     ];
     const results = await Promise.all(uploads);
     const uploadError = results.find((r) => r.error)?.error;
@@ -739,7 +771,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       toast.success("Аренда оформлена, PDF документы создаются");
       onDone();
 
-      void generateAndAttachDocuments(rental.id, docs, contractData).catch((pdfErr: any) => {
+      void generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand).catch((pdfErr: any) => {
         console.error("PDF generation failed", pdfErr);
         toast.error("Не удалось добавить PDF документы: " + (pdfErr?.message ?? ""));
       });
@@ -781,18 +813,32 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
         <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
       </div>
-      <div className="space-y-2">
-        <Label>Велосипед</Label>
-        <Select value={bikeId} onValueChange={setBikeId} required>
-          <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
-          <SelectContent>
-            {(bikes ?? []).map((b: any) => (
-              <SelectItem key={b.id} value={b.id}>
-                {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label>Велосипед</Label>
+          <Select value={bikeId} onValueChange={setBikeId} required>
+            <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+            <SelectContent>
+              {(bikes ?? []).map((b: any) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Модель (для Прил. №2 — прайс повреждений)</Label>
+          <Select value={bikeBrand} onValueChange={(v) => setBikeBrand(v as any)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Wenbox">Wenbox</SelectItem>
+              <SelectItem value="TRUCK+">TRUCK+</SelectItem>
+              <SelectItem value="H8">H8</SelectItem>
+              <SelectItem value="H10">H10</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2">

@@ -375,3 +375,196 @@ export async function buildContractPdfBlob(d: ContractData): Promise<Blob> {
 export async function buildHandoverPdfBlob(d: ContractData): Promise<Blob> {
   return toBlob(buildHandoverDoc(d));
 }
+
+// ===================== Приложение №2: Перечень повреждений =====================
+
+export type BikeBrand = "Wenbox" | "TRUCK+" | "H8" | "H10";
+export const BIKE_BRANDS: BikeBrand[] = ["Wenbox", "TRUCK+", "H8", "H10"];
+
+export function detectBikeBrand(modelText?: string | null): BikeBrand {
+  const s = String(modelText || "").toLowerCase();
+  if (s.includes("h10") || s.includes("н10")) return "H10";
+  if (s.includes("h8") || s.includes("н8")) return "H8";
+  if (s.includes("truck")) return "TRUCK+";
+  if (s.includes("wenbox") || s.includes("венбокс")) return "Wenbox";
+  return "Wenbox";
+}
+
+// Базовый прайс (Wenbox / TRUCK+ совпадают почти полностью; отличия учтены ниже).
+const COMMON_BASE: Array<[string, number | string]> = [
+  ["Замена / Повреждение заднего тормоза (комплект)", 4500],
+  ["Замена / Повреждение переднего тормоза (комплект)", 4500],
+  ["Замена / Повреждение тормозного диска", 1200],
+  ["Замена / Повреждение гидролинии", 1100],
+  ["Замена / Повреждение ручки тормоза с расширительным бачком", 2500],
+  ["Замена / Повреждение суппорта 1 поршневого", 1900],
+  ["Замена / Повреждение суппорта 2 поршневого", 2900],
+  ["Замена / Повреждение тормозных колодок", 700],
+  ["Замена / Повреждение подсидельного штыря", 1200],
+  ["Замена / Повреждение сиденья", 1700],
+  ["Замена / Повреждение мотор колеса", 15000],
+  ["Замена / повреждение крышки мотор-колеса", 5000],
+  ["Замена / Повреждение провода мотор колеса", 3000],
+  ["Замена / Повреждение платы с датчиком холла", 3000],
+  ["Замена / Повреждение переднего обода", 2900],
+  ["Замена / повреждение оси переднего колеса", 1000],
+  ["Замена / Повреждение подшипника мотор колеса", 4000],
+  ["Замена / Повреждение подшипника переднего колеса", 1600],
+  ["Замена / Повреждение контроллера", 7500],
+  ["Замена / Повреждение / Вскрытие кейса контроллера", 1500],
+  ["Замена / Повреждение центральной магистрали", 4500],
+  ["Замена / Повреждение блока управления светом / поворотниками", 1700],
+  ["Замена / Повреждение передней фары", 1900],
+  ["Замена / Повреждение задней фары", 1800],
+  ["Замена / Повреждение катафота заднего крыла", 500],
+  ["Замена / Повреждение заднего крыла", 1400],
+  ["Замена / Повреждение переднего крыла", 1100],
+];
+
+const COMMON_TAIL: Array<[string, number | string]> = [
+  ["Замена / Повреждение катафота передней вилки", 500],
+  ["Замена / Повреждение подшипника вилки", 1600],
+  ["Замена / Повреждение стойки руля", 1400],
+  ["Замена / Повреждение руля", 1500],
+  ["Замена / Повреждение покрышки (износ покрышки)", 3000],
+  ["Прокол / Повреждение колесной камеры", 1500],
+  ["Замена / Повреждение цепи", 600],
+  ["Замена / повреждение защиты цепи", 1000],
+  ["Замена / Повреждение подножки", 1800],
+  ["Замена / Повреждение педалей", 500],
+  ["Замена / Повреждение подсидельного / рулевого хомута", 700],
+  ["Замена / Повреждение планки АКБ", 600],
+  ["Замена / Повреждение ручки газа", 2500],
+  ["Замена / Повреждение замка зажигания", 1500],
+  ["Утеря / Повреждение ключа замка зажигания", 1500],
+];
+
+const AKB_TAIL: Array<[string, number | string]> = [
+  ["Замена / Повреждение порта входа / выхода АКБ", 1000],
+  ["Утеря / Повреждение ключа замка зажигания в АКБ", 1000],
+  ["Замена / Повреждение замка зажигания в АКБ", 1000],
+  ["Утеря / Повреждение держателя для телефона", 1000],
+  ["Повреждение / срыв брендированных элементов", 1000],
+  ["Преднамеренный срыв пломб на АКБ / контроллере", 2000],
+  ["Повреждение / утеря заднего багажника", 2500],
+  ["Повреждение / утеря переднего багажника", 1700],
+  ["Замена / Повреждение силового провода", 1900],
+  ["Повреждение / кража маяка Starline", 7000],
+  ["Утиль / утеря / кража АКБ", 25000],
+  ["Самостоятельный ремонт / установка неоригинальных запчастей", 5000],
+  ["Утеря / Повреждение подставки для ног", 3000],
+  ["Утеря / Повреждение зеркала заднего вида", 800],
+  ["Утеря / Повреждение брелка сигнализации", 2200],
+  ["Повреждение сигнализации", 2200],
+  ["Утеря / Повреждение держателя для телефона", 1300],
+  ["Утеря / Повреждение сигнала", 600],
+];
+
+function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
+  // отличия по моделям
+  const forkPrice = brand === "H8" || brand === "H10" ? 5500 : 4500;
+  const akbCase = brand === "H8" || brand === "H10" ? 6500 : 2500;
+  const akbCover = brand === "H8" || brand === "H10" ? 1700 : 1000;
+  const charger = brand === "H8" || brand === "H10" ? 2500 : 2000;
+  const frame = brand === "H8" ? 45000 : brand === "H10" ? 50000 : 35000;
+  const iot = brand === "TRUCK+" ? "—" : 22000;
+  const theft =
+    brand === "Wenbox" ? 80000 :
+    brand === "TRUCK+" ? 90000 :
+    brand === "H8" ? 100000 : 110000;
+  const showAkbHandle = brand === "Wenbox"; // только Wenbox в исходниках
+
+  const rows: Array<[string, number | string]> = [
+    ...COMMON_BASE,
+    ["Замена / Повреждение вилки", forkPrice],
+    ...COMMON_TAIL,
+    ["Замена / Повреждение корпуса АКБ", akbCase],
+    ["Замена / Повреждение верхней / нижней крышки АКБ", akbCover],
+  ];
+  if (showAkbHandle) rows.push(["Замена / Повреждение ручки АКБ", 1000]);
+  rows.push(...AKB_TAIL.slice(0, 8)); // до "Повреждение / утеря переднего багажника"
+  rows.push(["Повреждение / утеря зарядного устройства", charger]);
+  rows.push(["Замена / повреждение рамы (трещины)", frame]);
+  rows.push(["Замена / Повреждение силового провода", 1900]);
+  rows.push(["Повреждение / кража IoT модуля", iot]);
+  rows.push(["Повреждение / кража маяка Starline", 7000]);
+  rows.push(["Утиль / утеря / кража АКБ", 25000]);
+  rows.push(["Утиль / Кража Электровелосипеда", theft]);
+  rows.push(...AKB_TAIL.slice(11)); // хвост от "Самостоятельный ремонт"
+  return rows;
+}
+
+function buildDamagePricingDoc(d: ContractData, brand: BikeBrand): any {
+  const rows = pricingForBrand(brand);
+  const fmtPrice = (v: number | string) =>
+    typeof v === "number" ? v.toLocaleString("ru-RU") : v;
+
+  const customerLines: any[] = [
+    { text: d.customer.full_name, bold: true },
+  ];
+  if (d.customer.passport_series_number || d.customer.passport_issued_by) {
+    customerLines.push({
+      text: `Паспорт: ${d.customer.passport_series_number || "—"}${
+        d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""
+      }${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
+    });
+  }
+  if (d.customer.registration_address) customerLines.push({ text: `Адрес: ${d.customer.registration_address}` });
+  if (d.customer.actual_address) customerLines.push({ text: `Фактический адрес проживания: ${d.customer.actual_address}` });
+  const phones = [d.customer.phone, d.customer.additional_phone].filter(Boolean).join(", ");
+  if (phones) customerLines.push({ text: `Тел.: ${phones}` });
+
+  return {
+    pageSize: "A4",
+    pageMargins: [36, 32, 36, 32],
+    defaultStyle: { font: "Roboto", fontSize: 8.5, lineHeight: 1.2 },
+    content: [
+      {
+        text: `Приложение №2\nк Договору аренды электрического велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`,
+        alignment: "right", fontSize: 8, margin: [0, 0, 0, 8],
+      },
+      { text: "Перечень повреждений и стоимость их устранения", bold: true, fontSize: 12, alignment: "center", margin: [0, 0, 0, 4] },
+      { text: `Модель: ${brand}${d.bike.serial_number ? ` · № ${d.bike.serial_number}` : ""}`, alignment: "center", margin: [0, 0, 0, 8] },
+      {
+        table: {
+          widths: ["75%", "25%"],
+          headerRows: 1,
+          body: [
+            [{ text: "Вид повреждений", bold: true, fillColor: "#f0f0f0" }, { text: "Стоимость, руб.", bold: true, alignment: "right", fillColor: "#f0f0f0" }],
+            ...rows.map(([k, v]) => [{ text: String(k) }, { text: fmtPrice(v), alignment: "right" }]),
+          ],
+        },
+        layout: "lightHorizontalLines",
+        margin: [0, 0, 0, 8],
+      },
+      { text: "Арендодатель ознакомил, а Арендатор ознакомился с указанным перечнем повреждений и стоимостью их устранения.", margin: [0, 4, 0, 8] },
+      {
+        columns: [
+          {
+            width: "50%",
+            stack: [
+              { text: "Арендодатель", bold: true },
+              { text: "ИП Гурьева В.С." },
+              { text: "Адрес: г. Москва, ул. Татьяны Макаровой, д. 10" },
+              { text: "Тел.: 8-915-189-53-33" },
+              { text: "Эл. почта: VELDOS21@yandex.ru" },
+              { text: "_________________ / Гурьева В.С.", margin: [0, 16, 0, 0] },
+            ],
+          },
+          {
+            width: "50%",
+            stack: [
+              { text: "Арендатор", bold: true },
+              ...customerLines,
+              { text: `_________________ / ${shortName(d.customer.full_name)}`, margin: [0, 16, 0, 0] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export async function buildDamagePricingPdfBlob(d: ContractData, brand: BikeBrand): Promise<Blob> {
+  return toBlob(buildDamagePricingDoc(d, brand));
+}
