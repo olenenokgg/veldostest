@@ -183,11 +183,13 @@ function RoleSelect({ uid, current, onChanged }: { uid: string; current: string;
 function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(customer?.full_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
+  const [additionalPhone, setAdditionalPhone] = useState(customer?.additional_phone ?? "");
   const [birthDate, setBirthDate] = useState(customer?.birth_date ?? "");
   const [passportSn, setPassportSn] = useState(customer?.passport_series_number ?? "");
   const [passportIssuedBy, setPassportIssuedBy] = useState(customer?.passport_issued_by ?? "");
   const [passportIssuedDate, setPassportIssuedDate] = useState(customer?.passport_issued_date ?? "");
   const [regAddress, setRegAddress] = useState(customer?.registration_address ?? "");
+  const [actualAddress, setActualAddress] = useState(customer?.actual_address ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
   const [busy, setBusy] = useState(false);
 
@@ -198,11 +200,13 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
     const { error } = await supabase.from("customers").update({
       full_name: name,
       phone: phone || null,
+      additional_phone: additionalPhone || null,
       birth_date: birthDate || null,
       passport_series_number: passportSn || null,
       passport_issued_by: passportIssuedBy || null,
       passport_issued_date: passportIssuedDate || null,
       registration_address: regAddress || null,
+      actual_address: actualAddress || null,
       notes: notes || null,
     }).eq("id", customer.id);
     setBusy(false);
@@ -218,14 +222,16 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
           <div className="space-y-2"><Label>ФИО</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-            <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
           </div>
+          <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
           <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
           <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
             <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
           </div>
+          <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
           <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></div>
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
