@@ -15,7 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
-import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone } from "@/lib/format";
 import { toast } from "sonner";
 
 
@@ -126,7 +126,7 @@ function CustomersPage() {
                     {c.full_name ?? <span className="text-muted-foreground">Без имени</span>}
                     {c._registered && <Badge variant="secondary" className="ml-2">Зарегистрирован</Badge>}
                   </TableCell>
-                  <TableCell>{c.phone ?? "—"}</TableCell>
+                  <TableCell>{isOwner ? (c.phone ?? "—") : maskPhone(c.phone)}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {c._registered && isOwner ? (
@@ -212,6 +212,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
 }
 
 function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => void }) {
+  const { isOwner } = useAuth();
   const { data } = useQuery({
     queryKey: ["customer-history", customer?.id],
     enabled: !!customer,
@@ -235,7 +236,7 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
         <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <Info label="Телефон" value={customer.phone ?? "—"} />
+            <Info label="Телефон" value={isOwner ? (customer.phone ?? "—") : maskPhone(customer.phone)} />
             <Info label="Добавлен" value={fmtDate(customer.created_at)} />
           </div>
           {customer.notes && (

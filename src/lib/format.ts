@@ -17,5 +17,12 @@ export const periodLabel = (p: string) =>
 export const periodDays = (p: string) =>
   ({ week_1: 7, week_2: 14, month_1: 30 }[p] ?? 0);
 
+export const maskPhone = (p: string | null | undefined) => {
+  if (!p) return "—";
+  const digits = String(p).replace(/\D/g, "");
+  if (digits.length <= 4) return `••• ${digits}`;
+  return `••• ${digits.slice(-4)}`;
+};
+
 export const bikeStatusLabel = (s: string) =>
   ({ available: "Доступен", rented: "В аренде", maintenance: "В ремонте", retired: "Списан" }[s] ?? s);

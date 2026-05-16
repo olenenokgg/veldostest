@@ -76,7 +76,7 @@ function CatalogPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">{p.name}</CardTitle>
-                  <Badge variant={p.stock === 0 ? "destructive" : "secondary"}>
+                  <Badge variant={p.stock <= 1 ? "destructive" : p.stock < 5 ? "outline" : "secondary"} className={p.stock > 1 && p.stock < 5 ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}>
                     {p.stock === 0 ? "Нет в наличии" : `${p.stock} шт.`}
                   </Badge>
                 </div>

@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { fmtMoney, fmtDateTime, periodLabel, periodDays } from "@/lib/format";
+import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone } from "@/lib/format";
 import { Plus, Check, Trash2, Clock, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -119,7 +119,7 @@ function RentalsPage() {
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
-                          <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
+                          <div className="text-xs text-muted-foreground">{isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}</div>
                           {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
                         </TableCell>
                         <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
@@ -277,6 +277,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 }
 
 function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+  const { isOwner } = useAuth();
   const { data: urls } = useQuery({
     queryKey: ["rental-doc-urls", rental?.id],
     enabled: !!rental && Array.isArray(rental?.documents) && rental.documents.length > 0,
@@ -302,7 +303,7 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
         <div className="space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-3">
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
-            <Info label="Телефон" value={rental.customer?.phone ?? "—"} />
+            <Info label="Телефон" value={isOwner ? (rental.customer?.phone ?? "—") : maskPhone(rental.customer?.phone)} />
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
             <Info label="Период" value={periodLabel(rental.period)} />
             <Info label="Начало" value={fmtDateTime(rental.start_date)} />

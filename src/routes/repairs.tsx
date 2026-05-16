@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmtMoney, fmtDate } from "@/lib/format";
+import { fmtMoney, fmtDate, maskPhone } from "@/lib/format";
 import { Plus, Check, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
@@ -130,7 +130,7 @@ function RepairsPage() {
                     <div className="font-medium">{r.bike?.model ?? r.bike_label ?? "Внешний"}</div>
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
-                  <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
+                  <TableCell className="text-sm">{isOwner ? (r.customer_phone ?? r.customer?.phone ?? "—") : maskPhone(r.customer_phone ?? r.customer?.phone)}</TableCell>
                   <TableCell className="max-w-[260px] text-sm">{r.description}</TableCell>
                   <TableCell>{fmtMoney(r.parts_cost)}</TableCell>
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>

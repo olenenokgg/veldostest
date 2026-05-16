@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { fmtMoney, fmtDateTime, periodLabel } from "@/lib/format";
+import { fmtMoney, fmtDateTime, periodLabel, maskPhone } from "@/lib/format";
 import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
@@ -55,7 +55,7 @@ function Dashboard() {
           .eq("status", "completed").gte("completed_at", start30),
         supabase.from("rentals")
           .select("id,bike:bikes(location_id)").eq("status", "active"),
-        supabase.from("products").select("id,name,stock,location_id").lte("stock", 3).order("stock"),
+        supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
           .select("id,end_date,period,bike:bikes(model,location_id),customer:customers(full_name,phone)")
           .eq("status", "active").order("end_date").limit(40),
@@ -140,9 +140,8 @@ function Dashboard() {
       )}
 
       {(isManager && !isOwner) && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard label="Сегодня (аренда)" value={fmtMoney(stats?.rentalsToday)} icon={TrendingUp} />
-          <StatCard label="Аренда 30 дней" value={fmtMoney(stats?.rentals30)} icon={KeyRound} />
           <StatCard label="Активных аренд" value={String(stats?.activeRentals ?? 0)} icon={KeyRound} />
           <StatCard label="Низкий остаток" value={String(stats?.lowStock?.length ?? 0)} icon={Package} />
         </div>
@@ -164,7 +163,7 @@ function Dashboard() {
                     <div>
                       <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
                       <div className="text-xs text-muted-foreground">
-                        {r.bike?.model} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
+                        {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
                       </div>
                     </div>
                     <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
@@ -178,12 +177,17 @@ function Dashboard() {
             <CardHeader><CardTitle className="flex items-center gap-2"><Package className="h-4 w-4" /> Низкий остаток</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {(stats?.lowStock ?? []).length === 0 && <p className="text-sm text-muted-foreground">Все позиции в норме</p>}
-              {(stats?.lowStock ?? []).map((p: any) => (
+              {(stats?.lowStock ?? []).map((p: any) => {
+                const critical = p.stock <= 1;
+                return (
                 <div key={p.id} className="flex justify-between text-sm border-b last:border-0 py-1.5">
                   <span>{p.name}</span>
-                  <Badge variant={p.stock === 0 ? "destructive" : "outline"}>{p.stock} шт.</Badge>
+                  <Badge
+                    variant={critical ? "destructive" : "outline"}
+                    className={!critical ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}
+                  >{p.stock} шт.</Badge>
                 </div>
-              ))}
+              );})}
             </CardContent>
           </Card>
         </div>
