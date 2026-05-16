@@ -653,11 +653,22 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     }
   }, [customerPhone, customers]);
 
-  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any) => {
-    const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
-    const [contractBlob, handoverBlob] = await Promise.all([
+  // авто-определение бренда по выбранному велосипеду
+  useEffect(() => {
+    const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
+    if (!bike) return;
+    (async () => {
+      const { detectBikeBrand } = await import("@/lib/contract-pdf");
+      setBikeBrand(detectBikeBrand(bike.model));
+    })();
+  }, [bikeId, bikes]);
+
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+    const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
+    const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
       buildContractPdfBlob(contractData),
       buildHandoverPdfBlob(contractData),
+      buildDamagePricingPdfBlob(contractData, brand),
     ]);
 
     const stamp = Date.now();
@@ -665,11 +676,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     const generatedDocs: DocItem[] = [
       { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rentalId}/contract-${stamp}.pdf` },
       { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rentalId}/handover-${stamp}.pdf` },
+      { name: `Приложение2_Прайс_${brand}_${safeNumber}.pdf`, path: `rentals/${rentalId}/pricing-${stamp}.pdf` },
     ];
 
     const uploads = [
       supabase.storage.from("rental-docs").upload(generatedDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
       supabase.storage.from("rental-docs").upload(generatedDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+      supabase.storage.from("rental-docs").upload(generatedDocs[2].path, pricingBlob, { contentType: "application/pdf", upsert: true }),
     ];
     const results = await Promise.all(uploads);
     const uploadError = results.find((r) => r.error)?.error;
