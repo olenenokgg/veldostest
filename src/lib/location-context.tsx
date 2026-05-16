@@ -18,20 +18,26 @@ interface LocationCtx {
 
 const Ctx = createContext<LocationCtx | undefined>(undefined);
 
+const ls = {
+  get: (k: string) => (typeof window === "undefined" ? null : window.localStorage.getItem(k)),
+  set: (k: string, v: string) => { if (typeof window !== "undefined") window.localStorage.setItem(k, v); },
+  remove: (k: string) => { if (typeof window !== "undefined") window.localStorage.removeItem(k); },
+};
+
 export function LocationProvider({ children }: { children: ReactNode }) {
   const { user, isOwner, loading: authLoading } = useAuth();
-  const [cityId, setCityIdState] = useState<string | null>(() => localStorage.getItem("selectedCityId"));
-  const [locationId, setLocationIdState] = useState<string | null>(() => localStorage.getItem("selectedLocationId"));
+  const [cityId, setCityIdState] = useState<string | null>(() => ls.get("selectedCityId"));
+  const [locationId, setLocationIdState] = useState<string | null>(() => ls.get("selectedLocationId"));
 
   const setCity = (id: string | null) => {
     setCityIdState(id);
-    if (id) localStorage.setItem("selectedCityId", id); else localStorage.removeItem("selectedCityId");
+    if (id) ls.set("selectedCityId", id); else ls.remove("selectedCityId");
     setLocationIdState(null);
-    localStorage.removeItem("selectedLocationId");
+    ls.remove("selectedLocationId");
   };
   const setLocation = (id: string | null) => {
     setLocationIdState(id);
-    if (id) localStorage.setItem("selectedLocationId", id); else localStorage.removeItem("selectedLocationId");
+    if (id) ls.set("selectedLocationId", id); else ls.remove("selectedLocationId");
   };
 
   const { data: cities = [], isLoading: cLoad } = useQuery({
@@ -78,14 +84,14 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     if (authLoading || cLoad || lLoad) return;
     if (!cityId || !visibleCities.find((c) => c.id === cityId)) {
       setCityIdState(visibleCities[0]?.id ?? null);
-      if (visibleCities[0]) localStorage.setItem("selectedCityId", visibleCities[0].id);
+      if (visibleCities[0]) ls.set("selectedCityId", visibleCities[0].id);
       return;
     }
     const cityLocs = visibleLocations.filter((l) => l.city_id === cityId);
     if (!locationId || !cityLocs.find((l) => l.id === locationId)) {
       setLocationIdState(cityLocs[0]?.id ?? null);
-      if (cityLocs[0]) localStorage.setItem("selectedLocationId", cityLocs[0].id);
-      else localStorage.removeItem("selectedLocationId");
+      if (cityLocs[0]) ls.set("selectedLocationId", cityLocs[0].id);
+      else ls.remove("selectedLocationId");
     }
   }, [authLoading, cLoad, lLoad, visibleCities, visibleLocations, cityId, locationId]);
 
