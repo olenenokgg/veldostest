@@ -272,31 +272,39 @@ function buildHandoverDoc(d: ContractData): any {
     ["Мотор", d.bike.motor_number || "—"],
     ["Цвет", d.bike.color || "—"],
     ["Оценочная стоимость", d.bike.estimated_value ? `${Number(d.bike.estimated_value).toLocaleString("ru-RU")} рублей` : "—"],
-    ["АКБ", d.bike.battery_count ? `${d.bike.battery_count} шт.` : "—"],
+    ["АКБ", d.bike.battery_count ? `№ ${d.bike.battery_count} шт. б/н` : "—"],
   ];
+
+  const customerDescriptor = [
+    d.customer.full_name,
+    d.customer.birth_date ? `${fmtDateRu(d.customer.birth_date)} г.р.` : null,
+    d.customer.passport_series_number ? `паспорт РФ ${d.customer.passport_series_number}` : null,
+    d.customer.passport_issued_by
+      ? `выдан ${d.customer.passport_issued_by}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`
+      : null,
+    d.customer.registration_address ? `зарегистрированный(-ая) по адресу: ${d.customer.registration_address}` : null,
+  ].filter(Boolean).join(", ");
+
+  const batteries = d.bike.battery_count || 0;
 
   return {
     pageSize: "A4",
     pageMargins: [40, 40, 40, 40],
     defaultStyle: { font: "Roboto", fontSize: 10, lineHeight: 1.3 },
     content: [
-      { text: `Акт приёма-передачи к договору аренды № ${d.contractNumber || "—"}`, bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 10] },
-      {
-        columns: [
-          { text: `г. ${d.city || "Москва"}`, alignment: "left" },
-          { text: fmtDateRu(d.date), alignment: "right" },
-        ],
-        margin: [0, 0, 0, 10],
-      },
+      { text: `Приложение №1\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`, alignment: "right", fontSize: 9, margin: [0, 0, 0, 14] },
+      { text: "Акт приёма-передачи", bold: true, fontSize: 14, alignment: "center" },
+      { text: "Велосипеда", bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 10] },
+      { text: `г. ${d.city || "Москва"}`, margin: [0, 0, 0, 8] },
       {
         text: [
-          "Индивидуальный предприниматель Гурьева Виктория Сергеевна, именуемая в дальнейшем «Арендодатель», с одной стороны, и ",
-          { text: d.customer.full_name, bold: true },
-          ", именуемый(-ая) в дальнейшем «Арендатор», с другой стороны, составили настоящий Акт о нижеследующем:",
+          "Индивидуальный предприниматель Гурьева Виктория Сергеевна, именуемая в дальнейшем «Арендодатель» с одной стороны и ",
+          { text: customerDescriptor || d.customer.full_name, bold: true },
+          ", именуемый(-ая) в дальнейшем «Арендатор», с другой стороны, совместно именуемые в дальнейшем «Стороны», составили настоящий Акт о нижеследующем:",
         ],
         margin: [0, 0, 0, 8],
       },
-      { text: "1. Арендодатель передал, а Арендатор принял во временное владение и пользование следующий электрический велосипед:" },
+      { text: `1. В целях исполнения Договора аренды электрического Велосипеда № ${d.contractNumber || "—"} от ${fmtDateRu(d.date)} г. Арендодатель передал, а Арендатор принял во временное владение и пользование следующий электрический Велосипед (далее — Велосипед):` },
       {
         table: {
           widths: ["35%", "65%"],
@@ -307,26 +315,50 @@ function buildHandoverDoc(d: ContractData): any {
         },
         margin: [0, 6, 0, 8],
       },
-      { text: "2. Велосипед передан в технически исправном состоянии, в полной комплектации, чистом внешнем виде. Замечаний к внешнему виду и техническому состоянию у Арендатора нет." },
-      { text: `3. Срок аренды: с ${fmtDateTimeRu(d.startDate)} г. по ${fmtDateTimeRu(d.endDate)} г. (${d.periodDays} календарных дней).`, margin: [0, 4, 0, 0] },
-      { text: `4. Стоимость арендной платы: ${moneyWords(d.amount)}. Обеспечительный платёж (залог): ${moneyWords(d.deposit)}.`, margin: [0, 4, 0, 0] },
-      { text: "5. Арендатор подтверждает получение Велосипеда и принимает на себя риск его случайной гибели или повреждения с момента подписания настоящего Акта.", margin: [0, 4, 0, 8] },
-
-      { text: "Подписи Сторон:", bold: true, margin: [0, 16, 0, 6] },
+      { text: "2. Велосипед передаётся Арендодателем и принимается Арендатором в технически исправном состоянии, в соответствующей комплектации, имеет чистый внешний вид.", margin: [0, 4, 0, 4] },
+      { text: "3. Вместе с Велосипедом передаются следующие принадлежности:", margin: [0, 4, 0, 2] },
       {
-        table: {
-          widths: ["50%", "50%"],
-          body: [
-            [
+        ul: [
+          batteries > 0
+            ? `Аккумуляторная батарея (АКБ) 60V21Ah в количестве ${batteries} шт. вместе с зарядным устройством.`
+            : "Аккумуляторная батарея (АКБ) вместе с зарядным устройством.",
+        ],
+        margin: [0, 0, 0, 6],
+      },
+      { text: "4. Арендатор принял Велосипед в полном соответствии с условиями Договора, в том числе осмотрел Велосипед, его комплектность, все его принадлежности, а также ознакомлен с его техническим состоянием. Арендатор не имеет претензий и замечаний по состоянию и внешнему виду передаваемого Велосипеда. Велосипед передаётся в чистом внешнем виде. Арендатор ознакомлен со всей необходимой, достоверной и достаточно полной информацией обо всех условиях Договора.", margin: [0, 4, 0, 10] },
+
+      {
+        columns: [
+          {
+            width: "50%",
+            stack: [
               { text: "Арендодатель", bold: true },
+              { text: "ИП Гурьева В.С." },
+              { text: "Адрес: г. Москва, ул. Татьяны Макаровой, д. 10" },
+              { text: "Тел.: 8-915-189-53-33" },
+              { text: "Эл. почта: VELDOS21@yandex.ru" },
+              { text: "_________________ / Гурьева В.С.", margin: [0, 16, 0, 0] },
+            ],
+          },
+          {
+            width: "50%",
+            stack: [
               { text: "Арендатор", bold: true },
+              { text: d.customer.full_name },
+              d.customer.passport_series_number || d.customer.passport_issued_by
+                ? {
+                    text: `Паспорт: ${d.customer.passport_series_number || "—"}${
+                      d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""
+                    }${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
+                  }
+                : { text: "" },
+              d.customer.registration_address ? { text: `Адрес: ${d.customer.registration_address}` } : { text: "" },
+              d.customer.actual_address ? { text: `Фактический адрес проживания: ${d.customer.actual_address}` } : { text: "" },
+              { text: `Тел.: ${[d.customer.phone, d.customer.additional_phone].filter(Boolean).join(", ") || "—"}` },
+              { text: `_________________ / ${shortName(d.customer.full_name)}`, margin: [0, 16, 0, 0] },
             ],
-            [
-              { text: "ИП Гурьева В.С.\n_________________ / Гурьева В.С.", margin: [0, 12, 0, 0] },
-              { text: `${d.customer.full_name}\n_________________ / ${shortName(d.customer.full_name)}`, margin: [0, 12, 0, 0] },
-            ],
-          ],
-        },
+          },
+        ],
       },
     ],
   };
