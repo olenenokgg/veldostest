@@ -771,7 +771,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       toast.success("Аренда оформлена, PDF документы создаются");
       onDone();
 
-      void generateAndAttachDocuments(rental.id, docs, contractData).catch((pdfErr: any) => {
+      void generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand).catch((pdfErr: any) => {
         console.error("PDF generation failed", pdfErr);
         toast.error("Не удалось добавить PDF документы: " + (pdfErr?.message ?? ""));
       });
