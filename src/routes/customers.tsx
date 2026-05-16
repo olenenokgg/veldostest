@@ -266,11 +266,13 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Info label="Телефон" value={isOwner ? (customer.phone ?? "—") : maskPhone(customer.phone)} />
+            <Info label="Доп. телефон" value={isOwner ? (customer.additional_phone ?? "—") : maskPhone(customer.additional_phone)} />
             <Info label="Дата рождения" value={customer.birth_date ? fmtDate(customer.birth_date) : "—"} />
             {isOwner && <Info label="Паспорт" value={customer.passport_series_number ?? "—"} />}
             {isOwner && <Info label="Когда выдан" value={customer.passport_issued_date ? fmtDate(customer.passport_issued_date) : "—"} />}
             {isOwner && <Info label="Кем выдан" value={customer.passport_issued_by ?? "—"} />}
             {isOwner && <Info label="Адрес регистрации" value={customer.registration_address ?? "—"} />}
+            {isOwner && <Info label="Фактический адрес" value={customer.actual_address ?? "—"} />}
             <Info label="Добавлен" value={fmtDate(customer.created_at)} />
           </div>
           {customer.notes && (
