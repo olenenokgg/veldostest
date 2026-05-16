@@ -119,7 +119,7 @@ function RentalsPage() {
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
-                          <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
+                          <div className="text-xs text-muted-foreground">{isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}</div>
                           {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
                         </TableCell>
                         <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
