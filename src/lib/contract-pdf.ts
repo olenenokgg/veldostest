@@ -534,15 +534,14 @@ function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
   if (brand === "H10") return H10_PRICING;
   // отличия по моделям
   const forkPrice = brand === "H8" ? 5500 : 4500;
-  const akbCase = brand === "H8" || brand === "H10" ? 6500 : 2500;
-  const akbCover = brand === "H8" || brand === "H10" ? 1700 : 1000;
-  const charger = brand === "H8" || brand === "H10" ? 2500 : 2000;
-  const frame = brand === "H8" ? 45000 : brand === "H10" ? 50000 : 35000;
+  const akbCase = brand === "H8" ? 6500 : 2500;
+  const akbCover = brand === "H8" ? 1700 : 1000;
+  const charger = brand === "H8" ? 2500 : 2000;
+  const frame = brand === "H8" ? 45000 : 35000;
   const iot = brand === "TRUCK+" ? "—" : 22000;
   const theft =
     brand === "Wenbox" ? 80000 :
-    brand === "TRUCK+" ? 90000 :
-    brand === "H8" ? 100000 : 110000;
+    brand === "TRUCK+" ? 90000 : 100000;
   const showAkbHandle = brand === "Wenbox"; // только Wenbox в исходниках
 
   const rows: Array<[string, number | string]> = [
