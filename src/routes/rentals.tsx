@@ -394,21 +394,36 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_series_number,passport_issued_by,passport_issued_date,registration_address").order("full_name")).data ?? [],
   });
 
   // авто-подставка существующего клиента по телефону
   useEffect(() => {
     if (!customerPhone || !customers) return;
     const found = customers.find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));
-    if (found && !customerName) setCustomerName(found.full_name);
+    if (found) {
+      if (!customerName) setCustomerName(found.full_name);
+      if (!birthDate && found.birth_date) setBirthDate(found.birth_date);
+      if (!passportSn && found.passport_series_number) setPassportSn(found.passport_series_number);
+      if (!passportIssuedBy && found.passport_issued_by) setPassportIssuedBy(found.passport_issued_by);
+      if (!passportIssuedDate && found.passport_issued_date) setPassportIssuedDate(found.passport_issued_date);
+      if (!regAddress && found.registration_address) setRegAddress(found.registration_address);
+    }
   }, [customerPhone, customers]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      // upsert клиента по телефону
+      const customerPayload: any = {
+        full_name: customerName,
+        phone: customerPhone || null,
+        birth_date: birthDate || null,
+        passport_series_number: passportSn || null,
+        passport_issued_by: passportIssuedBy || null,
+        passport_issued_date: passportIssuedDate || null,
+        registration_address: regAddress || null,
+      };
       let customerId: string | null = null;
       if (customerPhone) {
         const found = (customers ?? []).find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));
@@ -416,11 +431,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       }
       if (!customerId) {
         const { data: c, error: cErr } = await supabase
-          .from("customers").insert({ full_name: customerName, phone: customerPhone || null }).select().single();
+          .from("customers").insert(customerPayload).select().single();
         if (cErr) throw cErr;
         customerId = c.id;
       } else {
-        await supabase.from("customers").update({ full_name: customerName }).eq("id", customerId);
+        await supabase.from("customers").update(customerPayload).eq("id", customerId);
       }
 
       const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
