@@ -462,7 +462,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const submit = async () => {
     setBusy(true);
     try {
-      const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
+      const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
       const startDate = new Date(date);
       const endDate = new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
       const contractData = {
@@ -489,26 +489,29 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
       };
-      const [contractBlob, handoverBlob] = await Promise.all([
+      const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData),
         buildHandoverPdfBlob(contractData),
+        buildDamagePricingPdfBlob(contractData, bikeBrand),
       ]);
       const stamp = Date.now();
       const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
       const newDocs: DocItem[] = [
         { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rental.id}/contract-${stamp}.pdf` },
         { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rental.id}/handover-${stamp}.pdf` },
+        { name: `Приложение2_Прайс_${bikeBrand}_${safeNumber}.pdf`, path: `rentals/${rental.id}/pricing-${stamp}.pdf` },
       ];
       await Promise.all([
         supabase.storage.from("rental-docs").upload(newDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
         supabase.storage.from("rental-docs").upload(newDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+        supabase.storage.from("rental-docs").upload(newDocs[2].path, pricingBlob, { contentType: "application/pdf", upsert: true }),
       ]);
       // remove previous auto-generated docs
-      const oldAuto = docs.filter((d) => /\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      const oldAuto = docs.filter((d) => /\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       if (oldAuto.length > 0) {
         await supabase.storage.from("rental-docs").remove(oldAuto.map((d) => d.path));
       }
-      const kept = docs.filter((d) => !/\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
