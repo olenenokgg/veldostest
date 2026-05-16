@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
 import { useLocationCtx } from "@/lib/location-context";
+// PDF helpers loaded lazily to avoid SSR issues
 
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
 
@@ -370,6 +371,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [passportIssuedBy, setPassportIssuedBy] = useState("");
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
   const [regAddress, setRegAddress] = useState("");
+  const [actualAddress, setActualAddress] = useState("");
+  const [additionalPhone, setAdditionalPhone] = useState("");
   const [contractNumber, setContractNumber] = useState("");
   const [paymentSource, setPaymentSource] = useState("cash");
   const [bikeId, setBikeId] = useState("");
@@ -383,7 +386,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,location_id").eq("status", "available").order("model");
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id").eq("status", "available").order("model");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
@@ -394,7 +397,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_series_number,passport_issued_by,passport_issued_date,registration_address").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
   });
 
   // авто-подставка существующего клиента по телефону
@@ -408,6 +411,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (!passportIssuedBy && found.passport_issued_by) setPassportIssuedBy(found.passport_issued_by);
       if (!passportIssuedDate && found.passport_issued_date) setPassportIssuedDate(found.passport_issued_date);
       if (!regAddress && found.registration_address) setRegAddress(found.registration_address);
+      if (!actualAddress && found.actual_address) setActualAddress(found.actual_address);
+      if (!additionalPhone && found.additional_phone) setAdditionalPhone(found.additional_phone);
     }
   }, [customerPhone, customers]);
 
@@ -423,6 +428,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         passport_issued_by: passportIssuedBy || null,
         passport_issued_date: passportIssuedDate || null,
         registration_address: regAddress || null,
+        actual_address: actualAddress || null,
+        additional_phone: additionalPhone || null,
       };
       let customerId: string | null = null;
       if (customerPhone) {
@@ -438,19 +445,65 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         await supabase.from("customers").update(customerPayload).eq("id", customerId);
       }
 
-      const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
+      const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
+      const startDate = new Date();
+      const endDate = new Date(startDate.getTime() + periodDays(period) * 86400_000);
+
+      // Авто-генерация договора и акта приёма-передачи в PDF
+      const generatedDocs: DocItem[] = [];
+      try {
+        const contractData = {
+          contractNumber: contractNumber || "—",
+          date: startDate,
+          city: "Москва",
+          customer: customerPayload,
+          bike: {
+            model: bike?.model ?? "",
+            serial_number: bike?.serial_number,
+            frame_number: bike?.frame_number,
+            motor_number: bike?.motor_number,
+            color: bike?.color,
+            estimated_value: bike?.estimated_value,
+            battery_count: bike?.battery_count,
+          },
+          periodDays: periodDays(period),
+          startDate,
+          endDate,
+          amount: Number(amount) || 0,
+          deposit: Number(deposit) || 0,
+        };
+        const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
+        const [contractBlob, handoverBlob] = await Promise.all([
+          buildContractPdfBlob(contractData),
+          buildHandoverPdfBlob(contractData),
+        ]);
+        const stamp = Date.now();
+        const uid = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${stamp}`;
+        const cName = `Договор_${contractNumber || stamp}.pdf`;
+        const hName = `Акт_приёма-передачи_${contractNumber || stamp}.pdf`;
+        const cPath = `rentals/${uid}-contract.pdf`;
+        const hPath = `rentals/${uid}-handover.pdf`;
+        const { error: e1 } = await supabase.storage.from("rental-docs").upload(cPath, contractBlob, { contentType: "application/pdf", upsert: false });
+        if (!e1) generatedDocs.push({ name: cName, path: cPath });
+        const { error: e2 } = await supabase.storage.from("rental-docs").upload(hPath, handoverBlob, { contentType: "application/pdf", upsert: false });
+        if (!e2) generatedDocs.push({ name: hName, path: hPath });
+      } catch (pdfErr: any) {
+        console.error("PDF generation failed", pdfErr);
+        toast.error("Не удалось создать PDF документы: " + (pdfErr?.message ?? ""));
+      }
+
       const { error: rErr } = await supabase.from("rentals").insert({
         bike_id: bikeId, customer_id: customerId, period: period as any,
-        end_date: end, amount_paid: Number(amount) || 0,
+        end_date: endDate.toISOString(), amount_paid: Number(amount) || 0,
         contract_number: contractNumber || null,
         payment_source: paymentSource,
         deposit: Number(deposit) || 0,
         notes: notes || null,
-        documents: docs as any,
+        documents: [...docs, ...generatedDocs] as any,
       });
       if (rErr) throw rErr;
       await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
-      toast.success("Аренда оформлена");
+      toast.success("Аренда оформлена, договор и акт прикреплены");
       onDone();
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
@@ -481,6 +534,10 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
         <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
+        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
       </div>
       <div className="space-y-2">
         <Label>Велосипед</Label>
