@@ -279,8 +279,10 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 
 function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
   const { isOwner } = useAuth();
+  const qc = useQueryClient();
+  const [editOpen, setEditOpen] = useState(false);
   const { data: urls } = useQuery({
-    queryKey: ["rental-doc-urls", rental?.id],
+    queryKey: ["rental-doc-urls", rental?.id, (rental?.documents ?? []).map((d: any) => d.path).join(",")],
     enabled: !!rental && Array.isArray(rental?.documents) && rental.documents.length > 0,
     queryFn: async () => {
       const docs: DocItem[] = rental.documents;
@@ -296,6 +298,24 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
   if (!rental) return null;
   const docs: DocItem[] = Array.isArray(rental.documents) ? rental.documents : [];
   const isImage = (name: string) => /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(name);
+
+  const removeDoc = async (d: DocItem) => {
+    if (!confirm(`Удалить файл «${d.name}»?`)) return;
+    await supabase.storage.from("rental-docs").remove([d.path]);
+    const next = docs.filter((x) => x.path !== d.path);
+    const { error } = await supabase.from("rentals").update({ documents: next as any }).eq("id", rental.id);
+    if (error) return toast.error(error.message);
+    toast.success("Файл удалён");
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+  };
+
+  const onUploadMore = async (items: DocItem[]) => {
+    const next = [...docs, ...items];
+    const { error } = await supabase.from("rentals").update({ documents: next as any }).eq("id", rental.id);
+    if (error) return toast.error(error.message);
+    toast.success("Файлы добавлены");
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+  };
 
   return (
     <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
@@ -326,27 +346,224 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
             </div>
           )}
           <div>
-            <div className="text-xs text-muted-foreground mb-2">Документы и фото ({docs.length})</div>
-            {docs.length === 0 && <p className="text-muted-foreground">Не прикреплены</p>}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-xs text-muted-foreground">Документы и фото ({docs.length})</div>
+              <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                Изменить и перегенерировать
+              </Button>
+            </div>
+            {docs.length === 0 && <p className="text-muted-foreground mb-2">Не прикреплены</p>}
+            <div className="grid grid-cols-3 gap-2 mb-3">
               {docs.map((d) => {
                 const url = urls?.[d.path];
                 return (
-                  <a key={d.path} href={url} target="_blank" rel="noreferrer" className="block border rounded overflow-hidden hover:border-primary transition">
-                    {url && isImage(d.name) ? (
-                      <img src={url} alt={d.name} className="w-full h-32 object-cover" />
-                    ) : (
-                      <div className="h-32 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
-                        <FileText className="h-6 w-6 mb-1" />
-                        <span className="truncate w-full">{d.name}</span>
-                      </div>
-                    )}
-                  </a>
+                  <div key={d.path} className="relative group border rounded overflow-hidden hover:border-primary transition">
+                    <a href={url} target="_blank" rel="noreferrer" className="block">
+                      {url && isImage(d.name) ? (
+                        <img src={url} alt={d.name} className="w-full h-32 object-cover" />
+                      ) : (
+                        <div className="h-32 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
+                          <FileText className="h-6 w-6 mb-1" />
+                          <span className="truncate w-full">{d.name}</span>
+                        </div>
+                      )}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); void removeDoc(d); }}
+                      className="absolute top-1 right-1 bg-background/90 border rounded p-1 opacity-0 group-hover:opacity-100 transition"
+                      aria-label="Удалить"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
+            <DocsUpload value={[]} onChange={onUploadMore} folder={`rentals/${rental.id}`} />
+            <p className="text-xs text-muted-foreground mt-1">Можно загрузить свой PDF договора/акта — он добавится во вложения.</p>
           </div>
         </div>
+        {editOpen && (
+          <EditContractDialog
+            rental={rental}
+            docs={docs}
+            onClose={() => setEditOpen(false)}
+            onDone={() => {
+              setEditOpen(false);
+              qc.invalidateQueries({ queryKey: ["rentals"] });
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; docs: DocItem[]; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  // contract / rental fields
+  const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
+  const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
+  const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
+  const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
+  const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  // customer
+  const [fullName, setFullName] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [passportSn, setPassportSn] = useState("");
+  const [passportIssuedBy, setPassportIssuedBy] = useState("");
+  const [passportIssuedDate, setPassportIssuedDate] = useState("");
+  const [regAddress, setRegAddress] = useState("");
+  const [actualAddress, setActualAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [additionalPhone, setAdditionalPhone] = useState("");
+  // bike
+  const [model, setModel] = useState("");
+  const [serialNumber, setSerialNumber] = useState("");
+  const [frameNumber, setFrameNumber] = useState("");
+  const [motorNumber, setMotorNumber] = useState("");
+  const [color, setColor] = useState("");
+  const [estimatedValue, setEstimatedValue] = useState("0");
+  const [batteryCount, setBatteryCount] = useState("2");
+
+  useEffect(() => {
+    (async () => {
+      const [c, b] = await Promise.all([
+        rental.customer_id ? supabase.from("customers").select("*").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null } as any),
+        rental.bike_id ? supabase.from("bikes").select("*").eq("id", rental.bike_id).maybeSingle() : Promise.resolve({ data: null } as any),
+      ]);
+      const cu = c.data ?? {};
+      setFullName(cu.full_name ?? "");
+      setBirthDate(cu.birth_date ?? "");
+      setPassportSn(cu.passport_series_number ?? "");
+      setPassportIssuedBy(cu.passport_issued_by ?? "");
+      setPassportIssuedDate(cu.passport_issued_date ?? "");
+      setRegAddress(cu.registration_address ?? "");
+      setActualAddress(cu.actual_address ?? "");
+      setPhone(cu.phone ?? "");
+      setAdditionalPhone(cu.additional_phone ?? "");
+      const bk = b.data ?? {};
+      setModel(bk.model ?? "");
+      setSerialNumber(bk.serial_number ?? "");
+      setFrameNumber(bk.frame_number ?? "");
+      setMotorNumber(bk.motor_number ?? "");
+      setColor(bk.color ?? "");
+      setEstimatedValue(String(bk.estimated_value ?? 0));
+      setBatteryCount(String(bk.battery_count ?? 2));
+      setLoaded(true);
+    })();
+  }, [rental.id]);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
+      const startDate = new Date(date);
+      const endDate = new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
+      const contractData = {
+        contractNumber: contractNumber || "—",
+        date: startDate,
+        city: "Москва",
+        customer: {
+          full_name: fullName,
+          phone: phone || null,
+          birth_date: birthDate || null,
+          passport_series_number: passportSn || null,
+          passport_issued_by: passportIssuedBy || null,
+          passport_issued_date: passportIssuedDate || null,
+          registration_address: regAddress || null,
+          actual_address: actualAddress || null,
+          additional_phone: additionalPhone || null,
+        },
+        bike: {
+          model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
+          color, estimated_value: Number(estimatedValue) || 0, battery_count: Number(batteryCount) || 0,
+        },
+        periodDays: Number(periodDaysVal) || 0,
+        startDate, endDate,
+        amount: Number(amount) || 0,
+        deposit: Number(deposit) || 0,
+      };
+      const [contractBlob, handoverBlob] = await Promise.all([
+        buildContractPdfBlob(contractData),
+        buildHandoverPdfBlob(contractData),
+      ]);
+      const stamp = Date.now();
+      const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
+      const newDocs: DocItem[] = [
+        { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rental.id}/contract-${stamp}.pdf` },
+        { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rental.id}/handover-${stamp}.pdf` },
+      ];
+      await Promise.all([
+        supabase.storage.from("rental-docs").upload(newDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
+        supabase.storage.from("rental-docs").upload(newDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+      ]);
+      // remove previous auto-generated docs
+      const oldAuto = docs.filter((d) => /\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      if (oldAuto.length > 0) {
+        await supabase.storage.from("rental-docs").remove(oldAuto.map((d) => d.path));
+      }
+      const kept = docs.filter((d) => !/\/(contract|handover)-\d+\.pdf$/.test(d.path));
+      const finalDocs = [...kept, ...newDocs];
+      const { error } = await supabase.from("rentals").update({
+        documents: finalDocs as any,
+        contract_number: contractNumber || null,
+        amount_paid: Number(amount) || 0,
+        deposit: Number(deposit) || 0,
+      }).eq("id", rental.id);
+      if (error) throw error;
+      toast.success("Договор и акт перегенерированы");
+      onDone();
+    } catch (e: any) {
+      toast.error(e.message ?? "Ошибка");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Изменить данные договора и акта</DialogTitle></DialogHeader>
+        {!loaded ? <p className="text-sm text-muted-foreground">Загрузка…</p> : (
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
+              <div><Label>Дата договора</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+              <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+              <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+              <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
+            </div>
+            <div className="font-medium pt-2">Клиент</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><Label>ФИО</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+              <div><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+              <div><Label>Паспорт (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
+              <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
+              <div><Label>Дата выдачи</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+              <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+              <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
+              <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
+              <div className="col-span-2"><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+            </div>
+            <div className="font-medium pt-2">Велосипед</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
+              <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
+              <div><Label>№ рамы</Label><Input value={frameNumber} onChange={(e) => setFrameNumber(e.target.value)} /></div>
+              <div><Label>№ мотора</Label><Input value={motorNumber} onChange={(e) => setMotorNumber(e.target.value)} /></div>
+              <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
+              <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
+              <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Отмена</Button>
+              <Button type="button" onClick={submit} disabled={busy}>{busy ? "Создание…" : "Сохранить и перегенерировать"}</Button>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

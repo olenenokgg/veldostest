@@ -291,12 +291,12 @@ function buildHandoverDoc(d: ContractData): any {
 
   return {
     pageSize: "A4",
-    pageMargins: [40, 40, 40, 40],
-    defaultStyle: { font: "Roboto", fontSize: 10, lineHeight: 1.3 },
+    pageMargins: [36, 32, 36, 32],
+    defaultStyle: { font: "Roboto", fontSize: 9, lineHeight: 1.25 },
     content: [
-      { text: `Приложение №1\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`, alignment: "right", fontSize: 9, margin: [0, 0, 0, 14] },
-      { text: "Акт приёма-передачи", bold: true, fontSize: 14, alignment: "center" },
-      { text: "Велосипеда", bold: true, fontSize: 14, alignment: "center", margin: [0, 0, 0, 10] },
+      { text: `Приложение №1\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`, alignment: "right", fontSize: 8, margin: [0, 0, 0, 10] },
+      { text: "Акт приёма-передачи", bold: true, fontSize: 13, alignment: "center" },
+      { text: "Велосипеда", bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
       { text: `г. ${d.city || "Москва"}`, margin: [0, 0, 0, 8] },
       {
         text: [
