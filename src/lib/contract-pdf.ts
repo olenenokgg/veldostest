@@ -275,8 +275,17 @@ function buildHandoverDoc(d: ContractData): any {
 }
 
 const toBlob = (docDef: any): Promise<Blob> =>
-  new Promise((resolve) => {
-    (pdfMake as any).createPdf(docDef).getBlob((b: Blob) => resolve(b));
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("PDF generation timed out")), 20000);
+    try {
+      (pdfMake as any).createPdf(docDef).getBlob((b: Blob) => {
+        clearTimeout(timer);
+        resolve(b);
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      reject(e);
+    }
   });
 
 export async function buildContractPdfBlob(d: ContractData): Promise<Blob> {
