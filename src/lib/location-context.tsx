@@ -84,14 +84,14 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     if (authLoading || cLoad || lLoad) return;
     if (!cityId || !visibleCities.find((c) => c.id === cityId)) {
       setCityIdState(visibleCities[0]?.id ?? null);
-      if (visibleCities[0]) localStorage.setItem("selectedCityId", visibleCities[0].id);
+      if (visibleCities[0]) ls.set("selectedCityId", visibleCities[0].id);
       return;
     }
     const cityLocs = visibleLocations.filter((l) => l.city_id === cityId);
     if (!locationId || !cityLocs.find((l) => l.id === locationId)) {
       setLocationIdState(cityLocs[0]?.id ?? null);
-      if (cityLocs[0]) localStorage.setItem("selectedLocationId", cityLocs[0].id);
-      else localStorage.removeItem("selectedLocationId");
+      if (cityLocs[0]) ls.set("selectedLocationId", cityLocs[0].id);
+      else ls.remove("selectedLocationId");
     }
   }, [authLoading, cLoad, lLoad, visibleCities, visibleLocations, cityId, locationId]);
 
