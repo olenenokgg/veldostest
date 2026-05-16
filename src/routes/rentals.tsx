@@ -472,6 +472,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           amount: Number(amount) || 0,
           deposit: Number(deposit) || 0,
         };
+        const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
         const [contractBlob, handoverBlob] = await Promise.all([
           buildContractPdfBlob(contractData),
           buildHandoverPdfBlob(contractData),
