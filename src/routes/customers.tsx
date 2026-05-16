@@ -15,7 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
-import { fmtDate, fmtDateTime, fmtMoney, periodLabel } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone } from "@/lib/format";
 import { toast } from "sonner";
 
 
