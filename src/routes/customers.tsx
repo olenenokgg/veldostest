@@ -126,7 +126,7 @@ function CustomersPage() {
                     {c.full_name ?? <span className="text-muted-foreground">Без имени</span>}
                     {c._registered && <Badge variant="secondary" className="ml-2">Зарегистрирован</Badge>}
                   </TableCell>
-                  <TableCell>{c.phone ?? "—"}</TableCell>
+                  <TableCell>{isOwner ? (c.phone ?? "—") : maskPhone(c.phone)}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {c._registered && isOwner ? (
