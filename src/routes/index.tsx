@@ -163,7 +163,7 @@ function Dashboard() {
                     <div>
                       <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
                       <div className="text-xs text-muted-foreground">
-                        {r.bike?.model} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
+                        {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
                       </div>
                     </div>
                     <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
