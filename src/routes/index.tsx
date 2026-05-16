@@ -177,12 +177,17 @@ function Dashboard() {
             <CardHeader><CardTitle className="flex items-center gap-2"><Package className="h-4 w-4" /> Низкий остаток</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {(stats?.lowStock ?? []).length === 0 && <p className="text-sm text-muted-foreground">Все позиции в норме</p>}
-              {(stats?.lowStock ?? []).map((p: any) => (
+              {(stats?.lowStock ?? []).map((p: any) => {
+                const critical = p.stock <= 1;
+                return (
                 <div key={p.id} className="flex justify-between text-sm border-b last:border-0 py-1.5">
                   <span>{p.name}</span>
-                  <Badge variant={p.stock === 0 ? "destructive" : "outline"}>{p.stock} шт.</Badge>
+                  <Badge
+                    variant={critical ? "destructive" : "outline"}
+                    className={!critical ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}
+                  >{p.stock} шт.</Badge>
                 </div>
-              ))}
+              );})}
             </CardContent>
           </Card>
         </div>
