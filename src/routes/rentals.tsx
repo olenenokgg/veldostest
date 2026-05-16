@@ -471,7 +471,16 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Телефон клиента</Label><Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+7..." /></div>
-        <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>ФИО клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} placeholder="0000 000000" /></div>
+      </div>
+      <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} placeholder="Кем выдан" /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
       </div>
       <div className="space-y-2">
         <Label>Велосипед</Label>
