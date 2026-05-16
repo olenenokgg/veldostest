@@ -378,7 +378,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,location_id").eq("status", "available").order("model");
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,location_id").eq("status", "available").order("model");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
@@ -458,7 +458,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <Select value={bikeId} onValueChange={setBikeId} required>
           <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
           <SelectContent>
-            {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
+            {(bikes ?? []).map((b: any) => (
+              <SelectItem key={b.id} value={b.id}>
+                {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
