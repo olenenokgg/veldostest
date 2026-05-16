@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
 import { useLocationCtx } from "@/lib/location-context";
-import { buildContractPdfBlob, buildHandoverPdfBlob } from "@/lib/contract-pdf";
+// PDF helpers loaded lazily to avoid SSR issues
 
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
 
