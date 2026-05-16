@@ -46,7 +46,10 @@ export type Database = {
       }
       bikes: {
         Row: {
+          battery_count: number
+          color: string | null
           created_at: string
+          estimated_value: number
           frame_number: string | null
           id: string
           image_url: string | null
@@ -63,7 +66,10 @@ export type Database = {
           status: Database["public"]["Enums"]["bike_status"]
         }
         Insert: {
+          battery_count?: number
+          color?: string | null
           created_at?: string
+          estimated_value?: number
           frame_number?: string | null
           id?: string
           image_url?: string | null
@@ -80,7 +86,10 @@ export type Database = {
           status?: Database["public"]["Enums"]["bike_status"]
         }
         Update: {
+          battery_count?: number
+          color?: string | null
           created_at?: string
+          estimated_value?: number
           frame_number?: string | null
           id?: string
           image_url?: string | null
@@ -173,25 +182,40 @@ export type Database = {
       }
       customers: {
         Row: {
+          birth_date: string | null
           created_at: string
           full_name: string
           id: string
           notes: string | null
+          passport_issued_by: string | null
+          passport_issued_date: string | null
+          passport_series_number: string | null
           phone: string | null
+          registration_address: string | null
         }
         Insert: {
+          birth_date?: string | null
           created_at?: string
           full_name: string
           id?: string
           notes?: string | null
+          passport_issued_by?: string | null
+          passport_issued_date?: string | null
+          passport_series_number?: string | null
           phone?: string | null
+          registration_address?: string | null
         }
         Update: {
+          birth_date?: string | null
           created_at?: string
           full_name?: string
           id?: string
           notes?: string | null
+          passport_issued_by?: string | null
+          passport_issued_date?: string | null
+          passport_series_number?: string | null
           phone?: string | null
+          registration_address?: string | null
         }
         Relationships: []
       }

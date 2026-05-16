@@ -183,6 +183,11 @@ function RoleSelect({ uid, current, onChanged }: { uid: string; current: string;
 function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(customer?.full_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
+  const [birthDate, setBirthDate] = useState(customer?.birth_date ?? "");
+  const [passportSn, setPassportSn] = useState(customer?.passport_series_number ?? "");
+  const [passportIssuedBy, setPassportIssuedBy] = useState(customer?.passport_issued_by ?? "");
+  const [passportIssuedDate, setPassportIssuedDate] = useState(customer?.passport_issued_date ?? "");
+  const [regAddress, setRegAddress] = useState(customer?.registration_address ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
   const [busy, setBusy] = useState(false);
 
@@ -190,7 +195,16 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
 
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from("customers").update({ full_name: name, phone: phone || null, notes: notes || null }).eq("id", customer.id);
+    const { error } = await supabase.from("customers").update({
+      full_name: name,
+      phone: phone || null,
+      birth_date: birthDate || null,
+      passport_series_number: passportSn || null,
+      passport_issued_by: passportIssuedBy || null,
+      passport_issued_date: passportIssuedDate || null,
+      registration_address: regAddress || null,
+      notes: notes || null,
+    }).eq("id", customer.id);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Сохранено"); onDone();
@@ -198,11 +212,20 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
 
   return (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Редактировать клиента</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-2"><Label>Имя</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div className="space-y-2"><Label>ФИО</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+          </div>
+          <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
+          </div>
           <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></div>
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
@@ -237,6 +260,11 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Info label="Телефон" value={isOwner ? (customer.phone ?? "—") : maskPhone(customer.phone)} />
+            <Info label="Дата рождения" value={customer.birth_date ? fmtDate(customer.birth_date) : "—"} />
+            {isOwner && <Info label="Паспорт" value={customer.passport_series_number ?? "—"} />}
+            {isOwner && <Info label="Когда выдан" value={customer.passport_issued_date ? fmtDate(customer.passport_issued_date) : "—"} />}
+            {isOwner && <Info label="Кем выдан" value={customer.passport_issued_by ?? "—"} />}
+            {isOwner && <Info label="Адрес регистрации" value={customer.registration_address ?? "—"} />}
             <Info label="Добавлен" value={fmtDate(customer.created_at)} />
           </div>
           {customer.notes && (
