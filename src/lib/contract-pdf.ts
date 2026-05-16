@@ -286,18 +286,12 @@ function buildHandoverDoc(d: ContractData): any {
 
 const toBlob = (docDef: any): Promise<Blob> => {
   ensureFonts();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("PDF generation timed out")), 30000);
-    try {
-      (pdfMake as any).createPdf(docDef).getBlob((b: Blob) => {
-        clearTimeout(timer);
-        resolve(b);
-      });
-    } catch (e) {
-      clearTimeout(timer);
-      reject(e);
-    }
+  const pdf = (pdfMake as any).createPdf(docDef);
+  const blobPromise = Promise.resolve(pdf.getBlob()) as Promise<Blob>;
+  const timeoutPromise = new Promise<Blob>((_, reject) => {
+    setTimeout(() => reject(new Error("PDF generation timed out")), 30000);
   });
+  return Promise.race([blobPromise, timeoutPromise]);
 };
 
 export async function buildContractPdfBlob(d: ContractData): Promise<Blob> {
