@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { fmtMoney, fmtDateTime, periodLabel } from "@/lib/format";
+import { fmtMoney, fmtDateTime, periodLabel, maskPhone } from "@/lib/format";
 import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
