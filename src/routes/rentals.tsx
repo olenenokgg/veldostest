@@ -362,6 +362,7 @@ function Info({ label, value }: { label: string; value: any }) {
 }
 
 function NewRentalForm({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [customerName, setCustomerName] = useState("");
@@ -416,6 +417,39 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     }
   }, [customerPhone, customers]);
 
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any) => {
+    const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
+    const [contractBlob, handoverBlob] = await Promise.all([
+      buildContractPdfBlob(contractData),
+      buildHandoverPdfBlob(contractData),
+    ]);
+
+    const stamp = Date.now();
+    const safeNumber = String(contractData.contractNumber || stamp).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
+    const generatedDocs: DocItem[] = [
+      { name: `Договор_${safeNumber}.pdf`, path: `rentals/${rentalId}/contract-${stamp}.pdf` },
+      { name: `Акт_приёма-передачи_${safeNumber}.pdf`, path: `rentals/${rentalId}/handover-${stamp}.pdf` },
+    ];
+
+    const uploads = [
+      supabase.storage.from("rental-docs").upload(generatedDocs[0].path, contractBlob, { contentType: "application/pdf", upsert: true }),
+      supabase.storage.from("rental-docs").upload(generatedDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
+    ];
+    const results = await Promise.all(uploads);
+    const uploadError = results.find((r) => r.error)?.error;
+    if (uploadError) throw uploadError;
+
+    const { error: updateError } = await supabase
+      .from("rentals")
+      .update({ documents: [...existingDocs, ...generatedDocs] as any })
+      .eq("id", rentalId);
+    if (updateError) throw updateError;
+
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+    qc.invalidateQueries({ queryKey: ["rental-doc-urls", rentalId] });
+    toast.success("PDF договор и акт добавлены во вложения аренды");
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -449,47 +483,55 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const startDate = new Date();
       const endDate = new Date(startDate.getTime() + periodDays(period) * 86400_000);
 
-      // Авто-генерация договора и акта приёма-передачи в PDF
-      const generatedDocs: DocItem[] = [];
-      try {
-        const contractData = {
-          contractNumber: contractNumber || "—",
-          date: startDate,
-          city: "Москва",
-          customer: customerPayload,
-          bike: {
-            model: bike?.model ?? "",
-            serial_number: bike?.serial_number,
-            frame_number: bike?.frame_number,
-            motor_number: bike?.motor_number,
-            color: bike?.color,
-            estimated_value: bike?.estimated_value,
-            battery_count: bike?.battery_count,
-          },
-          periodDays: periodDays(period),
-          startDate,
-          endDate,
-          amount: Number(amount) || 0,
-          deposit: Number(deposit) || 0,
-        };
-        const { buildContractPdfBlob, buildHandoverPdfBlob } = await import("@/lib/contract-pdf");
-        const [contractBlob, handoverBlob] = await Promise.all([
-          buildContractPdfBlob(contractData),
-          buildHandoverPdfBlob(contractData),
-        ]);
-        const stamp = Date.now();
-        const uid = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${stamp}`;
-        const cName = `Договор_${contractNumber || stamp}.pdf`;
-        const hName = `Акт_приёма-передачи_${contractNumber || stamp}.pdf`;
-        const cPath = `rentals/${uid}-contract.pdf`;
-        const hPath = `rentals/${uid}-handover.pdf`;
-        const { error: e1 } = await supabase.storage.from("rental-docs").upload(cPath, contractBlob, { contentType: "application/pdf", upsert: false });
-        if (!e1) generatedDocs.push({ name: cName, path: cPath });
-        const { error: e2 } = await supabase.storage.from("rental-docs").upload(hPath, handoverBlob, { contentType: "application/pdf", upsert: false });
-        if (!e2) generatedDocs.push({ name: hName, path: hPath });
-      } catch (pdfErr: any) {
+      const contractData = {
+        contractNumber: contractNumber || "—",
+        date: startDate,
+        city: "Москва",
+        customer: customerPayload,
+        bike: {
+          model: bike?.model ?? "",
+          serial_number: bike?.serial_number,
+          frame_number: bike?.frame_number,
+          motor_number: bike?.motor_number,
+          color: bike?.color,
+          estimated_value: bike?.estimated_value,
+          battery_count: bike?.battery_count,
+        },
+        periodDays: periodDays(period),
+        startDate,
+        endDate,
+        amount: Number(amount) || 0,
+        deposit: Number(deposit) || 0,
+      };
+
+      const { data: rental, error: rErr } = await supabase.from("rentals").insert({
+        bike_id: bikeId, customer_id: customerId, period: period as any,
+        end_date: endDate.toISOString(), amount_paid: Number(amount) || 0,
+        contract_number: contractNumber || null,
+        payment_source: paymentSource,
+        deposit: Number(deposit) || 0,
+        notes: notes || null,
+        documents: docs as any,
+      }).select("id").single();
+      if (rErr) throw rErr;
+
+      const { error: bikeErr } = await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
+      if (bikeErr) throw bikeErr;
+
+      setBusy(false);
+      toast.success("Аренда оформлена, PDF документы создаются");
+      onDone();
+
+      void generateAndAttachDocuments(rental.id, docs, contractData).catch((pdfErr: any) => {
         console.error("PDF generation failed", pdfErr);
-        toast.error("Не удалось создать PDF документы: " + (pdfErr?.message ?? ""));
+        toast.error("Не удалось добавить PDF документы: " + (pdfErr?.message ?? ""));
+      });
+      return;
+    } catch (err: any) {
+      toast.error(err.message);
+      setBusy(false);
+    }
+  };
       }
 
       const { error: rErr } = await supabase.from("rentals").insert({
