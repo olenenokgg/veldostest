@@ -2,23 +2,33 @@
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 
-// pdfmake vfs (Roboto поддерживает кириллицу).
-// В pdfmake 0.3.x vfs_fonts экспортирует сами файлы шрифтов в корне модуля.
-const vfsCandidate =
-  (pdfFonts as any)?.pdfMake?.vfs ??
-  (pdfFonts as any)?.vfs ??
-  (pdfFonts as any)?.default?.vfs ??
-  (pdfFonts as any)?.default ??
-  (pdfFonts as any);
-(pdfMake as any).vfs = vfsCandidate;
-(pdfMake as any).fonts = {
-  Roboto: {
-    normal: "Roboto-Regular.ttf",
-    bold: "Roboto-Medium.ttf",
-    italics: "Roboto-Italic.ttf",
-    bolditalics: "Roboto-MediumItalic.ttf",
-  },
-};
+// pdfmake 0.3.x: vfs_fonts экспортирует объект со шрифтами;
+// регистрировать его нужно через addVirtualFileSystem (а не присваиванием .vfs).
+let fontsRegistered = false;
+function ensureFonts() {
+  if (fontsRegistered) return;
+  const vfs =
+    (pdfFonts as any)?.pdfMake?.vfs ??
+    (pdfFonts as any)?.vfs ??
+    (pdfFonts as any)?.default?.vfs ??
+    (pdfFonts as any)?.default ??
+    (pdfFonts as any);
+  const pm: any = pdfMake as any;
+  if (typeof pm.addVirtualFileSystem === "function") {
+    pm.addVirtualFileSystem(vfs);
+  } else {
+    pm.vfs = vfs;
+  }
+  pm.fonts = {
+    Roboto: {
+      normal: "Roboto-Regular.ttf",
+      bold: "Roboto-Medium.ttf",
+      italics: "Roboto-Italic.ttf",
+      bolditalics: "Roboto-MediumItalic.ttf",
+    },
+  };
+  fontsRegistered = true;
+}
 
 export type ContractData = {
   contractNumber: string;
