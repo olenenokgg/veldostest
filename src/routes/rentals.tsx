@@ -563,6 +563,18 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
               <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
               <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
               <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+              <div>
+                <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
+                <Select value={bikeBrand} onValueChange={(v) => setBikeBrand(v as any)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Wenbox">Wenbox</SelectItem>
+                    <SelectItem value="TRUCK+">TRUCK+</SelectItem>
+                    <SelectItem value="H8">H8</SelectItem>
+                    <SelectItem value="H10">H10</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Отмена</Button>
