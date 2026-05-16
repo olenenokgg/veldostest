@@ -427,6 +427,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [color, setColor] = useState("");
   const [estimatedValue, setEstimatedValue] = useState("0");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
 
   useEffect(() => {
     (async () => {
