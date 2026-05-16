@@ -71,9 +71,12 @@ function ShopPage() {
             </TableRow></TableHeader>
             <TableBody>
               {(products ?? []).map((p: any) => {
-                const lowStock = p.stock > 0 && p.stock < 5;
                 const noStock = p.stock === 0;
-                const rowCls = noStock ? "bg-red-50 dark:bg-red-950/30" : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
+                const critical = p.stock > 0 && p.stock <= 1;
+                const lowStock = p.stock > 1 && p.stock < 5;
+                const rowCls = noStock || critical
+                  ? "bg-red-50 dark:bg-red-950/30"
+                  : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
                 return (
                 <TableRow key={p.id} className={rowCls}>
                   <TableCell className="font-medium">
@@ -86,8 +89,11 @@ function ShopPage() {
                   {isOwner && <TableCell>{fmtMoney(p.cost)}</TableCell>}
                   <TableCell>{fmtMoney(p.price)}</TableCell>
                   <TableCell>
-                    <Badge variant={noStock ? "destructive" : lowStock ? "outline" : "secondary"} className={lowStock ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}>
-                      {noStock ? "Нет в наличии" : lowStock ? `${p.stock} шт. — заканчивается` : `${p.stock} шт.`}
+                    <Badge
+                      variant={noStock || critical ? "destructive" : lowStock ? "outline" : "secondary"}
+                      className={lowStock ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}
+                    >
+                      {noStock ? "Нет в наличии" : critical ? `${p.stock} шт. — последний` : lowStock ? `${p.stock} шт. — заканчивается` : `${p.stock} шт.`}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right space-x-1">
