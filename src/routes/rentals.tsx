@@ -813,18 +813,32 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
         <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
       </div>
-      <div className="space-y-2">
-        <Label>Велосипед</Label>
-        <Select value={bikeId} onValueChange={setBikeId} required>
-          <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
-          <SelectContent>
-            {(bikes ?? []).map((b: any) => (
-              <SelectItem key={b.id} value={b.id}>
-                {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label>Велосипед</Label>
+          <Select value={bikeId} onValueChange={setBikeId} required>
+            <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+            <SelectContent>
+              {(bikes ?? []).map((b: any) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Модель (для Прил. №2 — прайс повреждений)</Label>
+          <Select value={bikeBrand} onValueChange={(v) => setBikeBrand(v as any)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Wenbox">Wenbox</SelectItem>
+              <SelectItem value="TRUCK+">TRUCK+</SelectItem>
+              <SelectItem value="H8">H8</SelectItem>
+              <SelectItem value="H10">H10</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2">
