@@ -808,12 +808,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     })();
   }, [bikeId, bikes]);
 
-  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10", overrides?: any) => {
     const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
     const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
-      buildContractPdfBlob(contractData),
-      buildHandoverPdfBlob(contractData),
-      buildDamagePricingPdfBlob(contractData, brand),
+      buildContractPdfBlob(contractData, overrides),
+      buildHandoverPdfBlob(contractData, overrides),
+      buildDamagePricingPdfBlob(contractData, brand, overrides),
     ]);
 
     const stamp = Date.now();
