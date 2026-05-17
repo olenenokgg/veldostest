@@ -515,6 +515,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           full_name: fullName,
           phone: phone || null,
           birth_date: birthDate || null,
+          passport_type: passportType || "Паспорт РФ",
           passport_series_number: passportSn || null,
           passport_issued_by: passportIssuedBy || null,
           passport_issued_date: passportIssuedDate || null,
@@ -524,7 +525,9 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         },
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
-          color, estimated_value: Number(estimatedValue) || 0, battery_count: Number(batteryCount) || 0,
+          color, estimated_value: Number(estimatedValue) || 0,
+          battery_count: Number(batteryCount) || 0,
+          battery_type: batteryType || "60V21Ah",
         },
         periodDays: Number(periodDaysVal) || 0,
         startDate, endDate,
@@ -541,6 +544,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         extraContract,
         extraHandover,
         bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryType: batteryType || "60V21Ah",
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
@@ -565,6 +569,10 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
+      // also persist passport_type on the customer
+      if (rental.customer_id) {
+        await supabase.from("customers").update({ passport_type: passportType || "Паспорт РФ" }).eq("id", rental.customer_id);
+      }
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
         contract_number: contractNumber || null,
