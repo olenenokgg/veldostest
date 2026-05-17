@@ -397,7 +397,8 @@ function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): an
   };
 }
 
-function buildHandoverDoc(d: ContractData, overrides?: DocumentOverrides): any {
+function buildHandoverDoc(dRaw: ContractData, overrides?: DocumentOverrides): any {
+  const d = applyBikeOverrides(dRaw, overrides);
   const t = tokens(d);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
   const intro = overrides?.introHandover ?? DEFAULT_HANDOVER_INTRO;
