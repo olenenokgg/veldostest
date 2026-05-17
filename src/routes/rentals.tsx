@@ -583,49 +583,144 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Изменить данные договора и акта</DialogTitle></DialogHeader>
         {!loaded ? <p className="text-sm text-muted-foreground">Загрузка…</p> : (
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
-              <div><Label>Дата договора</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-              <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-              <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
-              <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
-            </div>
-            <div className="font-medium pt-2">Клиент</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><Label>ФИО</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
-              <div><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-              <div><Label>Паспорт (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
-              <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
-              <div><Label>Дата выдачи</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
-              <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-              <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
-              <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
-              <div className="col-span-2"><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
-            </div>
-            <div className="font-medium pt-2">Велосипед</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
-              <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
-              <div><Label>№ рамы</Label><Input value={frameNumber} onChange={(e) => setFrameNumber(e.target.value)} /></div>
-              <div><Label>№ мотора</Label><Input value={motorNumber} onChange={(e) => setMotorNumber(e.target.value)} /></div>
-              <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
-              <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
-              <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
-              <div>
-                <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
-                <Select value={bikeBrand} onValueChange={(v) => setBikeBrand(v as any)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Wenbox">Wenbox</SelectItem>
-                    <SelectItem value="TRUCK+">TRUCK+</SelectItem>
-                    <SelectItem value="H8">H8</SelectItem>
-                    <SelectItem value="H10">H10</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
+          <div className="space-y-3 text-sm">
+            <Tabs value={editorTab} onValueChange={(v) => setEditorTab(v as any)}>
+              <TabsList className="grid w-full grid-cols-5">
+                <TabsTrigger value="data">Данные</TabsTrigger>
+                <TabsTrigger value="contract">Договор</TabsTrigger>
+                <TabsTrigger value="handover">Акт</TabsTrigger>
+                <TabsTrigger value="pricing">Прайс</TabsTrigger>
+                <TabsTrigger value="lessor">Реквизиты</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="data" className="space-y-3 mt-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
+                  <div><Label>Дата договора</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+                  <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+                  <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+                  <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
+                </div>
+                <div className="font-medium pt-2">Клиент</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2"><Label>ФИО</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+                  <div><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+                  <div><Label>Паспорт (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
+                  <div><Label>Дата выдачи</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+                  <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+                </div>
+                <div className="font-medium pt-2">Велосипед</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
+                  <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
+                  <div><Label>№ рамы</Label><Input value={frameNumber} onChange={(e) => setFrameNumber(e.target.value)} /></div>
+                  <div><Label>№ мотора</Label><Input value={motorNumber} onChange={(e) => setMotorNumber(e.target.value)} /></div>
+                  <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
+                  <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
+                  <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+                  <div>
+                    <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
+                    <Select value={bikeBrand} onValueChange={(v) => { setBikeBrand(v as any); reloadPricingForBrand(v as any); }}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Wenbox">Wenbox</SelectItem>
+                        <SelectItem value="TRUCK+">TRUCK+</SelectItem>
+                        <SelectItem value="H8">H8</SelectItem>
+                        <SelectItem value="H10">H10</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="contract" className="space-y-3 mt-3">
+                <p className="text-xs text-muted-foreground">Можно использовать плейсхолдеры: <code>{"{{periodDays}}"}</code>, <code>{"{{startDateTime}}"}</code>, <code>{"{{endDateTime}}"}</code>, <code>{"{{amountWords}}"}</code>, <code>{"{{depositWords}}"}</code>, <code>{"{{batteryCount}}"}</code>, <code>{"{{customer}}"}</code> и др.</p>
+                <div>
+                  <Label>Вступление</Label>
+                  <Textarea value={introContract} onChange={(e) => setIntroContract(e.target.value)} rows={3} />
+                </div>
+                {contractBlocks.map((b) => {
+                  const isOv = contractOv[b.id] !== undefined;
+                  return (
+                    <div key={b.id} className="border rounded p-2 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs text-muted-foreground">{b.id} {b.type === "h" ? "(заголовок)" : b.type === "ul" ? "(список, по строкам)" : ""}</Label>
+                        {isOv && <Button type="button" size="sm" variant="ghost" onClick={() => resetBlock("contract", b.id)}>Сбросить</Button>}
+                      </div>
+                      <Textarea
+                        value={contractOv[b.id] ?? b.text}
+                        onChange={(e) => updateBlock("contract", b.id, e.target.value)}
+                        rows={b.type === "ul" ? 6 : b.type === "h" ? 1 : 3}
+                      />
+                    </div>
+                  );
+                })}
+              </TabsContent>
+
+              <TabsContent value="handover" className="space-y-3 mt-3">
+                <div>
+                  <Label>Вступление</Label>
+                  <Textarea value={introHandover} onChange={(e) => setIntroHandover(e.target.value)} rows={3} />
+                </div>
+                {handoverBlocks.map((b) => {
+                  const isOv = handoverOv[b.id] !== undefined;
+                  return (
+                    <div key={b.id} className="border rounded p-2 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs text-muted-foreground">{b.id}</Label>
+                        {isOv && <Button type="button" size="sm" variant="ghost" onClick={() => resetBlock("handover", b.id)}>Сбросить</Button>}
+                      </div>
+                      <Textarea
+                        value={handoverOv[b.id] ?? b.text}
+                        onChange={(e) => updateBlock("handover", b.id, e.target.value)}
+                        rows={b.type === "ul" ? 4 : 2}
+                      />
+                    </div>
+                  );
+                })}
+              </TabsContent>
+
+              <TabsContent value="pricing" className="space-y-2 mt-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">Прайс для бренда <b>{bikeBrand}</b>. Цены — числом или текстом (например «—»).</p>
+                  <Button type="button" size="sm" variant="outline" onClick={() => reloadPricingForBrand(bikeBrand)}>Сбросить к шаблону</Button>
+                </div>
+                <div className="space-y-1">
+                  {(pricingOv ?? []).map((row, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_120px_auto] gap-2 items-center">
+                      <Input
+                        value={row.label}
+                        onChange={(e) => setPricingOv((prev) => prev!.map((r, j) => j === i ? { ...r, label: e.target.value } : r))}
+                      />
+                      <Input
+                        value={row.price}
+                        onChange={(e) => setPricingOv((prev) => prev!.map((r, j) => j === i ? { ...r, price: e.target.value } : r))}
+                      />
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setPricingOv((prev) => prev!.filter((_, j) => j !== i))}>×</Button>
+                    </div>
+                  ))}
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPricingOv((prev) => [...(prev ?? []), { label: "", price: "0" }])}>+ Добавить строку</Button>
+              </TabsContent>
+
+              <TabsContent value="lessor" className="space-y-3 mt-3">
+                {lessorOv && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="col-span-2"><Label>Наименование</Label><Input value={lessorOv.name} onChange={(e) => setLessorOv({ ...lessorOv, name: e.target.value })} /></div>
+                    <div className="col-span-2"><Label>Адрес</Label><Input value={lessorOv.address} onChange={(e) => setLessorOv({ ...lessorOv, address: e.target.value })} /></div>
+                    <div><Label>Телефон</Label><Input value={lessorOv.phone} onChange={(e) => setLessorOv({ ...lessorOv, phone: e.target.value })} /></div>
+                    <div><Label>Email</Label><Input value={lessorOv.email} onChange={(e) => setLessorOv({ ...lessorOv, email: e.target.value })} /></div>
+                    <div className="col-span-2"><Label>Подпись (Ф.И.О. для подписи)</Label><Input value={lessorOv.signLabel} onChange={(e) => setLessorOv({ ...lessorOv, signLabel: e.target.value })} /></div>
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
+
+            <div className="flex justify-end gap-2 pt-2 border-t">
               <Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Отмена</Button>
               <Button type="button" onClick={submit} disabled={busy}>{busy ? "Создание…" : "Сохранить и перегенерировать"}</Button>
             </div>
