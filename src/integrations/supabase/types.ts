@@ -375,6 +375,7 @@ export type Database = {
           damage_charge: number
           deposit: number
           deposit_returned: number
+          document_overrides: Json
           documents: Json
           end_date: string
           id: string
@@ -397,6 +398,7 @@ export type Database = {
           damage_charge?: number
           deposit?: number
           deposit_returned?: number
+          document_overrides?: Json
           documents?: Json
           end_date: string
           id?: string
@@ -419,6 +421,7 @@ export type Database = {
           damage_charge?: number
           deposit?: number
           deposit_returned?: number
+          document_overrides?: Json
           documents?: Json
           end_date?: string
           id?: string

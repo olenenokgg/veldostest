@@ -403,12 +403,22 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
 function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; docs: DocItem[]; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [editorTab, setEditorTab] = useState<"data" | "contract" | "handover" | "pricing" | "lessor">("data");
   // contract / rental fields
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
   const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  // document overrides
+  const [contractOv, setContractOv] = useState<Record<string, string>>({});
+  const [handoverOv, setHandoverOv] = useState<Record<string, string>>({});
+  const [pricingOv, setPricingOv] = useState<{ label: string; price: string }[] | null>(null);
+  const [lessorOv, setLessorOv] = useState<{ name: string; address: string; phone: string; email: string; signLabel: string } | null>(null);
+  const [introContract, setIntroContract] = useState<string>("");
+  const [introHandover, setIntroHandover] = useState<string>("");
+  const [contractBlocks, setContractBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
+  const [handoverBlocks, setHandoverBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -453,11 +463,29 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
       setBatteryCount(String(bk.battery_count ?? 2));
-      const { detectBikeBrand } = await import("@/lib/contract-pdf");
-      setBikeBrand(detectBikeBrand(bk.model));
+      const mod = await import("@/lib/contract-pdf");
+      const brand = mod.detectBikeBrand(bk.model);
+      setBikeBrand(brand);
+      setContractBlocks(mod.DEFAULT_CONTRACT_BLOCKS as any);
+      setHandoverBlocks(mod.DEFAULT_HANDOVER_BLOCKS as any);
+      const ov = (rental.document_overrides ?? {}) as any;
+      setContractOv(ov.contract ?? {});
+      setHandoverOv(ov.handover ?? {});
+      setIntroContract(ov.introContract ?? mod.DEFAULT_CONTRACT_INTRO);
+      setIntroHandover(ov.introHandover ?? mod.DEFAULT_HANDOVER_INTRO);
+      setLessorOv(ov.lessor ?? mod.DEFAULT_LESSOR);
+      const defPricing = mod.defaultPricingForBrand(brand);
+      const pricing = (ov.pricing as { label: string; price: number | string }[] | undefined) ?? defPricing;
+      setPricingOv(pricing.map((p) => ({ label: p.label, price: String(p.price) })));
       setLoaded(true);
     })();
   }, [rental.id]);
+
+  // when brand changes manually, reload pricing defaults if user hasn't customised
+  const reloadPricingForBrand = async (brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+    const mod = await import("@/lib/contract-pdf");
+    setPricingOv(mod.defaultPricingForBrand(brand).map((p) => ({ label: p.label, price: String(p.price) })));
+  };
 
   const submit = async () => {
     setBusy(true);
