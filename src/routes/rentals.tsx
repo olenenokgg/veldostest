@@ -1091,21 +1091,30 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-3">
-        <div className="space-y-2">
-          <Label>Период</Label>
-          <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="week_1">1 неделя</SelectItem>
-              <SelectItem value="week_2">2 недели</SelectItem>
-              <SelectItem value="month_1">1 месяц</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
-        <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+      <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+        <div className="space-y-2">
+          <Label>Тип АКБ</Label>
+          <div className="flex gap-2">
+            <Select value={batteryType} onValueChange={setBatteryType}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(batteryTypes ?? []).map((b: any) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}
+                {!(batteryTypes ?? []).some((b: any) => b.name === batteryType) && batteryType && (
+                  <SelectItem value={batteryType}>{batteryType}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <Button type="button" variant="outline" size="sm" onClick={async () => {
+              const name = prompt("Новый тип АКБ (напр., 60V21Ah)")?.trim();
+              if (!name) return;
+              const { error } = await supabase.from("battery_types").insert({ name });
+              if (error) return toast.error(error.message);
+              setBatteryType(name);
+              refetchBatteryTypes();
+            }}>+</Button>
+          </div>
+        </div>
       </div>
       <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Условия, особенности клиента..." /></div>
       <div className="space-y-2">
