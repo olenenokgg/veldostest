@@ -475,6 +475,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setEstimatedValue(String(bk.estimated_value ?? 0));
       const ov = (rental.document_overrides ?? {}) as any;
       setBatteryCount(String(ov.bikeBatteryCount ?? bk.battery_count ?? 2));
+      setBatteryType(String(ov.bikeBatteryType ?? "60V21Ah"));
       const mod = await import("@/lib/contract-pdf");
       const brand = mod.detectBikeBrand(bk.model);
       setBikeBrand(brand);
