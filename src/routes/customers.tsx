@@ -185,6 +185,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [additionalPhone, setAdditionalPhone] = useState(customer?.additional_phone ?? "");
   const [birthDate, setBirthDate] = useState(customer?.birth_date ?? "");
+  const [passportType, setPassportType] = useState<string>(customer?.passport_type ?? "Паспорт РФ");
   const [passportSn, setPassportSn] = useState(customer?.passport_series_number ?? "");
   const [passportIssuedBy, setPassportIssuedBy] = useState(customer?.passport_issued_by ?? "");
   const [passportIssuedDate, setPassportIssuedDate] = useState(customer?.passport_issued_date ?? "");
@@ -192,6 +193,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const [actualAddress, setActualAddress] = useState(customer?.actual_address ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
   const [busy, setBusy] = useState(false);
+  const isCustomPassport = passportType !== "Паспорт РФ";
 
   if (!customer) return null;
 
@@ -202,6 +204,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
       phone: phone || null,
       additional_phone: additionalPhone || null,
       birth_date: birthDate || null,
+      passport_type: passportType || "Паспорт РФ",
       passport_series_number: passportSn || null,
       passport_issued_by: passportIssuedBy || null,
       passport_issued_date: passportIssuedDate || null,
