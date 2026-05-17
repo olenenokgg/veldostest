@@ -906,6 +906,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
+        document_overrides: { bikeBatteryCount: Number(batteryCount) || 0 } as any,
       }).select("id").single();
       if (rErr) throw rErr;
 
