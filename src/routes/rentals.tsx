@@ -424,6 +424,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [passportType, setPassportType] = useState<string>("Паспорт РФ");
   const [passportSn, setPassportSn] = useState("");
   const [passportIssuedBy, setPassportIssuedBy] = useState("");
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
@@ -439,7 +440,14 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [color, setColor] = useState("");
   const [estimatedValue, setEstimatedValue] = useState("0");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const isCustomPassport = passportType !== "Паспорт РФ";
+
+  const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
 
   useEffect(() => {
     (async () => {
