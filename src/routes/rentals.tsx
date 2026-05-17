@@ -1091,6 +1091,21 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
       </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-2">
+          <Label>Период</Label>
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="week_1">1 неделя</SelectItem>
+              <SelectItem value="week_2">2 недели</SelectItem>
+              <SelectItem value="month_1">1 месяц</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
         <div className="space-y-2">
