@@ -856,7 +856,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
   });
 
   // авто-подставка существующего клиента по телефону
@@ -866,6 +866,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     if (found) {
       if (!customerName) setCustomerName(found.full_name);
       if (!birthDate && found.birth_date) setBirthDate(found.birth_date);
+      if (found.passport_type) setPassportType(found.passport_type);
       if (!passportSn && found.passport_series_number) setPassportSn(found.passport_series_number);
       if (!passportIssuedBy && found.passport_issued_by) setPassportIssuedBy(found.passport_issued_by);
       if (!passportIssuedDate && found.passport_issued_date) setPassportIssuedDate(found.passport_issued_date);
