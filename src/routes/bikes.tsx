@@ -185,7 +185,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
       color: color || null,
       estimated_value: Number(estValue) || 0,
-      battery_count: Number(batteryCount) || 0,
+      battery_count: bike?.battery_count ?? 0,
       location_id: locId,
     };
     const { error } = bike
