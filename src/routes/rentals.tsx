@@ -424,6 +424,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [passportType, setPassportType] = useState<string>("Паспорт РФ");
   const [passportSn, setPassportSn] = useState("");
   const [passportIssuedBy, setPassportIssuedBy] = useState("");
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
@@ -439,7 +440,14 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [color, setColor] = useState("");
   const [estimatedValue, setEstimatedValue] = useState("0");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const isCustomPassport = passportType !== "Паспорт РФ";
+
+  const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
 
   useEffect(() => {
     (async () => {
@@ -450,6 +458,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       const cu = c.data ?? {};
       setFullName(cu.full_name ?? "");
       setBirthDate(cu.birth_date ?? "");
+      setPassportType(cu.passport_type ?? "Паспорт РФ");
       setPassportSn(cu.passport_series_number ?? "");
       setPassportIssuedBy(cu.passport_issued_by ?? "");
       setPassportIssuedDate(cu.passport_issued_date ?? "");
@@ -466,6 +475,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setEstimatedValue(String(bk.estimated_value ?? 0));
       const ov = (rental.document_overrides ?? {}) as any;
       setBatteryCount(String(ov.bikeBatteryCount ?? bk.battery_count ?? 2));
+      setBatteryType(String(ov.bikeBatteryType ?? "60V21Ah"));
       const mod = await import("@/lib/contract-pdf");
       const brand = mod.detectBikeBrand(bk.model);
       setBikeBrand(brand);
@@ -505,6 +515,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           full_name: fullName,
           phone: phone || null,
           birth_date: birthDate || null,
+          passport_type: passportType || "Паспорт РФ",
           passport_series_number: passportSn || null,
           passport_issued_by: passportIssuedBy || null,
           passport_issued_date: passportIssuedDate || null,
@@ -514,7 +525,9 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         },
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
-          color, estimated_value: Number(estimatedValue) || 0, battery_count: Number(batteryCount) || 0,
+          color, estimated_value: Number(estimatedValue) || 0,
+          battery_count: Number(batteryCount) || 0,
+          battery_type: batteryType || "60V21Ah",
         },
         periodDays: Number(periodDaysVal) || 0,
         startDate, endDate,
@@ -531,6 +544,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         extraContract,
         extraHandover,
         bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryType: batteryType || "60V21Ah",
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
@@ -555,6 +569,10 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
+      // also persist passport_type on the customer
+      if (rental.customer_id) {
+        await supabase.from("customers").update({ passport_type: passportType || "Паспорт РФ" }).eq("id", rental.customer_id);
+      }
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
         contract_number: contractNumber || null,
@@ -612,9 +630,25 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2"><Label>ФИО</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
                   <div><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-                  <div><Label>Паспорт (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
-                  <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
+                  <div>
+                    <Label>Тип документа</Label>
+                    <Select
+                      value={isCustomPassport ? "other" : "Паспорт РФ"}
+                      onValueChange={(v) => setPassportType(v === "other" ? "" : "Паспорт РФ")}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Паспорт РФ">Паспорт РФ</SelectItem>
+                        <SelectItem value="other">Иной</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {isCustomPassport && (
+                    <div className="col-span-2"><Label>Название документа</Label><Input value={passportType} onChange={(e) => setPassportType(e.target.value)} placeholder="напр., Загранпаспорт" /></div>
+                  )}
+                  <div><Label>{passportType || "Документ"} (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
                   <div><Label>Дата выдачи</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
                   <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
@@ -629,6 +663,28 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
                   <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
                   <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+                  <div>
+                    <Label>Тип АКБ</Label>
+                    <div className="flex gap-2">
+                      <Select value={batteryType} onValueChange={setBatteryType}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {(batteryTypes ?? []).map((b: any) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}
+                          {!(batteryTypes ?? []).some((b: any) => b.name === batteryType) && batteryType && (
+                            <SelectItem value={batteryType}>{batteryType}</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" variant="outline" size="sm" onClick={async () => {
+                        const name = prompt("Новый тип АКБ (напр., 60V21Ah)")?.trim();
+                        if (!name) return;
+                        const { error } = await supabase.from("battery_types").insert({ name });
+                        if (error) return toast.error(error.message);
+                        setBatteryType(name);
+                        refetchBatteryTypes();
+                      }}>+</Button>
+                    </div>
+                  </div>
                   <div>
                     <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
                     <Select value={bikeBrand} onValueChange={(v) => { setBikeBrand(v as any); reloadPricingForBrand(v as any); }}>
@@ -816,6 +872,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [passportType, setPassportType] = useState<string>("Паспорт РФ");
   const [passportSn, setPassportSn] = useState("");
   const [passportIssuedBy, setPassportIssuedBy] = useState("");
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
@@ -833,6 +890,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [batteryType, setBatteryType] = useState<string>("60V21Ah");
+  const isCustomPassport = passportType !== "Паспорт РФ";
+
+  const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
@@ -848,7 +912,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
   });
 
   // авто-подставка существующего клиента по телефону
@@ -858,6 +922,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     if (found) {
       if (!customerName) setCustomerName(found.full_name);
       if (!birthDate && found.birth_date) setBirthDate(found.birth_date);
+      if (found.passport_type) setPassportType(found.passport_type);
       if (!passportSn && found.passport_series_number) setPassportSn(found.passport_series_number);
       if (!passportIssuedBy && found.passport_issued_by) setPassportIssuedBy(found.passport_issued_by);
       if (!passportIssuedDate && found.passport_issued_date) setPassportIssuedDate(found.passport_issued_date);
@@ -921,6 +986,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         full_name: customerName,
         phone: customerPhone || null,
         birth_date: birthDate || null,
+        passport_type: passportType || "Паспорт РФ",
         passport_series_number: passportSn || null,
         passport_issued_by: passportIssuedBy || null,
         passport_issued_date: passportIssuedDate || null,
@@ -959,12 +1025,18 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           color: bike?.color,
           estimated_value: bike?.estimated_value,
           battery_count: Number(batteryCount) || 0,
+          battery_type: batteryType || "60V21Ah",
         },
         periodDays: periodDays(period),
         startDate,
         endDate,
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
+      };
+
+      const overridesObj = {
+        bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryType: batteryType || "60V21Ah",
       };
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert({
@@ -975,7 +1047,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
-        document_overrides: { bikeBatteryCount: Number(batteryCount) || 0 } as any,
+        document_overrides: overridesObj as any,
       }).select("id").single();
       if (rErr) throw rErr;
 
@@ -983,7 +1055,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (bikeErr) throw bikeErr;
 
       try {
-        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, { bikeBatteryCount: Number(batteryCount) || 0 });
+        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, overridesObj);
         toast.success("Аренда оформлена, PDF документы добавлены");
       } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
@@ -1019,9 +1091,27 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} placeholder="0000 000000" /></div>
+        <div className="space-y-2">
+          <Label>Тип документа</Label>
+          <Select
+            value={isCustomPassport ? "other" : "Паспорт РФ"}
+            onValueChange={(v) => setPassportType(v === "other" ? "" : "Паспорт РФ")}
+          >
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Паспорт РФ">Паспорт РФ</SelectItem>
+              <SelectItem value="other">Иной</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} placeholder="Кем выдан" /></div>
+      {isCustomPassport && (
+        <div className="space-y-2"><Label>Название документа</Label><Input value={passportType} onChange={(e) => setPassportType(e.target.value)} placeholder="напр., Загранпаспорт, водит. удостоверение" /></div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>{passportType || "Документ"} (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} placeholder="0000 000000" /></div>
+        <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} placeholder="Кем выдан" /></div>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
         <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
@@ -1057,7 +1147,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2">
           <Label>Период</Label>
           <Select value={period} onValueChange={setPeriod}>
@@ -1071,7 +1161,31 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         </div>
         <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
+        <div className="space-y-2">
+          <Label>Тип АКБ</Label>
+          <div className="flex gap-2">
+            <Select value={batteryType} onValueChange={setBatteryType}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(batteryTypes ?? []).map((b: any) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}
+                {!(batteryTypes ?? []).some((b: any) => b.name === batteryType) && batteryType && (
+                  <SelectItem value={batteryType}>{batteryType}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <Button type="button" variant="outline" size="sm" onClick={async () => {
+              const name = prompt("Новый тип АКБ (напр., 60V21Ah)")?.trim();
+              if (!name) return;
+              const { error } = await supabase.from("battery_types").insert({ name });
+              if (error) return toast.error(error.message);
+              setBatteryType(name);
+              refetchBatteryTypes();
+            }}>+</Button>
+          </div>
+        </div>
       </div>
       <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Условия, особенности клиента..." /></div>
       <div className="space-y-2">

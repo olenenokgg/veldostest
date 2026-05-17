@@ -185,6 +185,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [additionalPhone, setAdditionalPhone] = useState(customer?.additional_phone ?? "");
   const [birthDate, setBirthDate] = useState(customer?.birth_date ?? "");
+  const [passportType, setPassportType] = useState<string>(customer?.passport_type ?? "Паспорт РФ");
   const [passportSn, setPassportSn] = useState(customer?.passport_series_number ?? "");
   const [passportIssuedBy, setPassportIssuedBy] = useState(customer?.passport_issued_by ?? "");
   const [passportIssuedDate, setPassportIssuedDate] = useState(customer?.passport_issued_date ?? "");
@@ -192,6 +193,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const [actualAddress, setActualAddress] = useState(customer?.actual_address ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
   const [busy, setBusy] = useState(false);
+  const isCustomPassport = passportType !== "Паспорт РФ";
 
   if (!customer) return null;
 
@@ -202,6 +204,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
       phone: phone || null,
       additional_phone: additionalPhone || null,
       birth_date: birthDate || null,
+      passport_type: passportType || "Паспорт РФ",
       passport_series_number: passportSn || null,
       passport_issued_by: passportIssuedBy || null,
       passport_issued_date: passportIssuedDate || null,
@@ -225,7 +228,25 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
             <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
           </div>
           <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>Тип документа</Label>
+              <Select
+                value={isCustomPassport ? "other" : "Паспорт РФ"}
+                onValueChange={(v) => setPassportType(v === "other" ? (isCustomPassport ? passportType : "") : "Паспорт РФ")}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Паспорт РФ">Паспорт РФ</SelectItem>
+                  <SelectItem value="other">Иной</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {isCustomPassport && (
+              <div className="space-y-2"><Label>Название документа</Label><Input value={passportType} onChange={(e) => setPassportType(e.target.value)} placeholder="напр., Загранпаспорт" /></div>
+            )}
+          </div>
+          <div className="space-y-2"><Label>{passportType || "Документ"} (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
           <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>

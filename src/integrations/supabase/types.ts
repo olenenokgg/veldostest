@@ -44,6 +44,24 @@ export type Database = {
         }
         Relationships: []
       }
+      battery_types: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       bikes: {
         Row: {
           battery_count: number
@@ -192,6 +210,7 @@ export type Database = {
           passport_issued_by: string | null
           passport_issued_date: string | null
           passport_series_number: string | null
+          passport_type: string | null
           phone: string | null
           registration_address: string | null
         }
@@ -206,6 +225,7 @@ export type Database = {
           passport_issued_by?: string | null
           passport_issued_date?: string | null
           passport_series_number?: string | null
+          passport_type?: string | null
           phone?: string | null
           registration_address?: string | null
         }
@@ -220,6 +240,7 @@ export type Database = {
           passport_issued_by?: string | null
           passport_issued_date?: string | null
           passport_series_number?: string | null
+          passport_type?: string | null
           phone?: string | null
           registration_address?: string | null
         }

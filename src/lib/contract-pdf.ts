@@ -38,6 +38,7 @@ export type ContractData = {
   customer: {
     full_name: string;
     birth_date?: string | null;
+    passport_type?: string | null;
     passport_series_number?: string | null;
     passport_issued_by?: string | null;
     passport_issued_date?: string | null;
@@ -54,6 +55,7 @@ export type ContractData = {
     color?: string | null;
     estimated_value?: number | null;
     battery_count?: number | null;
+    battery_type?: string | null;
   };
   periodDays: number;
   startDate: Date;
@@ -85,6 +87,7 @@ export type DocumentOverrides = {
   extraContract?: ExtraBlock[];
   extraHandover?: ExtraBlock[];
   bikeBatteryCount?: number;
+  bikeBatteryType?: string;
 };
 
 const fmtDateRu = (d: Date | string | null | undefined) => {
@@ -119,6 +122,7 @@ function tokens(d: ContractData): Record<string, string> {
       : ", указанной в п. 1.1 Договора",
     batteryCount: String(batt),
     batteryCountWords: NUM_WORDS[batt] || String(batt),
+    batteryType: d.bike.battery_type || "60V21Ah",
   };
 }
 
@@ -217,7 +221,7 @@ export const DEFAULT_HANDOVER_BLOCKS: Block[] = [
   // BIKE TABLE renders automatically after h1
   { id: "h2", type: "p", text: "2. Велосипед передаётся Арендатором и принимается Арендодателем в технически исправном состоянии, в соответствующей комплектации, имеет чистый внешний вид." },
   { id: "h3", type: "p", text: "3. Вместе с Велосипедом передаются следующие принадлежности:" },
-  { id: "h3items", type: "ul", text: "Аккумуляторная батарея (АКБ) 60V21Ah в количестве {{batteryCount}} ({{batteryCountWords}}) штук вместе с зарядным устройством." },
+  { id: "h3items", type: "ul", text: "Аккумуляторная батарея (АКБ) {{batteryType}} в количестве {{batteryCount}} ({{batteryCountWords}}) штук вместе с зарядным устройством." },
   { id: "h4", type: "p", text: "4. Арендатор принял Велосипед в полном соответствии с условиями Договора, в том числе осмотрел Велосипед, его комплектность, все его принадлежности, а также ознакомлен с его техническим состоянием. Арендатор не имеет претензий и замечаний по состоянию и внешнему виду передаваемого Велосипеда. Велосипед передаётся в чистом внешнем виде. Арендатор ознакомлен со всей необходимой, достоверной и достаточно полной информации обо всех условиях Договора." },
 ];
 
@@ -227,10 +231,11 @@ const DEFAULT_HANDOVER_INTRO = "Индивидуальный предприни�
 export { DEFAULT_CONTRACT_INTRO, DEFAULT_HANDOVER_INTRO };
 
 function customerDescriptorText(d: ContractData): string {
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   return [
     d.customer.full_name,
     d.customer.birth_date ? `${fmtDateRu(d.customer.birth_date)} г.р.` : null,
-    d.customer.passport_series_number ? `паспорт РФ ${d.customer.passport_series_number}` : null,
+    d.customer.passport_series_number ? `${ptype} ${d.customer.passport_series_number}` : null,
     d.customer.passport_issued_by
       ? `выдан ${d.customer.passport_issued_by}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`
       : null,
@@ -264,6 +269,10 @@ function renderBlocks(blocks: Block[], overrides: Record<string, string> | undef
 }
 
 function bikeTable(d: ContractData, withBnPrefix: boolean): any {
+  const battType = d.bike.battery_type || "60V21Ah";
+  const battStr = d.bike.battery_count
+    ? (withBnPrefix ? `${battType} · № ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`)
+    : (battType || "—");
   const bikeRows: Array<[string, string]> = [
     ["Марка, модель", d.bike.model || "—"],
     ["№ электровелосипеда", d.bike.serial_number || "—"],
@@ -271,7 +280,7 @@ function bikeTable(d: ContractData, withBnPrefix: boolean): any {
     ["Мотор", d.bike.motor_number || "—"],
     ["Цвет", d.bike.color || "—"],
     ["Оценочная стоимость", d.bike.estimated_value ? `${Number(d.bike.estimated_value).toLocaleString("ru-RU")} рублей` : "—"],
-    ["АКБ", d.bike.battery_count ? (withBnPrefix ? `№ ${d.bike.battery_count} шт. б/н` : `${d.bike.battery_count} шт.`) : "—"],
+    ["АКБ", battStr],
   ];
   return {
     table: {
@@ -301,8 +310,9 @@ function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any
     { text: `Тел.: ${lessor.phone}` },
     { text: `Эл. почта: ${lessor.email}` },
   ];
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   const renterPassport = d.customer.passport_series_number
-    ? { text: `Паспорт: ${d.customer.passport_series_number}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}` }
+    ? { text: `${ptype}: ${d.customer.passport_series_number}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}` }
     : { text: "" };
   const renterStack: any[] = [
     { text: d.customer.full_name, bold: true },
@@ -348,7 +358,16 @@ function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any
   };
 }
 
-function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
+function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): ContractData {
+  if (!overrides) return d;
+  const bike = { ...d.bike };
+  if (overrides.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
+  if (overrides.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
+  return { ...d, bike };
+}
+
+function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): any {
+  const d = applyBikeOverrides(dRaw, overrides);
   const t = tokens(d);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
   const intro = overrides?.introContract ?? DEFAULT_CONTRACT_INTRO;
@@ -378,7 +397,8 @@ function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
   };
 }
 
-function buildHandoverDoc(d: ContractData, overrides?: DocumentOverrides): any {
+function buildHandoverDoc(dRaw: ContractData, overrides?: DocumentOverrides): any {
+  const d = applyBikeOverrides(dRaw, overrides);
   const t = tokens(d);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
   const intro = overrides?.introHandover ?? DEFAULT_HANDOVER_INTRO;
@@ -617,9 +637,10 @@ function buildDamagePricingDoc(d: ContractData, brand: BikeBrand, overrides?: Do
   const fmtPrice = (v: number | string) => (typeof v === "number" ? v.toLocaleString("ru-RU") : v);
 
   const customerLines: any[] = [{ text: d.customer.full_name, bold: true }];
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   if (d.customer.passport_series_number || d.customer.passport_issued_by) {
     customerLines.push({
-      text: `Паспорт: ${d.customer.passport_series_number || "—"}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
+      text: `${ptype}: ${d.customer.passport_series_number || "—"}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
     });
   }
   if (d.customer.registration_address) customerLines.push({ text: `Адрес: ${d.customer.registration_address}` });
