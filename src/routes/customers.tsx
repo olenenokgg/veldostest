@@ -228,8 +228,6 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
             <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
           </div>
           <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Паспорт (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Тип документа</Label>
