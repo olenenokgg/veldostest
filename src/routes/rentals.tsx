@@ -630,9 +630,25 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2"><Label>ФИО</Label><Input value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
                   <div><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
-                  <div><Label>Паспорт (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
-                  <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
+                  <div>
+                    <Label>Тип документа</Label>
+                    <Select
+                      value={isCustomPassport ? "other" : "Паспорт РФ"}
+                      onValueChange={(v) => setPassportType(v === "other" ? "" : "Паспорт РФ")}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Паспорт РФ">Паспорт РФ</SelectItem>
+                        <SelectItem value="other">Иной</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {isCustomPassport && (
+                    <div className="col-span-2"><Label>Название документа</Label><Input value={passportType} onChange={(e) => setPassportType(e.target.value)} placeholder="напр., Загранпаспорт" /></div>
+                  )}
+                  <div><Label>{passportType || "Документ"} (серия номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} /></div>
                   <div><Label>Дата выдачи</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} /></div>
                   <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
