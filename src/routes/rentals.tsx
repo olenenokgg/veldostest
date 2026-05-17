@@ -419,6 +419,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [introHandover, setIntroHandover] = useState<string>("");
   const [contractBlocks, setContractBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
   const [handoverBlocks, setHandoverBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
+  const [extraContract, setExtraContract] = useState<{ id: string; type: "h" | "p" | "ul"; text: string }[]>([]);
+  const [extraHandover, setExtraHandover] = useState<{ id: string; type: "h" | "p" | "ul"; text: string }[]>([]);
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
@@ -462,18 +464,20 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setMotorNumber(bk.motor_number ?? "");
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
-      setBatteryCount(String(bk.battery_count ?? 2));
+      const ov = (rental.document_overrides ?? {}) as any;
+      setBatteryCount(String(ov.bikeBatteryCount ?? bk.battery_count ?? 2));
       const mod = await import("@/lib/contract-pdf");
       const brand = mod.detectBikeBrand(bk.model);
       setBikeBrand(brand);
       setContractBlocks(mod.DEFAULT_CONTRACT_BLOCKS as any);
       setHandoverBlocks(mod.DEFAULT_HANDOVER_BLOCKS as any);
-      const ov = (rental.document_overrides ?? {}) as any;
       setContractOv(ov.contract ?? {});
       setHandoverOv(ov.handover ?? {});
       setIntroContract(ov.introContract ?? mod.DEFAULT_CONTRACT_INTRO);
       setIntroHandover(ov.introHandover ?? mod.DEFAULT_HANDOVER_INTRO);
       setLessorOv(ov.lessor ?? mod.DEFAULT_LESSOR);
+      setExtraContract(ov.extraContract ?? []);
+      setExtraHandover(ov.extraHandover ?? []);
       const defPricing = mod.defaultPricingForBrand(brand);
       const pricing = (ov.pricing as { label: string; price: number | string }[] | undefined) ?? defPricing;
       setPricingOv(pricing.map((p) => ({ label: p.label, price: String(p.price) })));
@@ -524,6 +528,9 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         lessor: lessorOv ?? undefined,
         introContract,
         introHandover,
+        extraContract,
+        extraHandover,
+        bikeBatteryCount: Number(batteryCount) || 0,
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
@@ -659,6 +666,37 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     </div>
                   );
                 })}
+                {extraContract.length > 0 && <div className="font-medium pt-2">Дополнительные пункты</div>}
+                {extraContract.map((b, idx) => (
+                  <div key={b.id} className="border rounded p-2 space-y-1 bg-muted/30">
+                    <div className="flex items-center justify-between gap-2">
+                      <Select
+                        value={b.type}
+                        onValueChange={(v) => setExtraContract((prev) => prev.map((x, i) => i === idx ? { ...x, type: v as any } : x))}
+                      >
+                        <SelectTrigger className="h-7 w-40 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="p">Абзац</SelectItem>
+                          <SelectItem value="h">Заголовок</SelectItem>
+                          <SelectItem value="ul">Список (по строкам)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setExtraContract((prev) => prev.filter((_, i) => i !== idx))}>Удалить</Button>
+                    </div>
+                    <Textarea
+                      value={b.text}
+                      onChange={(e) => setExtraContract((prev) => prev.map((x, i) => i === idx ? { ...x, text: e.target.value } : x))}
+                      rows={b.type === "ul" ? 5 : b.type === "h" ? 1 : 3}
+                      placeholder="Текст пункта…"
+                    />
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExtraContract((prev) => [...prev, { id: `custom_${Date.now()}`, type: "p", text: "" }])}
+                >+ Добавить пункт договора</Button>
               </TabsContent>
 
               <TabsContent value="handover" className="space-y-3 mt-3">
@@ -682,6 +720,37 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     </div>
                   );
                 })}
+                {extraHandover.length > 0 && <div className="font-medium pt-2">Дополнительные пункты</div>}
+                {extraHandover.map((b, idx) => (
+                  <div key={b.id} className="border rounded p-2 space-y-1 bg-muted/30">
+                    <div className="flex items-center justify-between gap-2">
+                      <Select
+                        value={b.type}
+                        onValueChange={(v) => setExtraHandover((prev) => prev.map((x, i) => i === idx ? { ...x, type: v as any } : x))}
+                      >
+                        <SelectTrigger className="h-7 w-40 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="p">Абзац</SelectItem>
+                          <SelectItem value="h">Заголовок</SelectItem>
+                          <SelectItem value="ul">Список (по строкам)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setExtraHandover((prev) => prev.filter((_, i) => i !== idx))}>Удалить</Button>
+                    </div>
+                    <Textarea
+                      value={b.text}
+                      onChange={(e) => setExtraHandover((prev) => prev.map((x, i) => i === idx ? { ...x, text: e.target.value } : x))}
+                      rows={b.type === "ul" ? 5 : b.type === "h" ? 1 : 3}
+                      placeholder="Текст пункта…"
+                    />
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExtraHandover((prev) => [...prev, { id: `custom_${Date.now()}`, type: "p", text: "" }])}
+                >+ Добавить пункт акта</Button>
               </TabsContent>
 
               <TabsContent value="pricing" className="space-y-2 mt-3">
@@ -763,6 +832,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [batteryCount, setBatteryCount] = useState("2");
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
@@ -807,12 +877,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     })();
   }, [bikeId, bikes]);
 
-  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10", overrides?: any) => {
     const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
     const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
-      buildContractPdfBlob(contractData),
-      buildHandoverPdfBlob(contractData),
-      buildDamagePricingPdfBlob(contractData, brand),
+      buildContractPdfBlob(contractData, overrides),
+      buildHandoverPdfBlob(contractData, overrides),
+      buildDamagePricingPdfBlob(contractData, brand, overrides),
     ]);
 
     const stamp = Date.now();
@@ -888,7 +958,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           motor_number: bike?.motor_number,
           color: bike?.color,
           estimated_value: bike?.estimated_value,
-          battery_count: bike?.battery_count,
+          battery_count: Number(batteryCount) || 0,
         },
         periodDays: periodDays(period),
         startDate,
@@ -905,6 +975,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
+        document_overrides: { bikeBatteryCount: Number(batteryCount) || 0 } as any,
       }).select("id").single();
       if (rErr) throw rErr;
 
@@ -912,7 +983,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (bikeErr) throw bikeErr;
 
       try {
-        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand);
+        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, { bikeBatteryCount: Number(batteryCount) || 0 });
         toast.success("Аренда оформлена, PDF документы добавлены");
       } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
@@ -986,7 +1057,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-4 gap-3">
         <div className="space-y-2">
           <Label>Период</Label>
           <Select value={period} onValueChange={setPeriod}>
@@ -1000,6 +1071,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         </div>
         <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
       </div>
       <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Условия, особенности клиента..." /></div>
       <div className="space-y-2">

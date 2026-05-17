@@ -169,7 +169,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
   const [pm1, setPm1] = useState(String(bike?.price_month_1 ?? ""));
   const [color, setColor] = useState(bike?.color ?? "");
   const [estValue, setEstValue] = useState(String(bike?.estimated_value ?? ""));
-  const [batteryCount, setBatteryCount] = useState(String(bike?.battery_count ?? ""));
+  
   const [imageUrl, setImageUrl] = useState<string | null>(bike?.image_url ?? null);
   const [locId, setLocId] = useState<string | null>(bike?.location_id ?? defaultLocationId ?? null);
   const [busy, setBusy] = useState(false);
@@ -185,7 +185,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
       color: color || null,
       estimated_value: Number(estValue) || 0,
-      battery_count: Number(batteryCount) || 0,
+      battery_count: bike?.battery_count ?? 0,
       location_id: locId,
     };
     const { error } = bike
@@ -233,10 +233,9 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
       {status === "maintenance" && (
         <div className="space-y-2"><Label>Описание требуемого ремонта (видит мастер)</Label><Textarea value={repairNote} onChange={(e) => setRepairNote(e.target.value)} rows={2} /></div>
       )}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
         <div className="space-y-2"><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estValue} onChange={(e) => setEstValue(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Кол-во АКБ</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2"><Label>1 нед., ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} /></div>

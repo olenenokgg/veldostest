@@ -73,6 +73,8 @@ export const DEFAULT_LESSOR: Lessor = {
 
 export type PriceItem = { label: string; price: number | string };
 
+export type ExtraBlock = { id: string; type: "h" | "p" | "ul"; text: string };
+
 export type DocumentOverrides = {
   contract?: Record<string, string>;
   handover?: Record<string, string>;
@@ -80,6 +82,9 @@ export type DocumentOverrides = {
   lessor?: Lessor;
   introContract?: string;
   introHandover?: string;
+  extraContract?: ExtraBlock[];
+  extraHandover?: ExtraBlock[];
+  bikeBatteryCount?: number;
 };
 
 const fmtDateRu = (d: Date | string | null | undefined) => {
@@ -366,6 +371,7 @@ function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
       ...renderBlocks(before, overrides?.contract, t),
       bikeTable(d, false),
       ...renderBlocks(after, overrides?.contract, t),
+      ...renderBlocks((overrides?.extraContract ?? []) as Block[], overrides?.contract, t),
       { text: "10. Адреса, реквизиты и подписи Сторон", bold: true, margin: [0, 10, 0, 4] },
       signaturesBlock(d, lessor, true),
     ],
@@ -396,6 +402,7 @@ function buildHandoverDoc(d: ContractData, overrides?: DocumentOverrides): any {
       ...renderBlocks(before, overrides?.handover, t),
       bikeTable(d, true),
       ...renderBlocks(after, overrides?.handover, t),
+      ...renderBlocks((overrides?.extraHandover ?? []) as Block[], overrides?.handover, t),
       { text: "", margin: [0, 0, 0, 6] },
       signaturesBlock(d, lessor, false),
     ],
