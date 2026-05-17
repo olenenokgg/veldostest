@@ -233,10 +233,9 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
       {status === "maintenance" && (
         <div className="space-y-2"><Label>Описание требуемого ремонта (видит мастер)</Label><Textarea value={repairNote} onChange={(e) => setRepairNote(e.target.value)} rows={2} /></div>
       )}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Цвет</Label><Input value={color} onChange={(e) => setColor(e.target.value)} /></div>
         <div className="space-y-2"><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estValue} onChange={(e) => setEstValue(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Кол-во АКБ</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-2"><Label>1 нед., ₽</Label><Input type="number" value={pw1} onChange={(e) => setPw1(e.target.value)} /></div>
