@@ -458,6 +458,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       const cu = c.data ?? {};
       setFullName(cu.full_name ?? "");
       setBirthDate(cu.birth_date ?? "");
+      setPassportType(cu.passport_type ?? "Паспорт РФ");
       setPassportSn(cu.passport_series_number ?? "");
       setPassportIssuedBy(cu.passport_issued_by ?? "");
       setPassportIssuedDate(cu.passport_issued_date ?? "");
