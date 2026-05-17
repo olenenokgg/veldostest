@@ -463,11 +463,29 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
       setBatteryCount(String(bk.battery_count ?? 2));
-      const { detectBikeBrand } = await import("@/lib/contract-pdf");
-      setBikeBrand(detectBikeBrand(bk.model));
+      const mod = await import("@/lib/contract-pdf");
+      const brand = mod.detectBikeBrand(bk.model);
+      setBikeBrand(brand);
+      setContractBlocks(mod.DEFAULT_CONTRACT_BLOCKS as any);
+      setHandoverBlocks(mod.DEFAULT_HANDOVER_BLOCKS as any);
+      const ov = (rental.document_overrides ?? {}) as any;
+      setContractOv(ov.contract ?? {});
+      setHandoverOv(ov.handover ?? {});
+      setIntroContract(ov.introContract ?? mod.DEFAULT_CONTRACT_INTRO);
+      setIntroHandover(ov.introHandover ?? mod.DEFAULT_HANDOVER_INTRO);
+      setLessorOv(ov.lessor ?? mod.DEFAULT_LESSOR);
+      const defPricing = mod.defaultPricingForBrand(brand);
+      const pricing = (ov.pricing as { label: string; price: number | string }[] | undefined) ?? defPricing;
+      setPricingOv(pricing.map((p) => ({ label: p.label, price: String(p.price) })));
       setLoaded(true);
     })();
   }, [rental.id]);
+
+  // when brand changes manually, reload pricing defaults if user hasn't customised
+  const reloadPricingForBrand = async (brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+    const mod = await import("@/lib/contract-pdf");
+    setPricingOv(mod.defaultPricingForBrand(brand).map((p) => ({ label: p.label, price: String(p.price) })));
+  };
 
   const submit = async () => {
     setBusy(true);
