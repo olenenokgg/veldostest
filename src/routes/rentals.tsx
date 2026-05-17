@@ -403,12 +403,22 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
 function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; docs: DocItem[]; onClose: () => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [editorTab, setEditorTab] = useState<"data" | "contract" | "handover" | "pricing" | "lessor">("data");
   // contract / rental fields
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
   const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  // document overrides
+  const [contractOv, setContractOv] = useState<Record<string, string>>({});
+  const [handoverOv, setHandoverOv] = useState<Record<string, string>>({});
+  const [pricingOv, setPricingOv] = useState<{ label: string; price: string }[] | null>(null);
+  const [lessorOv, setLessorOv] = useState<{ name: string; address: string; phone: string; email: string; signLabel: string } | null>(null);
+  const [introContract, setIntroContract] = useState<string>("");
+  const [introHandover, setIntroHandover] = useState<string>("");
+  const [contractBlocks, setContractBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
+  const [handoverBlocks, setHandoverBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
