@@ -358,7 +358,16 @@ function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any
   };
 }
 
-function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
+function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): ContractData {
+  if (!overrides) return d;
+  const bike = { ...d.bike };
+  if (overrides.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
+  if (overrides.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
+  return { ...d, bike };
+}
+
+function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): any {
+  const d = applyBikeOverrides(dRaw, overrides);
   const t = tokens(d);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
   const intro = overrides?.introContract ?? DEFAULT_CONTRACT_INTRO;
