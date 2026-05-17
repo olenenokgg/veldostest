@@ -122,6 +122,7 @@ function tokens(d: ContractData): Record<string, string> {
       : ", указанной в п. 1.1 Договора",
     batteryCount: String(batt),
     batteryCountWords: NUM_WORDS[batt] || String(batt),
+    batteryType: d.bike.battery_type || "60V21Ah",
   };
 }
 
