@@ -73,6 +73,8 @@ export const DEFAULT_LESSOR: Lessor = {
 
 export type PriceItem = { label: string; price: number | string };
 
+export type ExtraBlock = { id: string; type: "h" | "p" | "ul"; text: string };
+
 export type DocumentOverrides = {
   contract?: Record<string, string>;
   handover?: Record<string, string>;
@@ -80,6 +82,9 @@ export type DocumentOverrides = {
   lessor?: Lessor;
   introContract?: string;
   introHandover?: string;
+  extraContract?: ExtraBlock[];
+  extraHandover?: ExtraBlock[];
+  bikeBatteryCount?: number;
 };
 
 const fmtDateRu = (d: Date | string | null | undefined) => {
