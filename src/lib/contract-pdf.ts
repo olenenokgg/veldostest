@@ -627,9 +627,10 @@ function buildDamagePricingDoc(d: ContractData, brand: BikeBrand, overrides?: Do
   const fmtPrice = (v: number | string) => (typeof v === "number" ? v.toLocaleString("ru-RU") : v);
 
   const customerLines: any[] = [{ text: d.customer.full_name, bold: true }];
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   if (d.customer.passport_series_number || d.customer.passport_issued_by) {
     customerLines.push({
-      text: `Паспорт: ${d.customer.passport_series_number || "—"}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
+      text: `${ptype}: ${d.customer.passport_series_number || "—"}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`,
     });
   }
   if (d.customer.registration_address) customerLines.push({ text: `Адрес: ${d.customer.registration_address}` });
