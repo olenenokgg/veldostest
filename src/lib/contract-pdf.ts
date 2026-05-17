@@ -371,6 +371,7 @@ function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
       ...renderBlocks(before, overrides?.contract, t),
       bikeTable(d, false),
       ...renderBlocks(after, overrides?.contract, t),
+      ...renderBlocks((overrides?.extraContract ?? []) as Block[], overrides?.contract, t),
       { text: "10. Адреса, реквизиты и подписи Сторон", bold: true, margin: [0, 10, 0, 4] },
       signaturesBlock(d, lessor, true),
     ],
