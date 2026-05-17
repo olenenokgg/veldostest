@@ -169,7 +169,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
   const [pm1, setPm1] = useState(String(bike?.price_month_1 ?? ""));
   const [color, setColor] = useState(bike?.color ?? "");
   const [estValue, setEstValue] = useState(String(bike?.estimated_value ?? ""));
-  const [batteryCount, setBatteryCount] = useState(String(bike?.battery_count ?? ""));
+  
   const [imageUrl, setImageUrl] = useState<string | null>(bike?.image_url ?? null);
   const [locId, setLocId] = useState<string | null>(bike?.location_id ?? defaultLocationId ?? null);
   const [busy, setBusy] = useState(false);
