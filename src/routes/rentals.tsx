@@ -889,7 +889,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           motor_number: bike?.motor_number,
           color: bike?.color,
           estimated_value: bike?.estimated_value,
-          battery_count: bike?.battery_count,
+          battery_count: Number(batteryCount) || 0,
         },
         periodDays: periodDays(period),
         startDate,
