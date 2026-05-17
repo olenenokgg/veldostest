@@ -816,6 +816,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [passportType, setPassportType] = useState<string>("Паспорт РФ");
   const [passportSn, setPassportSn] = useState("");
   const [passportIssuedBy, setPassportIssuedBy] = useState("");
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
@@ -833,6 +834,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
   const [batteryCount, setBatteryCount] = useState("2");
+  const [batteryType, setBatteryType] = useState<string>("60V21Ah");
+  const isCustomPassport = passportType !== "Паспорт РФ";
+
+  const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
