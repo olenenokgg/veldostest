@@ -528,6 +528,9 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         lessor: lessorOv ?? undefined,
         introContract,
         introHandover,
+        extraContract,
+        extraHandover,
+        bikeBatteryCount: Number(batteryCount) || 0,
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
