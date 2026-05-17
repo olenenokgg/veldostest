@@ -310,8 +310,9 @@ function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any
     { text: `Тел.: ${lessor.phone}` },
     { text: `Эл. почта: ${lessor.email}` },
   ];
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   const renterPassport = d.customer.passport_series_number
-    ? { text: `Паспорт: ${d.customer.passport_series_number}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}` }
+    ? { text: `${ptype}: ${d.customer.passport_series_number}${d.customer.passport_issued_by ? `, выдан ${d.customer.passport_issued_by}` : ""}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}` }
     : { text: "" };
   const renterStack: any[] = [
     { text: d.customer.full_name, bold: true },
