@@ -402,6 +402,7 @@ function buildHandoverDoc(d: ContractData, overrides?: DocumentOverrides): any {
       ...renderBlocks(before, overrides?.handover, t),
       bikeTable(d, true),
       ...renderBlocks(after, overrides?.handover, t),
+      ...renderBlocks((overrides?.extraHandover ?? []) as Block[], overrides?.handover, t),
       { text: "", margin: [0, 0, 0, 6] },
       signaturesBlock(d, lessor, false),
     ],
