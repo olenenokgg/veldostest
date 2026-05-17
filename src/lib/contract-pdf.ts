@@ -231,10 +231,11 @@ const DEFAULT_HANDOVER_INTRO = "Индивидуальный предприни�
 export { DEFAULT_CONTRACT_INTRO, DEFAULT_HANDOVER_INTRO };
 
 function customerDescriptorText(d: ContractData): string {
+  const ptype = (d.customer.passport_type && d.customer.passport_type.trim()) || "Паспорт РФ";
   return [
     d.customer.full_name,
     d.customer.birth_date ? `${fmtDateRu(d.customer.birth_date)} г.р.` : null,
-    d.customer.passport_series_number ? `паспорт РФ ${d.customer.passport_series_number}` : null,
+    d.customer.passport_series_number ? `${ptype} ${d.customer.passport_series_number}` : null,
     d.customer.passport_issued_by
       ? `выдан ${d.customer.passport_issued_by}${d.customer.passport_issued_date ? ` ${fmtDateRu(d.customer.passport_issued_date)} г.` : ""}`
       : null,
