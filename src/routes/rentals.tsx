@@ -419,6 +419,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [introHandover, setIntroHandover] = useState<string>("");
   const [contractBlocks, setContractBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
   const [handoverBlocks, setHandoverBlocks] = useState<{ id: string; type: string; text: string }[]>([]);
+  const [extraContract, setExtraContract] = useState<{ id: string; type: "h" | "p" | "ul"; text: string }[]>([]);
+  const [extraHandover, setExtraHandover] = useState<{ id: string; type: "h" | "p" | "ul"; text: string }[]>([]);
   // customer
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
