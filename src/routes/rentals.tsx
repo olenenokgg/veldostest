@@ -664,6 +664,28 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Оценочная стоимость, ₽</Label><Input type="number" value={estimatedValue} onChange={(e) => setEstimatedValue(e.target.value)} /></div>
                   <div><Label>Количество АКБ</Label><Input type="number" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
                   <div>
+                    <Label>Тип АКБ</Label>
+                    <div className="flex gap-2">
+                      <Select value={batteryType} onValueChange={setBatteryType}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {(batteryTypes ?? []).map((b: any) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}
+                          {!(batteryTypes ?? []).some((b: any) => b.name === batteryType) && batteryType && (
+                            <SelectItem value={batteryType}>{batteryType}</SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" variant="outline" size="sm" onClick={async () => {
+                        const name = prompt("Новый тип АКБ (напр., 60V21Ah)")?.trim();
+                        if (!name) return;
+                        const { error } = await supabase.from("battery_types").insert({ name });
+                        if (error) return toast.error(error.message);
+                        setBatteryType(name);
+                        refetchBatteryTypes();
+                      }}>+</Button>
+                    </div>
+                  </div>
+                  <div>
                     <Label>Бренд (для Прил. №2 — прайс повреждений)</Label>
                     <Select value={bikeBrand} onValueChange={(v) => { setBikeBrand(v as any); reloadPricingForBrand(v as any); }}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
