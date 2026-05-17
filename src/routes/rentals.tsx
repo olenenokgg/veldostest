@@ -763,6 +763,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [batteryCount, setBatteryCount] = useState("2");
 
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId],
