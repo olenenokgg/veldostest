@@ -87,6 +87,7 @@ export type DocumentOverrides = {
   extraContract?: ExtraBlock[];
   extraHandover?: ExtraBlock[];
   bikeBatteryCount?: number;
+  bikeBatteryType?: string;
 };
 
 const fmtDateRu = (d: Date | string | null | undefined) => {
