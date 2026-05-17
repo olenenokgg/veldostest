@@ -969,12 +969,18 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           color: bike?.color,
           estimated_value: bike?.estimated_value,
           battery_count: Number(batteryCount) || 0,
+          battery_type: batteryType || "60V21Ah",
         },
         periodDays: periodDays(period),
         startDate,
         endDate,
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
+      };
+
+      const overridesObj = {
+        bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryType: batteryType || "60V21Ah",
       };
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert({
@@ -985,7 +991,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
-        document_overrides: { bikeBatteryCount: Number(batteryCount) || 0 } as any,
+        document_overrides: overridesObj as any,
       }).select("id").single();
       if (rErr) throw rErr;
 
@@ -993,7 +999,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (bikeErr) throw bikeErr;
 
       try {
-        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, { bikeBatteryCount: Number(batteryCount) || 0 });
+        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, overridesObj);
         toast.success("Аренда оформлена, PDF документы добавлены");
       } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
