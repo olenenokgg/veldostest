@@ -930,6 +930,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         full_name: customerName,
         phone: customerPhone || null,
         birth_date: birthDate || null,
+        passport_type: passportType || "Паспорт РФ",
         passport_series_number: passportSn || null,
         passport_issued_by: passportIssuedBy || null,
         passport_issued_date: passportIssuedDate || null,
