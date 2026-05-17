@@ -720,6 +720,37 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     </div>
                   );
                 })}
+                {extraHandover.length > 0 && <div className="font-medium pt-2">Дополнительные пункты</div>}
+                {extraHandover.map((b, idx) => (
+                  <div key={b.id} className="border rounded p-2 space-y-1 bg-muted/30">
+                    <div className="flex items-center justify-between gap-2">
+                      <Select
+                        value={b.type}
+                        onValueChange={(v) => setExtraHandover((prev) => prev.map((x, i) => i === idx ? { ...x, type: v as any } : x))}
+                      >
+                        <SelectTrigger className="h-7 w-40 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="p">Абзац</SelectItem>
+                          <SelectItem value="h">Заголовок</SelectItem>
+                          <SelectItem value="ul">Список (по строкам)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setExtraHandover((prev) => prev.filter((_, i) => i !== idx))}>Удалить</Button>
+                    </div>
+                    <Textarea
+                      value={b.text}
+                      onChange={(e) => setExtraHandover((prev) => prev.map((x, i) => i === idx ? { ...x, text: e.target.value } : x))}
+                      rows={b.type === "ul" ? 5 : b.type === "h" ? 1 : 3}
+                      placeholder="Текст пункта…"
+                    />
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setExtraHandover((prev) => [...prev, { id: `custom_${Date.now()}`, type: "p", text: "" }])}
+                >+ Добавить пункт акта</Button>
               </TabsContent>
 
               <TabsContent value="pricing" className="space-y-2 mt-3">
