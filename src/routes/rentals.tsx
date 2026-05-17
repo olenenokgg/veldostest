@@ -911,17 +911,19 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const { error: bikeErr } = await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
       if (bikeErr) throw bikeErr;
 
-      setBusy(false);
-      toast.success("Аренда оформлена, PDF документы создаются");
-      onDone();
-
-      void generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand).catch((pdfErr: any) => {
+      try {
+        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand);
+        toast.success("Аренда оформлена, PDF документы добавлены");
+      } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
-        toast.error("Не удалось добавить PDF документы: " + (pdfErr?.message ?? ""));
-      });
+        toast.error("Аренда создана, но PDF не сформированы: " + (pdfErr?.message ?? String(pdfErr)));
+      }
+      setBusy(false);
+      onDone();
       return;
     } catch (err: any) {
-      toast.error(err.message);
+      console.error(err);
+      toast.error(err.message ?? String(err));
       setBusy(false);
     }
   };
