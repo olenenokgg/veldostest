@@ -517,10 +517,18 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
       };
+      const overrides = {
+        contract: contractOv,
+        handover: handoverOv,
+        pricing: (pricingOv ?? []).map((p) => ({ label: p.label, price: /^\d+$/.test(p.price.trim()) ? Number(p.price) : p.price })),
+        lessor: lessorOv ?? undefined,
+        introContract,
+        introHandover,
+      };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
-        buildContractPdfBlob(contractData),
-        buildHandoverPdfBlob(contractData),
-        buildDamagePricingPdfBlob(contractData, bikeBrand),
+        buildContractPdfBlob(contractData, overrides),
+        buildHandoverPdfBlob(contractData, overrides),
+        buildDamagePricingPdfBlob(contractData, bikeBrand, overrides),
       ]);
       const stamp = Date.now();
       const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
@@ -534,7 +542,6 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         supabase.storage.from("rental-docs").upload(newDocs[1].path, handoverBlob, { contentType: "application/pdf", upsert: true }),
         supabase.storage.from("rental-docs").upload(newDocs[2].path, pricingBlob, { contentType: "application/pdf", upsert: true }),
       ]);
-      // remove previous auto-generated docs
       const oldAuto = docs.filter((d) => /\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       if (oldAuto.length > 0) {
         await supabase.storage.from("rental-docs").remove(oldAuto.map((d) => d.path));
@@ -546,15 +553,29 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         contract_number: contractNumber || null,
         amount_paid: Number(amount) || 0,
         deposit: Number(deposit) || 0,
+        document_overrides: overrides as any,
       }).eq("id", rental.id);
       if (error) throw error;
-      toast.success("Договор и акт перегенерированы");
+      toast.success("Договор и приложения перегенерированы");
       onDone();
     } catch (e: any) {
       toast.error(e.message ?? "Ошибка");
     } finally {
       setBusy(false);
     }
+  };
+
+  const updateBlock = (which: "contract" | "handover", id: string, value: string) => {
+    const setter = which === "contract" ? setContractOv : setHandoverOv;
+    setter((prev) => ({ ...prev, [id]: value }));
+  };
+  const resetBlock = (which: "contract" | "handover", id: string) => {
+    const setter = which === "contract" ? setContractOv : setHandoverOv;
+    setter((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
   };
 
   return (
