@@ -269,6 +269,10 @@ function renderBlocks(blocks: Block[], overrides: Record<string, string> | undef
 }
 
 function bikeTable(d: ContractData, withBnPrefix: boolean): any {
+  const battType = d.bike.battery_type || "60V21Ah";
+  const battStr = d.bike.battery_count
+    ? (withBnPrefix ? `${battType} · № ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`)
+    : (battType || "—");
   const bikeRows: Array<[string, string]> = [
     ["Марка, модель", d.bike.model || "—"],
     ["№ электровелосипеда", d.bike.serial_number || "—"],
@@ -276,7 +280,7 @@ function bikeTable(d: ContractData, withBnPrefix: boolean): any {
     ["Мотор", d.bike.motor_number || "—"],
     ["Цвет", d.bike.color || "—"],
     ["Оценочная стоимость", d.bike.estimated_value ? `${Number(d.bike.estimated_value).toLocaleString("ru-RU")} рублей` : "—"],
-    ["АКБ", d.bike.battery_count ? (withBnPrefix ? `№ ${d.bike.battery_count} шт. б/н` : `${d.bike.battery_count} шт.`) : "—"],
+    ["АКБ", battStr],
   ];
   return {
     table: {
