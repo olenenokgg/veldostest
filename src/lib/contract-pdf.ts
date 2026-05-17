@@ -38,6 +38,7 @@ export type ContractData = {
   customer: {
     full_name: string;
     birth_date?: string | null;
+    passport_type?: string | null;
     passport_series_number?: string | null;
     passport_issued_by?: string | null;
     passport_issued_date?: string | null;
@@ -54,6 +55,7 @@ export type ContractData = {
     color?: string | null;
     estimated_value?: number | null;
     battery_count?: number | null;
+    battery_type?: string | null;
   };
   periodDays: number;
   startDate: Date;
