@@ -914,7 +914,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (bikeErr) throw bikeErr;
 
       try {
-        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand);
+        await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, { bikeBatteryCount: Number(batteryCount) || 0 });
         toast.success("Аренда оформлена, PDF документы добавлены");
       } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
