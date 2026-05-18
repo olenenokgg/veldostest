@@ -422,35 +422,81 @@ function ReportsPage() {
       </Card>
 
       {data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Stat label="Продано единиц" value={String(data.itemsSold)} />
-          <Stat label="Выручка с продаж" value={fmtMoney(data.salesTotal)} />
-          <Stat label="Прибыль с продаж" value={fmtMoney(data.salesTotal - data.salesCost)} />
-          <Stat label="Аренд" value={String(data.rentalsCount)} />
-          <Stat label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-          <Stat label="Ремонтов" value={String(data.repairsCount)} />
-          <Stat label="Выручка ремонтов" value={fmtMoney(data.repairsRevenue)} />
-          <Stat label="Детали со склада (себест.)" value={fmtMoney(data.repairsParts)} />
-          <Stat label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} />
-          <Stat label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
-          <Stat
-            label="Итого прибыль"
-            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts)}
-            highlight
-          />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BlockCard title="Аренда" accent="primary">
+            <Line label="Количество аренд" value={String(data.rentalsCount)} />
+            <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
+            <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} bold />
+          </BlockCard>
+
+          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
+            <Line label="Залог: Внесено" value={fmtMoney(data.depositIn)} />
+            <Line label="Залог: Возвращено" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано из залога" value={fmtMoney(data.depositIn - data.depositOut)} muted />
+          </BlockCard>
+
+          <BlockCard title="Продажи">
+            <Line label="Продано единиц" value={String(data.itemsSold)} />
+            <Line label="Количество продаж" value={String(data.salesCount)} />
+            <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
+            <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
+            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
+          </BlockCard>
+
+          <BlockCard title="Склад">
+            <Line label="Новых товаров за период" value={String(data.intakeCount)} />
+            <Line label="Поступление (себест.)" value={fmtMoney(data.intakeCost)} />
+            <Line label="Стоимость остатков (себест.)" value={fmtMoney(data.stockValueCost)} muted />
+            <Line label="Стоимость остатков (розница)" value={fmtMoney(data.stockValueRetail)} muted />
+          </BlockCard>
+
+          <BlockCard title="Ремонты">
+            <Line label="Количество ремонтов" value={String(data.repairsCount)} />
+            <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
+            <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
+            <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
+            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
+          </BlockCard>
+
+          <BlockCard title="Итого" accent="success">
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} />
+            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
+            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
+            <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
+          </BlockCard>
         </div>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function BlockCard({
+  title, subtitle, accent, children,
+}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: React.ReactNode }) {
+  const headerClass =
+    accent === "success" ? "border-l-4 border-green-600" :
+    accent === "primary" ? "border-l-4 border-primary" :
+    accent === "muted" ? "border-l-4 border-muted-foreground/40" :
+    "border-l-4 border-border";
   return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="text-sm text-muted-foreground">{label}</div>
-        <div className={`mt-2 text-2xl font-bold ${highlight ? "text-primary" : ""}`}>{value}</div>
-      </CardContent>
+    <Card className={headerClass}>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-baseline gap-2">
+          {title}
+          {subtitle && <span className="text-xs font-normal text-muted-foreground">· {subtitle}</span>}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
     </Card>
+  );
+}
+
+function Line({ label, value, bold, muted, highlight }: { label: string; value: string; bold?: boolean; muted?: boolean; highlight?: boolean }) {
+  return (
+    <div className="flex justify-between items-baseline gap-3 border-b border-dashed border-border/60 pb-1 last:border-0">
+      <span className={muted ? "text-muted-foreground" : ""}>{label}</span>
+      <span className={`${bold ? "font-semibold" : ""} ${highlight ? "text-green-600 text-lg" : ""}`}>{value}</span>
+    </div>
   );
 }
