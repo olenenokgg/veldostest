@@ -273,7 +273,7 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
                       <TableRow key={r.id}>
                         <TableCell>{fmtDate(r.created_at)}</TableCell>
                         <TableCell className="max-w-[260px] truncate" title={r.description}>{r.description}</TableCell>
-                        <TableCell>{r.master?.full_name ?? "—"}</TableCell>
+                        <TableCell>{r.master_name ?? "—"}</TableCell>
                         <TableCell className="text-right">{fmtMoney(r.parts_cost)}</TableCell>
                         <TableCell className="text-right">{fmtMoney(r.labor_cost)}</TableCell>
                         <TableCell className="text-right font-medium">{fmtMoney(Number(r.parts_cost || 0) + Number(r.labor_cost || 0))}</TableCell>
