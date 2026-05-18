@@ -134,26 +134,162 @@ function BikesPage() {
 
 function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
   const { data } = useQuery({
-    queryKey: ["bike-profit", bike?.id],
+    queryKey: ["bike-history", bike?.id],
     enabled: !!bike,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("bike_profit", { _bike_id: bike.id });
-      if (error) throw error;
-      return data?.[0] ?? { rentals_total: 0, repairs_total: 0, profit: 0 };
+      const [rentalsRes, repairsRes] = await Promise.all([
+        supabase
+          .from("rentals")
+          .select("id,start_date,end_date,returned_at,period,amount_paid,deposit,damage_charge,status,archived,payment_source,customer:customers(id,full_name,phone)")
+          .eq("bike_id", bike.id)
+          .order("start_date", { ascending: false }),
+        supabase
+          .from("repairs")
+          .select("id,created_at,completed_at,description,status,parts_cost,labor_cost,master:profiles!repairs_master_id_fkey(full_name)")
+          .eq("bike_id", bike.id)
+          .order("created_at", { ascending: false }),
+      ]);
+      const rentals = rentalsRes.data ?? [];
+      const repairs = repairsRes.data ?? [];
+      const rentalsTotal = rentals.reduce((s: number, r: any) => s + Number(r.amount_paid || 0) + Number(r.damage_charge || 0), 0);
+      const repairsTotal = repairs
+        .filter((r: any) => r.status === "completed" || r.status === "paid_out")
+        .reduce((s: number, r: any) => s + Number(r.parts_cost || 0) + Number(r.labor_cost || 0), 0);
+      const partsOnly = repairs
+        .filter((r: any) => r.status === "completed" || r.status === "paid_out")
+        .reduce((s: number, r: any) => s + Number(r.parts_cost || 0), 0);
+      const profit = rentalsTotal - partsOnly;
+      const firstRental = rentals[rentals.length - 1];
+      const startedAt = firstRental?.start_date ?? null;
+      const uniqueCustomers = new Set(rentals.map((r: any) => r.customer?.id).filter(Boolean)).size;
+      return { rentals, repairs, rentalsTotal, repairsTotal, partsOnly, profit, startedAt, uniqueCustomers };
     },
   });
   if (!bike) return null;
+  const estimated = Number(bike.estimated_value || 0);
+  const amortPct = estimated > 0 ? Math.round((Number(data?.profit ?? 0) / estimated) * 100) : null;
+  const repairStatusLabel: Record<string, string> = {
+    in_progress: "В работе", completed: "Готово", paid_out: "Выплачено",
+  };
+  const rentalStatusLabel: Record<string, string> = {
+    active: "Активна", returned: "Возвращён",
+  };
   return (
     <Dialog open={!!bike} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Отчёт: {bike.model}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="flex justify-between"><span>Доход с аренд:</span><b>{fmtMoney(data?.rentals_total)}</b></div>
-          <div className="flex justify-between"><span>Расходы на ремонты:</span><b className="text-destructive">{fmtMoney(data?.repairs_total)}</b></div>
-          <div className="flex justify-between border-t pt-3"><span className="font-semibold">Чистая прибыль:</span><b className={Number(data?.profit) >= 0 ? "text-green-600" : "text-destructive"}>{fmtMoney(data?.profit)}</b></div>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>История велосипеда: {bike.model}{bike.serial_number ? ` · №${bike.serial_number}` : ""}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-5 text-sm">
+          {/* Общие параметры */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Info label="В систему" value={fmtDate(bike.created_at)} />
+            <Info label="Первая аренда" value={data?.startedAt ? fmtDate(data.startedAt) : "—"} />
+            <Info label="Уникальных клиентов" value={data?.uniqueCustomers ?? 0} />
+            <Info label="Всего аренд" value={data?.rentals?.length ?? 0} />
+            <Info label="Оценочная стоимость" value={fmtMoney(estimated)} />
+            <Info label="Доход с аренд" value={fmtMoney(data?.rentalsTotal ?? 0)} />
+            <Info label="Расходы (запчасти)" value={<span className="text-destructive">{fmtMoney(data?.partsOnly ?? 0)}</span>} />
+            <Info
+              label="Чистая прибыль"
+              value={<span className={Number(data?.profit ?? 0) >= 0 ? "text-green-600 font-semibold" : "text-destructive font-semibold"}>{fmtMoney(data?.profit ?? 0)}</span>}
+            />
+            <Info
+              label="Окупаемость / амортизация"
+              value={amortPct === null ? "—" : <span className={amortPct >= 100 ? "text-green-600 font-semibold" : ""}>{amortPct}% от стоимости</span>}
+            />
+            <Info label="Ремонтов всего" value={data?.repairs?.length ?? 0} />
+            <Info label="Затраты на ремонты (вкл. работу)" value={fmtMoney(data?.repairsTotal ?? 0)} />
+            <Info label="Текущий статус" value={bike.status} />
+          </div>
+
+          {/* Аренды */}
+          <div>
+            <h3 className="font-semibold mb-2">Аренды ({data?.rentals?.length ?? 0})</h3>
+            {!data?.rentals?.length ? (
+              <p className="text-muted-foreground">Аренд не было</p>
+            ) : (
+              <div className="border rounded overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Дата</TableHead>
+                      <TableHead>Клиент</TableHead>
+                      <TableHead>Период</TableHead>
+                      <TableHead>Возвращён</TableHead>
+                      <TableHead className="text-right">Оплата</TableHead>
+                      <TableHead className="text-right">Залог</TableHead>
+                      <TableHead className="text-right">Ущерб</TableHead>
+                      <TableHead>Статус</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.rentals.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{fmtDate(r.start_date)}</TableCell>
+                        <TableCell>{r.customer?.full_name ?? "—"}</TableCell>
+                        <TableCell>{periodLabel(r.period)}</TableCell>
+                        <TableCell>{r.returned_at ? fmtDate(r.returned_at) : "—"}</TableCell>
+                        <TableCell className="text-right">{fmtMoney(r.amount_paid)}</TableCell>
+                        <TableCell className="text-right">{fmtMoney(r.deposit)}</TableCell>
+                        <TableCell className="text-right">{Number(r.damage_charge) ? fmtMoney(r.damage_charge) : "—"}</TableCell>
+                        <TableCell><Badge variant={r.status === "returned" ? "secondary" : "default"}>{rentalStatusLabel[r.status] ?? r.status}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+
+          {/* Ремонты */}
+          <div>
+            <h3 className="font-semibold mb-2">Ремонты ({data?.repairs?.length ?? 0})</h3>
+            {!data?.repairs?.length ? (
+              <p className="text-muted-foreground">Ремонтов не было</p>
+            ) : (
+              <div className="border rounded overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Дата</TableHead>
+                      <TableHead>Описание</TableHead>
+                      <TableHead>Мастер</TableHead>
+                      <TableHead className="text-right">Запчасти</TableHead>
+                      <TableHead className="text-right">Работа</TableHead>
+                      <TableHead className="text-right">Итого</TableHead>
+                      <TableHead>Статус</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.repairs.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{fmtDate(r.created_at)}</TableCell>
+                        <TableCell className="max-w-[260px] truncate" title={r.description}>{r.description}</TableCell>
+                        <TableCell>{r.master?.full_name ?? "—"}</TableCell>
+                        <TableCell className="text-right">{fmtMoney(r.parts_cost)}</TableCell>
+                        <TableCell className="text-right">{fmtMoney(r.labor_cost)}</TableCell>
+                        <TableCell className="text-right font-medium">{fmtMoney(Number(r.parts_cost || 0) + Number(r.labor_cost || 0))}</TableCell>
+                        <TableCell><Badge variant="outline">{repairStatusLabel[r.status] ?? r.status}</Badge></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Info({ label, value }: { label: string; value: any }) {
+  return (
+    <div className="rounded border p-2">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium mt-0.5">{value}</div>
+    </div>
   );
 }
 
