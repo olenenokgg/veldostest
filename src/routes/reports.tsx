@@ -108,13 +108,13 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,created_at,status,bike_id")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,created_at,status,bike_id")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = supabase.from("repairs")
         .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .eq("status", "completed")
         .gte("completed_at", fromIso).lte("completed_at", toIso);
-      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id").order("name");
+      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -131,17 +131,25 @@ function ReportsPage() {
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.quantity || 0), 0);
-      const rentalsTotal = (rentals.data ?? []).reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
-      const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
-      const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+      const salesProfit = salesTotal - salesCost;
 
-      const masterIds = Array.from(new Set((repairs.data ?? []).map((r: any) => r.master_id).filter(Boolean)));
+      const rentalsRows = rentals.data ?? [];
+      const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
+      const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
+      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+
+      const repairsRows = repairs.data ?? [];
+      const repairsRevenue = repairsRows.reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
+      const repairsParts = repairsRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+
+      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
-      const masterPayouts = (repairs.data ?? []).reduce(
+      const masterPayouts = repairsRows.reduce(
         (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts;
@@ -155,13 +163,29 @@ function ReportsPage() {
         perProduct[name].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
       }
 
+      // Stock blocks
+      const productsRows = (products.data ?? []) as any[];
+      const stockValueCost = productsRows.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
+      const stockValueRetail = productsRows.reduce((s, p) => s + Number(p.price || 0) * Number(p.stock || 0), 0);
+      const newProductsInPeriod = productsRows.filter((p) => {
+        const t = new Date(p.created_at).getTime();
+        return t >= range.from.getTime() && t <= range.to.getTime();
+      });
+      const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
+
+      const totalProfit = salesProfit + rentalsTotal + damageTotal + repairsProfit;
+
       return {
-        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts, masterPayouts, repairsProfit,
+        itemsSold, salesTotal, salesCost, salesProfit,
+        rentalsTotal, damageTotal, depositIn, depositOut,
+        repairsRevenue, repairsParts, masterPayouts, repairsProfit,
+        stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
+        totalProfit,
         perProduct: Object.values(perProduct),
-        products: products.data ?? [],
+        products: productsRows,
         salesCount: salesRows.length,
-        rentalsCount: (rentals.data ?? []).length,
-        repairsCount: (repairs.data ?? []).length,
+        rentalsCount: rentalsRows.length,
+        repairsCount: repairsRows.length,
       };
     },
     enabled: isOwner,
