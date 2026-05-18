@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
@@ -91,8 +91,11 @@ function ReportsPage() {
       if (locFilter !== null) {
         if (locFilter.length === 0) {
           return {
-            itemsSold: 0, salesTotal: 0, salesCost: 0, rentalsTotal: 0,
+            itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
+            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
+            stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
+            totalProfit: 0,
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
           };
         }
@@ -108,13 +111,13 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,created_at,status,bike_id")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,created_at,status,bike_id")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = supabase.from("repairs")
         .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .eq("status", "completed")
         .gte("completed_at", fromIso).lte("completed_at", toIso);
-      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id").order("name");
+      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -131,17 +134,25 @@ function ReportsPage() {
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.quantity || 0), 0);
-      const rentalsTotal = (rentals.data ?? []).reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
-      const repairsRevenue = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
-      const repairsParts = (repairs.data ?? []).reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+      const salesProfit = salesTotal - salesCost;
 
-      const masterIds = Array.from(new Set((repairs.data ?? []).map((r: any) => r.master_id).filter(Boolean)));
+      const rentalsRows = rentals.data ?? [];
+      const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
+      const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
+      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+
+      const repairsRows = repairs.data ?? [];
+      const repairsRevenue = repairsRows.reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
+      const repairsParts = repairsRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+
+      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
-      const masterPayouts = (repairs.data ?? []).reduce(
+      const masterPayouts = repairsRows.reduce(
         (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts;
@@ -155,13 +166,29 @@ function ReportsPage() {
         perProduct[name].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
       }
 
+      // Stock blocks
+      const productsRows = (products.data ?? []) as any[];
+      const stockValueCost = productsRows.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
+      const stockValueRetail = productsRows.reduce((s, p) => s + Number(p.price || 0) * Number(p.stock || 0), 0);
+      const newProductsInPeriod = productsRows.filter((p) => {
+        const t = new Date(p.created_at).getTime();
+        return t >= range.from.getTime() && t <= range.to.getTime();
+      });
+      const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
+
+      const totalProfit = salesProfit + rentalsTotal + damageTotal + repairsProfit;
+
       return {
-        itemsSold, salesTotal, salesCost, rentalsTotal, repairsRevenue, repairsParts, masterPayouts, repairsProfit,
+        itemsSold, salesTotal, salesCost, salesProfit,
+        rentalsTotal, damageTotal, depositIn, depositOut,
+        repairsRevenue, repairsParts, masterPayouts, repairsProfit,
+        stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
+        totalProfit,
         perProduct: Object.values(perProduct),
-        products: products.data ?? [],
+        products: productsRows,
         salesCount: salesRows.length,
-        rentalsCount: (rentals.data ?? []).length,
-        repairsCount: (repairs.data ?? []).length,
+        rentalsCount: rentalsRows.length,
+        repairsCount: repairsRows.length,
       };
     },
     enabled: isOwner,
@@ -184,8 +211,10 @@ function ReportsPage() {
       // pdfmake's bundled Roboto supports Cyrillic out of the box.
       (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
 
-      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts;
-      const totalRevenue = data.salesTotal + data.rentalsTotal + data.repairsRevenue;
+      const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
+      const row = (k: string, v: string, bold = false, color?: string) => [
+        { text: k, bold, color }, { text: v, bold, color, alignment: "right" },
+      ];
 
       const doc: any = {
         info: { title: "Отчёт ВелоПрокат" },
@@ -196,30 +225,89 @@ function ReportsPage() {
           { text: `Период: ${presetLabel[preset]} (${fmtRange()})`, fontSize: 10, color: "#555" },
           { text: `Сформирован: ${new Date().toLocaleString("ru-RU")}`, fontSize: 10, color: "#555", margin: [0, 0, 0, 12] },
 
-          { text: "Сводка", fontSize: 13, bold: true, margin: [0, 4, 0, 6] },
           {
             table: {
               widths: ["*", "auto"],
               body: [
-                [{ text: "Показатель", bold: true, fillColor: "#f0f0f0" }, { text: "Значение", bold: true, fillColor: "#f0f0f0" }],
-                ["Продано единиц товара", String(data.itemsSold)],
-                ["Количество продаж", String(data.salesCount)],
-                ["Выручка с продаж", fmtMoney(data.salesTotal)],
-                ["Себестоимость проданного", fmtMoney(data.salesCost)],
-                [{ text: "Прибыль с продаж", bold: true }, { text: fmtMoney(data.salesTotal - data.salesCost), bold: true }],
-                ["Количество аренд", String(data.rentalsCount)],
-                ["Выручка с аренды", fmtMoney(data.rentalsTotal)],
-                ["Количество ремонтов", String(data.repairsCount)],
-                ["Выручка ремонтов (работа+детали)", fmtMoney(data.repairsRevenue)],
-                ["Себестоимость деталей со склада", fmtMoney(data.repairsParts)],
-                ["Выплаты мастерам (% от работ)", fmtMoney(data.masterPayouts)],
-                [{ text: "Прибыль с ремонтов", bold: true }, { text: fmtMoney(data.repairsProfit), bold: true }],
-                [{ text: "Итого выручка", bold: true }, { text: fmtMoney(totalRevenue), bold: true }],
-                [{ text: "Итого прибыль", bold: true, color: "#0a7d2c" }, { text: fmtMoney(profit), bold: true, color: "#0a7d2c" }],
+                [sectionHeader("Аренда"), {}],
+                row("Количество аренд", String(data.rentalsCount)),
+                row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
+                row("Удержания за ущерб", fmtMoney(data.damageTotal)),
+                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal), true),
               ],
             },
-            layout: "lightHorizontalLines",
-            fontSize: 10,
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Залог (не учитывается в прибыли)"), {}],
+                row("Залог: Внесено", fmtMoney(data.depositIn)),
+                row("Залог: Возвращено", fmtMoney(data.depositOut)),
+                row("Удержано из залога", fmtMoney(data.depositIn - data.depositOut)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Продажи"), {}],
+                row("Продано единиц", String(data.itemsSold)),
+                row("Количество продаж", String(data.salesCount)),
+                row("Выручка с продаж", fmtMoney(data.salesTotal)),
+                row("Себестоимость проданного", fmtMoney(data.salesCost)),
+                row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Склад"), {}],
+                row("Новых товаров за период", String(data.intakeCount)),
+                row("Поступление (себест.)", fmtMoney(data.intakeCost)),
+                row("Стоимость остатков (себест.)", fmtMoney(data.stockValueCost)),
+                row("Стоимость остатков (розница)", fmtMoney(data.stockValueRetail)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Ремонты"), {}],
+                row("Количество ремонтов", String(data.repairsCount)),
+                row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
+                row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
+                row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
+                row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Итого"), {}],
+                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal)),
+                row("Прибыль с продаж", fmtMoney(data.salesProfit)),
+                row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
+                row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 11, margin: [0, 0, 0, 10],
           },
 
           { text: "Продажи по товарам", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
@@ -334,35 +422,81 @@ function ReportsPage() {
       </Card>
 
       {data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Stat label="Продано единиц" value={String(data.itemsSold)} />
-          <Stat label="Выручка с продаж" value={fmtMoney(data.salesTotal)} />
-          <Stat label="Прибыль с продаж" value={fmtMoney(data.salesTotal - data.salesCost)} />
-          <Stat label="Аренд" value={String(data.rentalsCount)} />
-          <Stat label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-          <Stat label="Ремонтов" value={String(data.repairsCount)} />
-          <Stat label="Выручка ремонтов" value={fmtMoney(data.repairsRevenue)} />
-          <Stat label="Детали со склада (себест.)" value={fmtMoney(data.repairsParts)} />
-          <Stat label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} />
-          <Stat label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
-          <Stat
-            label="Итого прибыль"
-            value={fmtMoney(data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts)}
-            highlight
-          />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BlockCard title="Аренда" accent="primary">
+            <Line label="Количество аренд" value={String(data.rentalsCount)} />
+            <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
+            <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} bold />
+          </BlockCard>
+
+          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
+            <Line label="Залог: Внесено" value={fmtMoney(data.depositIn)} />
+            <Line label="Залог: Возвращено" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано из залога" value={fmtMoney(data.depositIn - data.depositOut)} muted />
+          </BlockCard>
+
+          <BlockCard title="Продажи">
+            <Line label="Продано единиц" value={String(data.itemsSold)} />
+            <Line label="Количество продаж" value={String(data.salesCount)} />
+            <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
+            <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
+            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
+          </BlockCard>
+
+          <BlockCard title="Склад">
+            <Line label="Новых товаров за период" value={String(data.intakeCount)} />
+            <Line label="Поступление (себест.)" value={fmtMoney(data.intakeCost)} />
+            <Line label="Стоимость остатков (себест.)" value={fmtMoney(data.stockValueCost)} muted />
+            <Line label="Стоимость остатков (розница)" value={fmtMoney(data.stockValueRetail)} muted />
+          </BlockCard>
+
+          <BlockCard title="Ремонты">
+            <Line label="Количество ремонтов" value={String(data.repairsCount)} />
+            <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
+            <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
+            <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
+            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
+          </BlockCard>
+
+          <BlockCard title="Итого" accent="success">
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} />
+            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
+            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
+            <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
+          </BlockCard>
         </div>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function BlockCard({
+  title, subtitle, accent, children,
+}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode }) {
+  const headerClass =
+    accent === "success" ? "border-l-4 border-green-600" :
+    accent === "primary" ? "border-l-4 border-primary" :
+    accent === "muted" ? "border-l-4 border-muted-foreground/40" :
+    "border-l-4 border-border";
   return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="text-sm text-muted-foreground">{label}</div>
-        <div className={`mt-2 text-2xl font-bold ${highlight ? "text-primary" : ""}`}>{value}</div>
-      </CardContent>
+    <Card className={headerClass}>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base flex items-baseline gap-2">
+          {title}
+          {subtitle && <span className="text-xs font-normal text-muted-foreground">· {subtitle}</span>}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
     </Card>
+  );
+}
+
+function Line({ label, value, bold, muted, highlight }: { label: string; value: string; bold?: boolean; muted?: boolean; highlight?: boolean }) {
+  return (
+    <div className="flex justify-between items-baseline gap-3 border-b border-dashed border-border/60 pb-1 last:border-0">
+      <span className={muted ? "text-muted-foreground" : ""}>{label}</span>
+      <span className={`${bold ? "font-semibold" : ""} ${highlight ? "text-green-600 text-lg" : ""}`}>{value}</span>
+    </div>
   );
 }
