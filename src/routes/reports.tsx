@@ -211,8 +211,10 @@ function ReportsPage() {
       // pdfmake's bundled Roboto supports Cyrillic out of the box.
       (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
 
-      const profit = data.salesTotal - data.salesCost + data.rentalsTotal + data.repairsRevenue - data.repairsParts - data.masterPayouts;
-      const totalRevenue = data.salesTotal + data.rentalsTotal + data.repairsRevenue;
+      const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
+      const row = (k: string, v: string, bold = false, color?: string) => [
+        { text: k, bold, color }, { text: v, bold, color, alignment: "right" },
+      ];
 
       const doc: any = {
         info: { title: "Отчёт ВелоПрокат" },
@@ -223,30 +225,89 @@ function ReportsPage() {
           { text: `Период: ${presetLabel[preset]} (${fmtRange()})`, fontSize: 10, color: "#555" },
           { text: `Сформирован: ${new Date().toLocaleString("ru-RU")}`, fontSize: 10, color: "#555", margin: [0, 0, 0, 12] },
 
-          { text: "Сводка", fontSize: 13, bold: true, margin: [0, 4, 0, 6] },
           {
             table: {
               widths: ["*", "auto"],
               body: [
-                [{ text: "Показатель", bold: true, fillColor: "#f0f0f0" }, { text: "Значение", bold: true, fillColor: "#f0f0f0" }],
-                ["Продано единиц товара", String(data.itemsSold)],
-                ["Количество продаж", String(data.salesCount)],
-                ["Выручка с продаж", fmtMoney(data.salesTotal)],
-                ["Себестоимость проданного", fmtMoney(data.salesCost)],
-                [{ text: "Прибыль с продаж", bold: true }, { text: fmtMoney(data.salesTotal - data.salesCost), bold: true }],
-                ["Количество аренд", String(data.rentalsCount)],
-                ["Выручка с аренды", fmtMoney(data.rentalsTotal)],
-                ["Количество ремонтов", String(data.repairsCount)],
-                ["Выручка ремонтов (работа+детали)", fmtMoney(data.repairsRevenue)],
-                ["Себестоимость деталей со склада", fmtMoney(data.repairsParts)],
-                ["Выплаты мастерам (% от работ)", fmtMoney(data.masterPayouts)],
-                [{ text: "Прибыль с ремонтов", bold: true }, { text: fmtMoney(data.repairsProfit), bold: true }],
-                [{ text: "Итого выручка", bold: true }, { text: fmtMoney(totalRevenue), bold: true }],
-                [{ text: "Итого прибыль", bold: true, color: "#0a7d2c" }, { text: fmtMoney(profit), bold: true, color: "#0a7d2c" }],
+                [sectionHeader("Аренда"), {}],
+                row("Количество аренд", String(data.rentalsCount)),
+                row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
+                row("Удержания за ущерб", fmtMoney(data.damageTotal)),
+                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal), true),
               ],
             },
-            layout: "lightHorizontalLines",
-            fontSize: 10,
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Залог (не учитывается в прибыли)"), {}],
+                row("Залог: Внесено", fmtMoney(data.depositIn)),
+                row("Залог: Возвращено", fmtMoney(data.depositOut)),
+                row("Удержано из залога", fmtMoney(data.depositIn - data.depositOut)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Продажи"), {}],
+                row("Продано единиц", String(data.itemsSold)),
+                row("Количество продаж", String(data.salesCount)),
+                row("Выручка с продаж", fmtMoney(data.salesTotal)),
+                row("Себестоимость проданного", fmtMoney(data.salesCost)),
+                row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Склад"), {}],
+                row("Новых товаров за период", String(data.intakeCount)),
+                row("Поступление (себест.)", fmtMoney(data.intakeCost)),
+                row("Стоимость остатков (себест.)", fmtMoney(data.stockValueCost)),
+                row("Стоимость остатков (розница)", fmtMoney(data.stockValueRetail)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Ремонты"), {}],
+                row("Количество ремонтов", String(data.repairsCount)),
+                row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
+                row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
+                row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
+                row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Итого"), {}],
+                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal)),
+                row("Прибыль с продаж", fmtMoney(data.salesProfit)),
+                row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
+                row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 11, margin: [0, 0, 0, 10],
           },
 
           { text: "Продажи по товарам", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
