@@ -145,24 +145,31 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
           .order("start_date", { ascending: false }),
         supabase
           .from("repairs")
-          .select("id,created_at,completed_at,description,status,parts_cost,labor_cost,master:profiles!repairs_master_id_fkey(full_name)")
+          .select("id,created_at,completed_at,description,status,parts_cost,labor_cost,master_id")
           .eq("bike_id", bike.id)
           .order("created_at", { ascending: false }),
       ]);
       const rentals = rentalsRes.data ?? [];
       const repairs = repairsRes.data ?? [];
+      const masterIds = Array.from(new Set(repairs.map((r: any) => r.master_id).filter(Boolean)));
+      let masterMap: Record<string, string> = {};
+      if (masterIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", masterIds);
+        (profs ?? []).forEach((p: any) => { masterMap[p.id] = p.full_name; });
+      }
+      const repairsWithMaster = repairs.map((r: any) => ({ ...r, master_name: r.master_id ? masterMap[r.master_id] ?? "—" : "—" }));
       const rentalsTotal = rentals.reduce((s: number, r: any) => s + Number(r.amount_paid || 0) + Number(r.damage_charge || 0), 0);
-      const repairsTotal = repairs
+      const repairsTotal = repairsWithMaster
         .filter((r: any) => r.status === "completed" || r.status === "paid_out")
         .reduce((s: number, r: any) => s + Number(r.parts_cost || 0) + Number(r.labor_cost || 0), 0);
-      const partsOnly = repairs
+      const partsOnly = repairsWithMaster
         .filter((r: any) => r.status === "completed" || r.status === "paid_out")
         .reduce((s: number, r: any) => s + Number(r.parts_cost || 0), 0);
       const profit = rentalsTotal - partsOnly;
       const firstRental = rentals[rentals.length - 1];
       const startedAt = firstRental?.start_date ?? null;
       const uniqueCustomers = new Set(rentals.map((r: any) => r.customer?.id).filter(Boolean)).size;
-      return { rentals, repairs, rentalsTotal, repairsTotal, partsOnly, profit, startedAt, uniqueCustomers };
+      return { rentals, repairs: repairsWithMaster, rentalsTotal, repairsTotal, partsOnly, profit, startedAt, uniqueCustomers };
     },
   });
   if (!bike) return null;
