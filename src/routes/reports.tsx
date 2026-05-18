@@ -473,7 +473,7 @@ function ReportsPage() {
 
 function BlockCard({
   title, subtitle, accent, children,
-}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: React.ReactNode }) {
+}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode }) {
   const headerClass =
     accent === "success" ? "border-l-4 border-green-600" :
     accent === "primary" ? "border-l-4 border-primary" :
