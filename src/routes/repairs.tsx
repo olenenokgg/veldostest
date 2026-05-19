@@ -183,6 +183,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
+  const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [busy, setBusy] = useState(false);
 
   // reset bike/product when location changes
