@@ -146,7 +146,14 @@ function RepairsPage() {
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
                   <TableCell className="text-sm">{isOwner ? (r.customer_phone ?? r.customer?.phone ?? "—") : maskPhone(r.customer_phone ?? r.customer?.phone)}</TableCell>
-                  <TableCell className="max-w-[260px] text-sm">{r.description}</TableCell>
+                  <TableCell className="max-w-[260px] text-sm">
+                    <div>{r.description}</div>
+                    {r.master_note && (
+                      <div className="mt-1 text-xs rounded border border-primary/30 bg-primary/5 px-2 py-1 text-foreground">
+                        <span className="font-medium">Заметка мастеру:</span> {r.master_note}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>{fmtMoney(r.parts_cost)}</TableCell>
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
@@ -190,6 +197,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [masterNote, setMasterNote] = useState("");
   const [productId, setProductId] = useState<string>("__none");
   const [partsQty, setPartsQty] = useState("1");
   const [parts, setParts] = useState("");
@@ -278,6 +286,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         customer_phone: phone || null,
         master_id: needPickMaster ? masterId : user?.id,
         payment_source: paymentSource,
+        master_note: needPickMaster ? (masterNote || null) : null,
       } as any);
       if (error) throw error;
       toast.success("Добавлено"); onDone();
@@ -324,6 +333,12 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
           <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
+          {needPickMaster && (
+            <div className="space-y-2">
+              <Label>Заметка мастеру</Label>
+              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Инструкции, пожелания, что проверить и т.п." />
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Деталь со склада (вычитается автоматически)</Label>
             <Select value={productId} onValueChange={setProductId}>
