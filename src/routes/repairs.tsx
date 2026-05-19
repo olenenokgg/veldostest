@@ -146,7 +146,14 @@ function RepairsPage() {
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
                   <TableCell className="text-sm">{isOwner ? (r.customer_phone ?? r.customer?.phone ?? "—") : maskPhone(r.customer_phone ?? r.customer?.phone)}</TableCell>
-                  <TableCell className="max-w-[260px] text-sm">{r.description}</TableCell>
+                  <TableCell className="max-w-[260px] text-sm">
+                    <div>{r.description}</div>
+                    {r.master_note && (
+                      <div className="mt-1 text-xs rounded border border-primary/30 bg-primary/5 px-2 py-1 text-foreground">
+                        <span className="font-medium">Заметка мастеру:</span> {r.master_note}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>{fmtMoney(r.parts_cost)}</TableCell>
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
