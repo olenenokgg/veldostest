@@ -90,13 +90,9 @@ function ProfilePage() {
   });
 
   const handleTopup = async () => {
-    const sum = Number(amount);
-    if (!sum || sum <= 0) return;
-    const newBalance = Number(profile?.balance ?? 0) + sum;
-    const { error } = await supabase.from("profiles").update({ balance: newBalance }).eq("id", user!.id);
-    if (error) { toast.error(error.message); return; }
-    toast.success(`Баланс пополнен на ${fmtMoney(sum)}`);
-    refetchProfile();
+    // Self-service top-up is disabled. Balance can only be credited by an
+    // administrator (RLS + trigger enforce this on the server side too).
+    toast.error("Пополнение баланса доступно только администратору");
   };
 
   if (!user) return null;

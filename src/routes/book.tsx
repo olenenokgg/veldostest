@@ -36,9 +36,9 @@ function BookPage() {
     queryKey: ["bikes-available-public", ids.join(",")],
     enabled: !!cityId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("bikes").select("*").eq("status", "available").in("location_id", ids).order("model");
-      if (error) throw error; return data;
+      const { data, error } = await supabase.rpc("get_available_bikes", { _location_ids: ids });
+      if (error) throw error;
+      return (data ?? []).slice().sort((a: any, b: any) => String(a.model).localeCompare(String(b.model)));
     },
   });
 
