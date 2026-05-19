@@ -337,6 +337,16 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
           </div>
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
+          <div className="space-y-2">
+            <Label>Форма оплаты</Label>
+            <Select value={paymentSource} onValueChange={setPaymentSource}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="cash">Наличные</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {needPickMaster && (
             <div className="space-y-2">
               <Label>Мастер</Label>
