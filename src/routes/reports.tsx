@@ -221,12 +221,21 @@ function ReportsPage() {
   const exportPDF = async () => {
     if (!data) return;
     try {
-      const [{ default: pdfMake }, vfs] = await Promise.all([
+      const [{ default: pdfMake }, pdfFonts] = await Promise.all([
         import("pdfmake/build/pdfmake"),
         import("pdfmake/build/vfs_fonts"),
       ]);
-      // pdfmake's bundled Roboto supports Cyrillic out of the box.
-      (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
+      const pm: any = pdfMake;
+      const vfs =
+        (pdfFonts as any)?.pdfMake?.vfs ??
+        (pdfFonts as any)?.vfs ??
+        (pdfFonts as any)?.default?.vfs ??
+        (pdfFonts as any)?.default?.pdfMake?.vfs;
+      if (typeof pm.addVirtualFileSystem === "function") {
+        pm.addVirtualFileSystem(vfs);
+      } else {
+        pm.vfs = vfs;
+      }
 
       const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
       const row = (k: string, v: string, bold = false, color?: string) => [
