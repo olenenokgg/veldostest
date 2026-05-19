@@ -143,20 +143,35 @@ function ReportsPage() {
       const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
       const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
 
-      const repairsRows = repairs.data ?? [];
-      const repairsRevenue = repairsRows.reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
-      const repairsParts = repairsRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+      const repairsRows = (repairs.data ?? []) as any[];
+      const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
+      const repairsParts = repairsRows.reduce((s: number, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
 
-      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
+      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean))) as string[];
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
       const masterPayouts = repairsRows.reduce(
-        (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
+        (s: number, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
+
+      // Yandex commission (5% of amount_paid for rentals with payment_source=yandex_pro)
+      const yandexRentalsTotal = rentalsRows.reduce(
+        (s: number, r: any) => s + (r.payment_source === "yandex_pro" ? Number(r.amount_paid || 0) : 0), 0
+      );
+      const yandexCommission = yandexRentalsTotal * 0.05;
+      const rentalsNet = rentalsTotal - yandexCommission;
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts;
+
+      // Income by payment method (rentals + repairs)
+      const sumBySource = (src: string) =>
+        rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0) +
+        repairsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
+      const incomeQR = sumBySource("qr");
+      const incomeCash = sumBySource("cash");
+      const incomeYandex = sumBySource("yandex_pro");
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
@@ -177,14 +192,15 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsTotal + damageTotal + repairsProfit;
+      const totalProfit = salesProfit + rentalsNet + damageTotal + repairsProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
         rentalsTotal, damageTotal, depositIn, depositOut,
+        yandexCommission, rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
-        totalProfit,
+        totalProfit, incomeQR, incomeCash, incomeYandex,
         perProduct: Object.values(perProduct),
         products: productsRows,
         salesCount: salesRows.length,
