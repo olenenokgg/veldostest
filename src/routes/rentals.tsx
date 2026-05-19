@@ -36,7 +36,7 @@ function RentalsPage() {
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"active" | "archive">("active");
+  const [tab, setTab] = useState<"active" | "pending" | "archive">("active");
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
