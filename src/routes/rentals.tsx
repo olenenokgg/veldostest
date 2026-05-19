@@ -144,6 +144,54 @@ function RentalsPage() {
           <TabsTrigger value="archive">Архив</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="mt-4">
+          {tab === "pending" ? (
+            <Card>
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Клиент</TableHead>
+                      <TableHead>Велосипед</TableHead>
+                      <TableHead>Период</TableHead>
+                      <TableHead>Начало</TableHead>
+                      <TableHead>Возврат до</TableHead>
+                      <TableHead>Сумма</TableHead>
+                      <TableHead>Статус брони</TableHead>
+                      <TableHead></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(pendingBookings ?? []).map((b: any) => (
+                      <TableRow key={b.id}>
+                        <TableCell className="font-medium">{b.profile?.full_name ?? "Клиент"}</TableCell>
+                        <TableCell>{b.bike?.model}<div className="text-xs text-muted-foreground">{b.bike?.serial_number}</div></TableCell>
+                        <TableCell>{periodLabel(b.period)}</TableCell>
+                        <TableCell className="text-xs">{fmtDateTime(b.start_date)}</TableCell>
+                        <TableCell className="text-xs">{fmtDateTime(b.end_date)}</TableCell>
+                        <TableCell>{fmtMoney(b.total)}</TableCell>
+                        <TableCell>
+                          {b.status === "paid"
+                            ? <Badge>Оплачено</Badge>
+                            : <Badge variant="outline">Ожидает оплаты</Badge>}
+                        </TableCell>
+                        <TableCell className="text-right space-x-1 whitespace-nowrap">
+                          <Button size="sm" onClick={() => confirmBooking(b)}>
+                            <Check className="h-4 w-4 mr-1" />Подтвердить
+                          </Button>
+                          <Button size="icon" variant="ghost" onClick={() => cancelBooking(b)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {(pendingBookings ?? []).length === 0 && (
+                      <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">Нет броней в процессе</TableCell></TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ) : (
           <Card>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
