@@ -61,54 +61,29 @@ function RentalsPage() {
     },
   });
 
-  const { data: pendingBookings } = useQuery({
-    queryKey: ["pending-bookings", locationId ?? cityId, cityLocationIds.join(",")],
-    queryFn: async () => {
-      let q = supabase
-        .from("bookings")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), profile:profiles(full_name)")
-        .in("status", ["pending", "paid"])
-        .order("created_at", { ascending: false });
-      if (locationId) {
-        q = q.eq("bike.location_id", locationId);
-      } else if (cityLocationIds.length > 0) {
-        q = q.in("bike.location_id", cityLocationIds);
-      } else {
-        return [];
-      }
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived);
+  const list = (rentals ?? []).filter((r: any) =>
+    tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+  );
 
-  const list = (rentals ?? []).filter((r: any) => (tab === "archive" ? r.archived : !r.archived));
-
-  const confirmBooking = async (b: any) => {
-    const { error: insErr } = await supabase.from("rentals").insert({
-      bike_id: b.bike_id,
-      user_id: b.user_id,
-      period: b.period,
-      start_date: b.start_date,
-      end_date: b.end_date,
-      amount_paid: b.total,
-      status: "active",
-    });
-    if (insErr) return toast.error(insErr.message);
-    await supabase.from("bookings").update({ status: "confirmed" }).eq("id", b.id);
+  const confirmPending = async (r: any) => {
+    const { error } = await supabase
+      .from("rentals")
+      .update({ status: "active", start_date: new Date().toISOString() })
+      .eq("id", r.id);
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
-    qc.invalidateQueries({ queryKey: ["pending-bookings"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
-    toast.success("Бронь подтверждена — перенесено в активные");
+    toast.success("Подтверждено — перенесено в активные");
     setTab("active");
   };
 
-  const cancelBooking = async (b: any) => {
+  const cancelPending = async (r: any) => {
     if (!confirm("Отменить бронирование?")) return;
-    const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", b.id);
+    const { error } = await supabase.from("rentals").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
-    await supabase.from("bikes").update({ status: "available" }).eq("id", b.bike_id);
-    qc.invalidateQueries({ queryKey: ["pending-bookings"] });
+    await supabase.from("bikes").update({ status: "available" }).eq("id", r.bike_id);
+    qc.invalidateQueries({ queryKey: ["rentals"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Отменено");
   };
@@ -140,7 +115,7 @@ function RentalsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
           <TabsTrigger value="active">Активные</TabsTrigger>
-          <TabsTrigger value="pending">В процессе{(pendingBookings?.length ?? 0) > 0 ? ` (${pendingBookings!.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="pending">В процессе{pendingList.length > 0 ? ` (${pendingList.length})` : ""}</TabsTrigger>
           <TabsTrigger value="archive">Архив</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="mt-4">
@@ -153,39 +128,36 @@ function RentalsPage() {
                       <TableHead>Клиент</TableHead>
                       <TableHead>Велосипед</TableHead>
                       <TableHead>Период</TableHead>
-                      <TableHead>Начало</TableHead>
+                      <TableHead>Создано</TableHead>
                       <TableHead>Возврат до</TableHead>
                       <TableHead>Сумма</TableHead>
-                      <TableHead>Статус брони</TableHead>
                       <TableHead></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(pendingBookings ?? []).map((b: any) => (
-                      <TableRow key={b.id}>
-                        <TableCell className="font-medium">{b.profile?.full_name ?? "Клиент"}</TableCell>
-                        <TableCell>{b.bike?.model}<div className="text-xs text-muted-foreground">{b.bike?.serial_number}</div></TableCell>
-                        <TableCell>{periodLabel(b.period)}</TableCell>
-                        <TableCell className="text-xs">{fmtDateTime(b.start_date)}</TableCell>
-                        <TableCell className="text-xs">{fmtDateTime(b.end_date)}</TableCell>
-                        <TableCell>{fmtMoney(b.total)}</TableCell>
-                        <TableCell>
-                          {b.status === "paid"
-                            ? <Badge>Оплачено</Badge>
-                            : <Badge variant="outline">Ожидает оплаты</Badge>}
+                    {pendingList.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell className="font-medium">
+                          {r.customer?.full_name ?? "Клиент с сайта"}
+                          <div className="text-xs text-muted-foreground">{isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}</div>
                         </TableCell>
+                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
+                        <TableCell>{periodLabel(r.period)}</TableCell>
+                        <TableCell className="text-xs">{fmtDateTime(r.created_at)}</TableCell>
+                        <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
+                        <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
                         <TableCell className="text-right space-x-1 whitespace-nowrap">
-                          <Button size="sm" onClick={() => confirmBooking(b)}>
+                          <Button size="sm" onClick={() => confirmPending(r)}>
                             <Check className="h-4 w-4 mr-1" />Подтвердить
                           </Button>
-                          <Button size="icon" variant="ghost" onClick={() => cancelBooking(b)}>
+                          <Button size="icon" variant="ghost" onClick={() => cancelPending(r)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </TableCell>
                       </TableRow>
                     ))}
-                    {(pendingBookings ?? []).length === 0 && (
-                      <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">Нет броней в процессе</TableCell></TableRow>
+                    {pendingList.length === 0 && (
+                      <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Нет броней в процессе</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
