@@ -279,6 +279,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         customer_phone: phone || null,
         master_id: needPickMaster ? masterId : user?.id,
         payment_source: paymentSource,
+        master_note: needPickMaster ? (masterNote || null) : null,
       } as any);
       if (error) throw error;
       toast.success("Добавлено"); onDone();
