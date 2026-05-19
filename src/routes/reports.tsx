@@ -258,8 +258,10 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
+                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.yandexCommission)),
+                row("Аренда после комиссии", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
-                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal), true),
+                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -326,8 +328,21 @@ function ReportsPage() {
             table: {
               widths: ["*", "auto"],
               body: [
+                [sectionHeader("Приходы по форме оплаты (аренда + ремонты)"), {}],
+                row("QR", fmtMoney(data.incomeQR)),
+                row("Наличные", fmtMoney(data.incomeCash)),
+                row("Яндекс.Про", fmtMoney(data.incomeYandex)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
                 [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal)),
+                row("Прибыль с аренды (за вычетом комиссии Яндекс)", fmtMoney(data.rentalsNet + data.damageTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
