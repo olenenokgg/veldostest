@@ -670,7 +670,7 @@ export type Database = {
       bike_status: "available" | "rented" | "maintenance" | "retired"
       booking_status: "pending" | "paid" | "cancelled" | "confirmed"
       rental_period: "week_1" | "week_2" | "month_1"
-      rental_status: "active" | "returned" | "overdue"
+      rental_status: "pending" | "active" | "returned" | "overdue"
       repair_status: "in_progress" | "completed" | "paid_out"
     }
     CompositeTypes: {
@@ -803,7 +803,7 @@ export const Constants = {
       bike_status: ["available", "rented", "maintenance", "retired"],
       booking_status: ["pending", "paid", "cancelled", "confirmed"],
       rental_period: ["week_1", "week_2", "month_1"],
-      rental_status: ["active", "returned", "overdue"],
+      rental_status: ["pending", "active", "returned", "overdue"],
       repair_status: ["in_progress", "completed", "paid_out"],
     },
   },
