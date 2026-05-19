@@ -59,6 +59,20 @@ function RepairsPage() {
     },
   });
 
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+  });
+  const masterById = useMemo(() => {
+    const m = new Map<string, string>();
+    (mastersList ?? []).forEach((x) => m.set(x.id, x.full_name ?? "Мастер"));
+    return m;
+  }, [mastersList]);
+
   const locById = useMemo(() => {
     const m = new Map<string, any>();
     locations.forEach((l) => m.set(l.id, l));
@@ -116,6 +130,7 @@ function RepairsPage() {
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
               <TableHead>Пункт</TableHead>
+              <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
@@ -137,6 +152,7 @@ function RepairsPage() {
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
+                  <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
@@ -152,7 +168,7 @@ function RepairsPage() {
                 </TableRow>
                 );
               })}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
