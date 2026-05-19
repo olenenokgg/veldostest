@@ -190,6 +190,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
+  const [masterNote, setMasterNote] = useState("");
   const [productId, setProductId] = useState<string>("__none");
   const [partsQty, setPartsQty] = useState("1");
   const [parts, setParts] = useState("");
