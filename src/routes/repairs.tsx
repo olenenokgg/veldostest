@@ -59,6 +59,20 @@ function RepairsPage() {
     },
   });
 
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+  });
+  const masterById = useMemo(() => {
+    const m = new Map<string, string>();
+    (mastersList ?? []).forEach((x) => m.set(x.id, x.full_name ?? "Мастер"));
+    return m;
+  }, [mastersList]);
+
   const locById = useMemo(() => {
     const m = new Map<string, any>();
     locations.forEach((l) => m.set(l.id, l));
