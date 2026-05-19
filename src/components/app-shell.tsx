@@ -2,7 +2,7 @@ import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText, MapPin } from "lucide-react";
+import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText, MapPin, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LocationProvider, useLocationCtx } from "@/lib/location-context";
