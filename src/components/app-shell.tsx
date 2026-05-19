@@ -16,7 +16,7 @@ const items = [
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/reports", label: "Отчёты", icon: FileText, roles: ["owner"] },
-  { to: "/backups", label: "Бэкапы", icon: Database, roles: ["owner"] },
+  
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
   { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner"] },
   { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager"] },
