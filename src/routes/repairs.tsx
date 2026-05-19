@@ -183,6 +183,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
+  const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [busy, setBusy] = useState(false);
 
   // reset bike/product when location changes
@@ -260,7 +261,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         customer_id: customerId,
         customer_phone: phone || null,
         master_id: needPickMaster ? masterId : user?.id,
-      });
+        payment_source: paymentSource,
+      } as any);
       if (error) throw error;
       toast.success("Добавлено"); onDone();
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
@@ -335,6 +337,16 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
           </div>
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
+          <div className="space-y-2">
+            <Label>Форма оплаты</Label>
+            <Select value={paymentSource} onValueChange={setPaymentSource}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="cash">Наличные</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {needPickMaster && (
             <div className="space-y-2">
               <Label>Мастер</Label>

@@ -93,9 +93,10 @@ function ReportsPage() {
           return {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
             rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0,
+            yandexCommission: 0, rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
-            totalProfit: 0,
+            totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
           };
         }
@@ -111,10 +112,10 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,created_at,status,bike_id")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,payment_source,created_at,status,bike_id")
         .gte("created_at", fromIso).lte("created_at", toIso);
-      const repairsQ = supabase.from("repairs")
-        .select("id,parts_cost,labor_cost,parts_qty,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
+      const repairsQ = (supabase.from("repairs") as any)
+        .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .eq("status", "completed")
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
@@ -142,20 +143,35 @@ function ReportsPage() {
       const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
       const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
 
-      const repairsRows = repairs.data ?? [];
-      const repairsRevenue = repairsRows.reduce((s, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
-      const repairsParts = repairsRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+      const repairsRows = (repairs.data ?? []) as any[];
+      const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
+      const repairsParts = repairsRows.reduce((s: number, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
 
-      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean)));
+      const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean))) as string[];
       let percentMap: Record<string, number> = {};
       if (masterIds.length) {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
       const masterPayouts = repairsRows.reduce(
-        (s, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
+        (s: number, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
+
+      // Yandex commission (5% of amount_paid for rentals with payment_source=yandex_pro)
+      const yandexRentalsTotal = rentalsRows.reduce(
+        (s: number, r: any) => s + (r.payment_source === "yandex_pro" ? Number(r.amount_paid || 0) : 0), 0
+      );
+      const yandexCommission = yandexRentalsTotal * 0.05;
+      const rentalsNet = rentalsTotal - yandexCommission;
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts;
+
+      // Income by payment method (rentals + repairs)
+      const sumBySource = (src: string) =>
+        rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0) +
+        repairsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
+      const incomeQR = sumBySource("qr");
+      const incomeCash = sumBySource("cash");
+      const incomeYandex = sumBySource("yandex_pro");
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
@@ -176,14 +192,15 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsTotal + damageTotal + repairsProfit;
+      const totalProfit = salesProfit + rentalsNet + damageTotal + repairsProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
         rentalsTotal, damageTotal, depositIn, depositOut,
+        yandexCommission, rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
-        totalProfit,
+        totalProfit, incomeQR, incomeCash, incomeYandex,
         perProduct: Object.values(perProduct),
         products: productsRows,
         salesCount: salesRows.length,
@@ -204,12 +221,21 @@ function ReportsPage() {
   const exportPDF = async () => {
     if (!data) return;
     try {
-      const [{ default: pdfMake }, vfs] = await Promise.all([
+      const [{ default: pdfMake }, pdfFonts] = await Promise.all([
         import("pdfmake/build/pdfmake"),
         import("pdfmake/build/vfs_fonts"),
       ]);
-      // pdfmake's bundled Roboto supports Cyrillic out of the box.
-      (pdfMake as any).vfs = (vfs as any).default?.vfs ?? (vfs as any).vfs ?? (vfs as any).pdfMake?.vfs;
+      const pm: any = pdfMake;
+      const vfs =
+        (pdfFonts as any)?.pdfMake?.vfs ??
+        (pdfFonts as any)?.vfs ??
+        (pdfFonts as any)?.default?.vfs ??
+        (pdfFonts as any)?.default?.pdfMake?.vfs;
+      if (typeof pm.addVirtualFileSystem === "function") {
+        pm.addVirtualFileSystem(vfs);
+      } else {
+        pm.vfs = vfs;
+      }
 
       const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
       const row = (k: string, v: string, bold = false, color?: string) => [
@@ -232,8 +258,10 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
+                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.yandexCommission)),
+                row("Аренда после комиссии", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
-                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal), true),
+                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -300,8 +328,21 @@ function ReportsPage() {
             table: {
               widths: ["*", "auto"],
               body: [
+                [sectionHeader("Приходы по форме оплаты (аренда + ремонты)"), {}],
+                row("QR", fmtMoney(data.incomeQR)),
+                row("Наличные", fmtMoney(data.incomeCash)),
+                row("Яндекс.Про", fmtMoney(data.incomeYandex)),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
                 [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды", fmtMoney(data.rentalsTotal + data.damageTotal)),
+                row("Прибыль с аренды (за вычетом комиссии Яндекс)", fmtMoney(data.rentalsNet + data.damageTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
@@ -426,8 +467,10 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary">
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.yandexCommission)} muted />
+            <Line label="Аренда после комиссии" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} bold />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} bold />
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
@@ -459,8 +502,14 @@ function ReportsPage() {
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
+          <BlockCard title="Приходы по форме оплаты" subtitle="аренда + ремонты" accent="primary">
+            <Line label="QR" value={fmtMoney(data.incomeQR)} />
+            <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
+            <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
+          </BlockCard>
+
           <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />

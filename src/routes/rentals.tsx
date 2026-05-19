@@ -24,9 +24,8 @@ import { useLocationCtx } from "@/lib/location-context";
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
 
 const PAYMENT_SOURCES = [
-  { value: "yandex_pro", label: "Яндекс.Про" },
+  { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
   { value: "qr", label: "QR" },
-  { value: "transfer", label: "Перевод" },
   { value: "cash", label: "Наличные" },
 ];
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
