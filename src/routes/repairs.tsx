@@ -326,6 +326,12 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
           <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
+          {needPickMaster && (
+            <div className="space-y-2">
+              <Label>Заметка мастеру</Label>
+              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Инструкции, пожелания, что проверить и т.п." />
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Деталь со склада (вычитается автоматически)</Label>
             <Select value={productId} onValueChange={setProductId}>
