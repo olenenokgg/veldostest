@@ -18,6 +18,13 @@ const TABLES = [
   "user_locations",
 ] as const;
 
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function buildBackup() {
   const wb = XLSX.utils.book_new();
   const summary: Array<{ table: string; rows: number; error?: string }> = [];
@@ -57,13 +64,29 @@ async function runBackup() {
     });
   if (upErr) throw upErr;
 
-  return { path, summary, size: buffer.byteLength };
+  return { path, size: buffer.byteLength, tables: summary.length };
+}
+
+function authorize(request: Request): boolean {
+  // pg_cron passes the Supabase anon key in the `apikey` header.
+  const expected = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+  if (!expected) return false;
+  const apikey = request.headers.get("apikey") ?? "";
+  const auth = request.headers.get("authorization") ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
+  return (
+    (apikey.length > 0 && timingSafeEqualStr(apikey, expected)) ||
+    (bearer.length > 0 && timingSafeEqualStr(bearer, expected))
+  );
 }
 
 export const Route = createFileRoute("/api/public/hooks/backup")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        if (!authorize(request)) {
+          return new Response("Forbidden", { status: 403 });
+        }
         try {
           const result = await runBackup();
           return new Response(JSON.stringify({ success: true, ...result }), {
@@ -72,21 +95,8 @@ export const Route = createFileRoute("/api/public/hooks/backup")({
           });
         } catch (e: any) {
           console.error("backup failed:", e);
-          return new Response(JSON.stringify({ success: false, error: e?.message ?? String(e) }), {
-            status: 500,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-      },
-      GET: async () => {
-        try {
-          const result = await runBackup();
-          return new Response(JSON.stringify({ success: true, ...result }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        } catch (e: any) {
-          return new Response(JSON.stringify({ success: false, error: e?.message ?? String(e) }), {
+          // Do not leak internal error details to callers.
+          return new Response(JSON.stringify({ success: false, error: "backup_failed" }), {
             status: 500,
             headers: { "Content-Type": "application/json" },
           });

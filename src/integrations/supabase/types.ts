@@ -626,6 +626,22 @@ export type Database = {
           repairs_total: number
         }[]
       }
+      claim_repair: { Args: { _repair_id: string }; Returns: undefined }
+      get_available_bikes: {
+        Args: { _location_ids: string[] }
+        Returns: {
+          color: string
+          id: string
+          image_url: string
+          location_id: string
+          model: string
+          price_month_1: number
+          price_week_1: number
+          price_week_2: number
+          serial_number: string
+          status: Database["public"]["Enums"]["bike_status"]
+        }[]
+      }
       get_masters: {
         Args: never
         Returns: {
