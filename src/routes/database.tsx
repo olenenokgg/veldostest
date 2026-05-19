@@ -9,8 +9,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Search, Users, Bike, Package } from "lucide-react";
+import { Search, Users, Bike, Package, Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { fmtMoney, maskPhone } from "@/lib/format";
+import * as XLSX from "xlsx";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/database")({
   component: () => <AppShell><DatabasePage /></AppShell>,
@@ -45,11 +48,48 @@ function DatabasePage() {
   const fp = useMemo(() => (products ?? []).filter((p: any) =>
     !s || (p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s)), [products, s]);
 
+  const exportXlsx = () => {
+    try {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+        (customers ?? []).map((c: any) => ({
+          "ФИО": c.full_name ?? "",
+          "Телефон": c.phone ?? "",
+          "Доп. телефон": c.additional_phone ?? "",
+        }))
+      ), "Клиенты");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+        (bikes ?? []).map((b: any) => ({
+          "Модель": b.model ?? "",
+          "Серийный №": b.serial_number ?? "",
+          "Цвет": b.color ?? "",
+          "Статус": bikeStatusLabel[b.status] ?? b.status,
+        }))
+      ), "Велосипеды");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+        (products ?? []).map((p: any) => ({
+          "Название": p.name ?? "",
+          "Артикул": p.sku ?? "",
+          "Цена": Number(p.price ?? 0),
+          "Остаток": Number(p.stock ?? 0),
+        }))
+      ), "Склад");
+      const date = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `база_${date}.xlsx`);
+      toast.success("Файл выгружен");
+    } catch (e: any) {
+      toast.error(e.message ?? "Ошибка экспорта");
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">База</h1>
-        <p className="text-muted-foreground mt-1">Основная информация: клиенты, велосипеды, склад.</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-3xl font-bold">База</h1>
+          <p className="text-muted-foreground mt-1">Основная информация: клиенты, велосипеды, склад. Резервная копия выгружается автоматически каждый час.</p>
+        </div>
+        <Button onClick={exportXlsx}><Download className="h-4 w-4 mr-1" /> Выгрузить в Excel</Button>
       </div>
 
       <div className="relative max-w-md">
