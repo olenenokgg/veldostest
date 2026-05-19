@@ -61,54 +61,29 @@ function RentalsPage() {
     },
   });
 
-  const { data: pendingBookings } = useQuery({
-    queryKey: ["pending-bookings", locationId ?? cityId, cityLocationIds.join(",")],
-    queryFn: async () => {
-      let q = supabase
-        .from("bookings")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), profile:profiles(full_name)")
-        .in("status", ["pending", "paid"])
-        .order("created_at", { ascending: false });
-      if (locationId) {
-        q = q.eq("bike.location_id", locationId);
-      } else if (cityLocationIds.length > 0) {
-        q = q.in("bike.location_id", cityLocationIds);
-      } else {
-        return [];
-      }
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived);
+  const list = (rentals ?? []).filter((r: any) =>
+    tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+  );
 
-  const list = (rentals ?? []).filter((r: any) => (tab === "archive" ? r.archived : !r.archived));
-
-  const confirmBooking = async (b: any) => {
-    const { error: insErr } = await supabase.from("rentals").insert({
-      bike_id: b.bike_id,
-      user_id: b.user_id,
-      period: b.period,
-      start_date: b.start_date,
-      end_date: b.end_date,
-      amount_paid: b.total,
-      status: "active",
-    });
-    if (insErr) return toast.error(insErr.message);
-    await supabase.from("bookings").update({ status: "confirmed" }).eq("id", b.id);
+  const confirmPending = async (r: any) => {
+    const { error } = await supabase
+      .from("rentals")
+      .update({ status: "active", start_date: new Date().toISOString() })
+      .eq("id", r.id);
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
-    qc.invalidateQueries({ queryKey: ["pending-bookings"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
-    toast.success("Бронь подтверждена — перенесено в активные");
+    toast.success("Подтверждено — перенесено в активные");
     setTab("active");
   };
 
-  const cancelBooking = async (b: any) => {
+  const cancelPending = async (r: any) => {
     if (!confirm("Отменить бронирование?")) return;
-    const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", b.id);
+    const { error } = await supabase.from("rentals").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
-    await supabase.from("bikes").update({ status: "available" }).eq("id", b.bike_id);
-    qc.invalidateQueries({ queryKey: ["pending-bookings"] });
+    await supabase.from("bikes").update({ status: "available" }).eq("id", r.bike_id);
+    qc.invalidateQueries({ queryKey: ["rentals"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Отменено");
   };
