@@ -9,6 +9,7 @@ import { LocationProvider, useLocationCtx } from "@/lib/location-context";
 
 const items = [
   { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager"] },
+  { to: "/database", label: "База", icon: Database, roles: ["owner", "manager"] },
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
   { to: "/shop", label: "Склад", icon: Package, roles: ["owner", "manager"] },
