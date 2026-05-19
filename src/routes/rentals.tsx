@@ -140,6 +140,7 @@ function RentalsPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
           <TabsTrigger value="active">Активные</TabsTrigger>
+          <TabsTrigger value="pending">В процессе{(pendingBookings?.length ?? 0) > 0 ? ` (${pendingBookings!.length})` : ""}</TabsTrigger>
           <TabsTrigger value="archive">Архив</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="mt-4">
