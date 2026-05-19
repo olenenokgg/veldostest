@@ -28,7 +28,7 @@ function BackupsPage() {
           if ((entry as any).id === null || !entry.metadata) {
             await walk(full);
           } else {
-            collected.push({ name: entry.name, path: full, size: (entry.metadata as any)?.size, updated_at: entry.updated_at });
+            collected.push({ name: entry.name, path: full, size: (entry.metadata as any)?.size, updated_at: entry.updated_at ?? undefined });
           }
         }
       }
