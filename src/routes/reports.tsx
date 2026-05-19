@@ -467,8 +467,10 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary">
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.yandexCommission)} muted />
+            <Line label="Аренда после комиссии" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} bold />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} bold />
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
@@ -500,8 +502,14 @@ function ReportsPage() {
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
+          <BlockCard title="Приходы по форме оплаты" subtitle="аренда + ремонты" accent="primary">
+            <Line label="QR" value={fmtMoney(data.incomeQR)} />
+            <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
+            <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
+          </BlockCard>
+
           <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsTotal + data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
