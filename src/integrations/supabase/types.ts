@@ -485,6 +485,7 @@ export type Database = {
           labor_cost: number
           location_id: string | null
           master_id: string | null
+          master_note: string | null
           parts_cost: number
           parts_qty: number
           payment_source: string | null
@@ -505,6 +506,7 @@ export type Database = {
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null
+          master_note?: string | null
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null
@@ -525,6 +527,7 @@ export type Database = {
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null
+          master_note?: string | null
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null
