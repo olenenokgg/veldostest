@@ -39,7 +39,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ВелоПрокат — учёт аренды, склада и ремонтов" },
+      { title: "Велдос — учёт аренды, склада и ремонтов" },
       { name: "description", content: "Система учёта проката электровелосипедов: аренда, склад, ремонты, финансы." },
     ],
     links: [{ rel: "stylesheet", href: appCss }],

@@ -57,7 +57,7 @@ function ClientShellInner({ children }: { children: ReactNode }) {
       <header className="border-b bg-card">
         <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between gap-4">
           <Link to="/book" className="flex items-center gap-2 font-semibold">
-            <Bike className="h-5 w-5 text-primary" /> ВелоПрокат
+            <Bike className="h-5 w-5 text-primary" /> Велдос
           </Link>
           <nav className="flex items-center gap-1">
             {items.map((it) => {

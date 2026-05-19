@@ -47,7 +47,7 @@ function AuthPage() {
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="hidden lg:flex flex-col justify-between bg-sidebar text-sidebar-foreground p-12">
         <div className="flex items-center gap-2 text-xl font-semibold">
-          <Bike className="h-6 w-6 text-primary" /> ВелоПрокат
+          <Bike className="h-6 w-6 text-primary" /> Велдос
         </div>
         <div>
           <h2 className="text-4xl font-bold leading-tight">Контроль над прокатом, складом и ремонтами в одном месте</h2>
@@ -55,7 +55,7 @@ function AuthPage() {
             Отслеживайте сроки аренды, остатки товаров и работы мастеров. Вся финансовая отчётность под рукой.
           </p>
         </div>
-        <p className="text-sm text-sidebar-foreground/50">© ВелоПрокат</p>
+        <p className="text-sm text-sidebar-foreground/50">© Велдос</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">

@@ -243,10 +243,10 @@ function ReportsPage() {
       ];
 
       const doc: any = {
-        info: { title: "Отчёт ВелоПрокат" },
+        info: { title: "Отчёт Велдос" },
         pageMargins: [32, 40, 32, 40],
         content: [
-          { text: "Отчёт ВелоПрокат", fontSize: 18, bold: true, margin: [0, 0, 0, 4] },
+          { text: "Отчёт Велдос", fontSize: 18, bold: true, margin: [0, 0, 0, 4] },
           { text: `Охват: ${scopeLabel}`, fontSize: 10, color: "#555" },
           { text: `Период: ${presetLabel[preset]} (${fmtRange()})`, fontSize: 10, color: "#555" },
           { text: `Сформирован: ${new Date().toLocaleString("ru-RU")}`, fontSize: 10, color: "#555", margin: [0, 0, 0, 12] },
