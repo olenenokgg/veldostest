@@ -231,10 +231,12 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   if (!customer) return null;
+  const isNew = !customer.id;
 
   const save = async () => {
+    if (!name.trim()) { toast.error("Укажите ФИО"); return; }
     setBusy(true);
-    const { error } = await supabase.from("customers").update({
+    const payload: any = {
       full_name: name,
       phone: phone || null,
       additional_phone: additionalPhone || null,
@@ -246,7 +248,10 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
       registration_address: regAddress || null,
       actual_address: actualAddress || null,
       notes: notes || null,
-    }).eq("id", customer.id);
+    };
+    const { error } = isNew
+      ? await supabase.from("customers").insert(payload)
+      : await supabase.from("customers").update(payload).eq("id", customer.id);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Сохранено"); onDone();
@@ -255,7 +260,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   return (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Редактировать клиента</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{isNew ? "Новый клиент" : "Редактировать клиента"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="space-y-2"><Label>ФИО</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
