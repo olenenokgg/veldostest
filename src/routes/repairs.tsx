@@ -41,6 +41,7 @@ function RepairsPage() {
   const canCreate = isOwner || isManager || isMaster;
   const canCloseFinancials = isOwner || isManager;
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any | null>(null);
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
