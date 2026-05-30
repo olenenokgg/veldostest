@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
+import { Search, Trash2, Pencil, History, FileText, Plus, Download, Upload } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone } from "@/lib/format";
 import { toast } from "sonner";
+import * as XLSX from "xlsx";
 
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
@@ -34,7 +35,9 @@ function CustomersPage() {
   const { isOwner } = useAuth();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
+  const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
+  const [importing, setImporting] = useState(false);
 
 
   const { data } = useQuery({
@@ -96,11 +99,41 @@ function CustomersPage() {
     toast.success("Удалено");
   };
 
+  const exportXlsx = () => {
+    const rows = (data ?? []).map((c: any) => ({
+      "ФИО": c.full_name ?? "",
+      "Телефон": c.phone ?? "",
+      "Доп. телефон": c.additional_phone ?? "",
+      "Дата рождения": c.birth_date ?? "",
+      "Тип документа": c.passport_type ?? "",
+      "Серия и номер": c.passport_series_number ?? "",
+      "Кем выдан": c.passport_issued_by ?? "",
+      "Когда выдан": c.passport_issued_date ?? "",
+      "Адрес регистрации": c.registration_address ?? "",
+      "Фактический адрес": c.actual_address ?? "",
+      "Заметки": c.notes ?? "",
+      "Добавлен": c.created_at ?? "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Клиенты");
+    XLSX.writeFile(wb, `clients_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Клиенты</h1>
-        <p className="text-muted-foreground mt-1">База клиентов проката и сервиса. Запись добавляется автоматически при оформлении аренды.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Клиенты</h1>
+          <p className="text-muted-foreground mt-1">База клиентов проката и сервиса.</p>
+        </div>
+        {isOwner && (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4 mr-1" />Новый клиент</Button>
+            <Button variant="outline" onClick={exportXlsx}><Download className="h-4 w-4 mr-1" />Экспорт Excel</Button>
+            <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4 mr-1" />Импорт Excel</Button>
+          </div>
+        )}
       </div>
 
       <div className="relative max-w-md">
@@ -152,6 +185,8 @@ function CustomersPage() {
       </Card>
 
       {editing && <EditCustomerDialog key={editing.id} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {creating && <EditCustomerDialog key="__new" customer={{}} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {importing && <ImportCustomersDialog onClose={() => setImporting(false)} onDone={() => { setImporting(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
   );
@@ -196,10 +231,12 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   if (!customer) return null;
+  const isNew = !customer.id;
 
   const save = async () => {
+    if (!name.trim()) { toast.error("Укажите ФИО"); return; }
     setBusy(true);
-    const { error } = await supabase.from("customers").update({
+    const payload: any = {
       full_name: name,
       phone: phone || null,
       additional_phone: additionalPhone || null,
@@ -211,7 +248,10 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
       registration_address: regAddress || null,
       actual_address: actualAddress || null,
       notes: notes || null,
-    }).eq("id", customer.id);
+    };
+    const { error } = isNew
+      ? await supabase.from("customers").insert(payload)
+      : await supabase.from("customers").update(payload).eq("id", customer.id);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Сохранено"); onDone();
@@ -220,7 +260,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
   return (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Редактировать клиента</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{isNew ? "Новый клиент" : "Редактировать клиента"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="space-y-2"><Label>ФИО</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3">
@@ -412,5 +452,112 @@ function Info({ label, value }: { label: string; value: any }) {
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="font-medium">{value}</div>
     </div>
+  );
+}
+
+const IMPORT_FIELD_MAP: Record<string, string> = {
+  "фио": "full_name", "имя": "full_name", "полное имя": "full_name", "full_name": "full_name", "name": "full_name",
+  "телефон": "phone", "phone": "phone", "тел": "phone",
+  "доп. телефон": "additional_phone", "доп телефон": "additional_phone", "additional_phone": "additional_phone",
+  "дата рождения": "birth_date", "birth_date": "birth_date",
+  "тип документа": "passport_type", "passport_type": "passport_type",
+  "серия и номер": "passport_series_number", "паспорт": "passport_series_number", "passport_series_number": "passport_series_number",
+  "кем выдан": "passport_issued_by", "passport_issued_by": "passport_issued_by",
+  "когда выдан": "passport_issued_date", "passport_issued_date": "passport_issued_date",
+  "адрес регистрации": "registration_address", "registration_address": "registration_address",
+  "фактический адрес": "actual_address", "actual_address": "actual_address",
+  "заметки": "notes", "notes": "notes",
+};
+
+const xlsxDateToISO = (v: any): string | null => {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") {
+    const d = XLSX.SSF.parse_date_code(v);
+    if (d) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+  }
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (m) {
+    const yy = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yy}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return null;
+};
+
+function ImportCustomersDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const onFile = async (file: File) => {
+    setFileName(file.name);
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const raw: any[] = XLSX.utils.sheet_to_json(ws, { defval: "" });
+    const dateFields = new Set(["birth_date", "passport_issued_date"]);
+    const mapped = raw.map((r) => {
+      const out: any = {};
+      for (const k of Object.keys(r)) {
+        const key = IMPORT_FIELD_MAP[k.toString().trim().toLowerCase()];
+        if (!key) continue;
+        let v = r[k];
+        if (dateFields.has(key)) v = xlsxDateToISO(v);
+        else v = v === "" ? null : String(v);
+        out[key] = v;
+      }
+      return out;
+    }).filter((r) => r.full_name);
+    setRows(mapped);
+  };
+
+  const doImport = async () => {
+    if (rows.length === 0) { toast.error("Нет данных для импорта"); return; }
+    setBusy(true);
+    const { error } = await supabase.from("customers").insert(rows);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Импортировано: ${rows.length}`);
+    onDone();
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Импорт клиентов из Excel</DialogTitle></DialogHeader>
+        <div className="space-y-3 text-sm">
+          <p className="text-muted-foreground">
+            Загрузите .xlsx с заголовками столбцов. Поддерживаются: ФИО, Телефон, Доп. телефон, Дата рождения,
+            Тип документа, Серия и номер, Кем выдан, Когда выдан, Адрес регистрации, Фактический адрес, Заметки.
+          </p>
+          <Input type="file" accept=".xlsx,.xls" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+          {fileName && <div className="text-xs text-muted-foreground">Файл: {fileName} · строк: {rows.length}</div>}
+          {rows.length > 0 && (
+            <div className="border rounded max-h-64 overflow-auto">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead>ФИО</TableHead><TableHead>Телефон</TableHead><TableHead>Доп.</TableHead><TableHead>Заметки</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {rows.slice(0, 50).map((r, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{r.full_name}</TableCell>
+                      <TableCell>{r.phone ?? ""}</TableCell>
+                      <TableCell>{r.additional_phone ?? ""}</TableCell>
+                      <TableCell className="max-w-[200px] truncate">{r.notes ?? ""}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {rows.length > 50 && <div className="p-2 text-xs text-muted-foreground">…и ещё {rows.length - 50}</div>}
+            </div>
+          )}
+          <Button onClick={doImport} disabled={busy || rows.length === 0} className="w-full">
+            {busy ? "Импорт..." : `Импортировать (${rows.length})`}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
