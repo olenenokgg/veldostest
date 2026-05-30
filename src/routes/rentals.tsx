@@ -63,9 +63,21 @@ function RentalsPage() {
   });
 
   const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived);
-  const list = (rentals ?? []).filter((r: any) =>
+  const baseList = (rentals ?? []).filter((r: any) =>
     tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
   );
+  const list = tab === "archive" && archiveQ.trim()
+    ? baseList.filter((r: any) => {
+        const s = archiveQ.trim().toLowerCase();
+        return (
+          (r.contract_number ?? "").toLowerCase().includes(s) ||
+          (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
+          (r.customer?.phone ?? "").toLowerCase().includes(s) ||
+          (r.bike?.model ?? "").toLowerCase().includes(s) ||
+          (r.bike?.serial_number ?? "").toLowerCase().includes(s)
+        );
+      })
+    : baseList;
 
   const confirmPending = async (r: any) => {
     const { error } = await supabase
