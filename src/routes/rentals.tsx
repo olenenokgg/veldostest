@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Clock, FileText } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
@@ -40,6 +40,7 @@ function RentalsPage() {
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
+  const [archiveQ, setArchiveQ] = useState("");
 
   const { data: rentals } = useQuery({
     queryKey: ["rentals", locationId ?? cityId, cityLocationIds.join(",")],
@@ -62,9 +63,21 @@ function RentalsPage() {
   });
 
   const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived);
-  const list = (rentals ?? []).filter((r: any) =>
+  const baseList = (rentals ?? []).filter((r: any) =>
     tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
   );
+  const list = tab === "archive" && archiveQ.trim()
+    ? baseList.filter((r: any) => {
+        const s = archiveQ.trim().toLowerCase();
+        return (
+          (r.contract_number ?? "").toLowerCase().includes(s) ||
+          (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
+          (r.customer?.phone ?? "").toLowerCase().includes(s) ||
+          (r.bike?.model ?? "").toLowerCase().includes(s) ||
+          (r.bike?.serial_number ?? "").toLowerCase().includes(s)
+        );
+      })
+    : baseList;
 
   const confirmPending = async (r: any) => {
     const { error } = await supabase
@@ -164,6 +177,13 @@ function RentalsPage() {
               </CardContent>
             </Card>
           ) : (
+          <>
+          {tab === "archive" && (
+            <div className="relative max-w-md mb-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={archiveQ} onChange={(e) => setArchiveQ(e.target.value)} placeholder="Поиск по № договора, клиенту, телефону, велосипеду…" className="pl-9" />
+            </div>
+          )}
           <Card>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
@@ -251,6 +271,7 @@ function RentalsPage() {
               </Table>
             </CardContent>
             </Card>
+            </>
           )}
         </TabsContent>
       </Tabs>

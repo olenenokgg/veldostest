@@ -92,7 +92,7 @@ function ReportsPage() {
         if (locFilter.length === 0) {
           return {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
-            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0,
+            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
@@ -112,11 +112,11 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,payment_source,created_at,status,bike_id")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
-        .eq("status", "completed")
+        .eq("status", "paid_out")
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
 
@@ -129,7 +129,11 @@ function ReportsPage() {
         repairsQ.in("bike_id", bikeIds);
       }
 
-      const [sales, rentals, repairs, products] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ]);
+      // Active deposit (separate, no period filter)
+      const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
+      if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
+
+      const [sales, rentals, repairs, products, activeDep] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ]);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
@@ -140,8 +144,13 @@ function ReportsPage() {
       const rentalsRows = rentals.data ?? [];
       const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
-      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
-      const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+
+      // Deposits: only for completed (returned) rentals in period
+      const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
+      const depositIn = completedRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = completedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+      const depositWithheld = depositIn - depositOut;
+      const activeDepositTotal = (activeDep.data ?? []).reduce((s, r: any) => s + Number(r.deposit || 0), 0);
 
       const repairsRows = (repairs.data ?? []) as any[];
       const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
@@ -196,7 +205,7 @@ function ReportsPage() {
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
-        rentalsTotal, damageTotal, depositIn, depositOut,
+        rentalsTotal, damageTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
@@ -272,9 +281,10 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Залог (не учитывается в прибыли)"), {}],
-                row("Залог: Внесено", fmtMoney(data.depositIn)),
-                row("Залог: Возвращено", fmtMoney(data.depositOut)),
-                row("Удержано из залога", fmtMoney(data.depositIn - data.depositOut)),
+                row("Действующий залог (текущие договоры)", fmtMoney(data.activeDepositTotal), true),
+                row("Завершённые: Внесено", fmtMoney(data.depositIn)),
+                row("Завершённые: Возвращено", fmtMoney(data.depositOut)),
+                row("Завершённые: Удержано", fmtMoney(data.depositWithheld), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -474,9 +484,11 @@ function ReportsPage() {
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
-            <Line label="Залог: Внесено" value={fmtMoney(data.depositIn)} />
-            <Line label="Залог: Возвращено" value={fmtMoney(data.depositOut)} />
-            <Line label="Удержано из залога" value={fmtMoney(data.depositIn - data.depositOut)} muted />
+            <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
+            <div className="text-xs text-muted-foreground pt-2">По завершённым арендам за период:</div>
+            <Line label="Внесено" value={fmtMoney(data.depositIn)} />
+            <Line label="Возвращено" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
           <BlockCard title="Продажи">
