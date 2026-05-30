@@ -281,9 +281,10 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Залог (не учитывается в прибыли)"), {}],
-                row("Залог: Внесено", fmtMoney(data.depositIn)),
-                row("Залог: Возвращено", fmtMoney(data.depositOut)),
-                row("Удержано из залога", fmtMoney(data.depositIn - data.depositOut)),
+                row("Действующий залог (текущие договоры)", fmtMoney(data.activeDepositTotal), true),
+                row("Завершённые: Внесено", fmtMoney(data.depositIn)),
+                row("Завершённые: Возвращено", fmtMoney(data.depositOut)),
+                row("Завершённые: Удержано", fmtMoney(data.depositWithheld), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
