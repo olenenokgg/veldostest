@@ -40,6 +40,7 @@ function RentalsPage() {
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
+  const [archiveQ, setArchiveQ] = useState("");
 
   const { data: rentals } = useQuery({
     queryKey: ["rentals", locationId ?? cityId, cityLocationIds.join(",")],
