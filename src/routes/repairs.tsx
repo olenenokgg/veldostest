@@ -169,6 +169,9 @@ function RepairsPage() {
                     {r.status === "completed" && canCloseFinancials && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
+                    {(isOwner || isManager) && r.status !== "paid_out" && (
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
+                    )}
                     {isOwner && (
                       <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     )}
