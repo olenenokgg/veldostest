@@ -35,7 +35,9 @@ function CustomersPage() {
   const { isOwner } = useAuth();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
+  const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
+  const [importing, setImporting] = useState(false);
 
 
   const { data } = useQuery({
