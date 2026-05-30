@@ -16,7 +16,6 @@ import { Route as RepairsRouteImport } from './routes/repairs'
 import { Route as RentalsRouteImport } from './routes/rentals'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MyBookingsRouteImport } from './routes/my-bookings'
-import { Route as DatabaseRouteImport } from './routes/database'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as BookingsRouteImport } from './routes/bookings'
@@ -62,11 +61,6 @@ const ProfileRoute = ProfileRouteImport.update({
 const MyBookingsRoute = MyBookingsRouteImport.update({
   id: '/my-bookings',
   path: '/my-bookings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DatabaseRoute = DatabaseRouteImport.update({
-  id: '/database',
-  path: '/database',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomersRoute = CustomersRouteImport.update({
@@ -135,7 +129,6 @@ export interface FileRoutesByFullPath {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
-  '/database': typeof DatabaseRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
@@ -156,7 +149,6 @@ export interface FileRoutesByTo {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
-  '/database': typeof DatabaseRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
@@ -178,7 +170,6 @@ export interface FileRoutesById {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
-  '/database': typeof DatabaseRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/rentals': typeof RentalsRoute
@@ -201,7 +192,6 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
-    | '/database'
     | '/my-bookings'
     | '/profile'
     | '/rentals'
@@ -222,7 +212,6 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
-    | '/database'
     | '/my-bookings'
     | '/profile'
     | '/rentals'
@@ -243,7 +232,6 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
-    | '/database'
     | '/my-bookings'
     | '/profile'
     | '/rentals'
@@ -265,7 +253,6 @@ export interface RootRouteChildren {
   BookingsRoute: typeof BookingsRoute
   CatalogRoute: typeof CatalogRoute
   CustomersRoute: typeof CustomersRoute
-  DatabaseRoute: typeof DatabaseRoute
   MyBookingsRoute: typeof MyBookingsRoute
   ProfileRoute: typeof ProfileRoute
   RentalsRoute: typeof RentalsRoute
@@ -326,13 +313,6 @@ declare module '@tanstack/react-router' {
       path: '/my-bookings'
       fullPath: '/my-bookings'
       preLoaderRoute: typeof MyBookingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/database': {
-      id: '/database'
-      path: '/database'
-      fullPath: '/database'
-      preLoaderRoute: typeof DatabaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/customers': {
@@ -425,7 +405,6 @@ const rootRouteChildren: RootRouteChildren = {
   BookingsRoute: BookingsRoute,
   CatalogRoute: CatalogRoute,
   CustomersRoute: CustomersRoute,
-  DatabaseRoute: DatabaseRoute,
   MyBookingsRoute: MyBookingsRoute,
   ProfileRoute: ProfileRoute,
   RentalsRoute: RentalsRoute,
