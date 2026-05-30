@@ -14,9 +14,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Trash2, Pencil, History, FileText } from "lucide-react";
+import { Search, Trash2, Pencil, History, FileText, Plus, Download, Upload } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone } from "@/lib/format";
 import { toast } from "sonner";
+import * as XLSX from "xlsx";
 
 
 export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
