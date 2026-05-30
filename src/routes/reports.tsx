@@ -129,7 +129,11 @@ function ReportsPage() {
         repairsQ.in("bike_id", bikeIds);
       }
 
-      const [sales, rentals, repairs, products] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ]);
+      // Active deposit (separate, no period filter)
+      const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
+      if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
+
+      const [sales, rentals, repairs, products, activeDep] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ]);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
@@ -140,8 +144,13 @@ function ReportsPage() {
       const rentalsRows = rentals.data ?? [];
       const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
-      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
-      const depositOut = rentalsRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+
+      // Deposits: only for completed (returned) rentals in period
+      const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
+      const depositIn = completedRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = completedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+      const depositWithheld = depositIn - depositOut;
+      const activeDepositTotal = (activeDep.data ?? []).reduce((s, r: any) => s + Number(r.deposit || 0), 0);
 
       const repairsRows = (repairs.data ?? []) as any[];
       const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
