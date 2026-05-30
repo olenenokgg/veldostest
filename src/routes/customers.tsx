@@ -99,11 +99,41 @@ function CustomersPage() {
     toast.success("Удалено");
   };
 
+  const exportXlsx = () => {
+    const rows = (data ?? []).map((c: any) => ({
+      "ФИО": c.full_name ?? "",
+      "Телефон": c.phone ?? "",
+      "Доп. телефон": c.additional_phone ?? "",
+      "Дата рождения": c.birth_date ?? "",
+      "Тип документа": c.passport_type ?? "",
+      "Серия и номер": c.passport_series_number ?? "",
+      "Кем выдан": c.passport_issued_by ?? "",
+      "Когда выдан": c.passport_issued_date ?? "",
+      "Адрес регистрации": c.registration_address ?? "",
+      "Фактический адрес": c.actual_address ?? "",
+      "Заметки": c.notes ?? "",
+      "Добавлен": c.created_at ?? "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Клиенты");
+    XLSX.writeFile(wb, `clients_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Клиенты</h1>
-        <p className="text-muted-foreground mt-1">База клиентов проката и сервиса. Запись добавляется автоматически при оформлении аренды.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Клиенты</h1>
+          <p className="text-muted-foreground mt-1">База клиентов проката и сервиса.</p>
+        </div>
+        {isOwner && (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4 mr-1" />Новый клиент</Button>
+            <Button variant="outline" onClick={exportXlsx}><Download className="h-4 w-4 mr-1" />Экспорт Excel</Button>
+            <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4 mr-1" />Импорт Excel</Button>
+          </div>
+        )}
       </div>
 
       <div className="relative max-w-md">
