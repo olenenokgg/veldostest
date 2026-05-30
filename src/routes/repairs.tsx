@@ -184,6 +184,7 @@ function RepairsPage() {
           </Table>
         </CardContent>
       </Card>
+      {editing && <EditRepairDialog key={editing.id} repair={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />}
     </div>
   );
 }
