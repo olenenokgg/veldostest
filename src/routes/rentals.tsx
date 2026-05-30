@@ -271,6 +271,7 @@ function RentalsPage() {
               </Table>
             </CardContent>
             </Card>
+            </>
           )}
         </TabsContent>
       </Tabs>
