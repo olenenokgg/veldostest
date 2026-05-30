@@ -92,7 +92,7 @@ function ReportsPage() {
         if (locFilter.length === 0) {
           return {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
-            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0,
+            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
