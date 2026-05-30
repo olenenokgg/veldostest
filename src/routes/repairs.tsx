@@ -189,6 +189,72 @@ function RepairsPage() {
   );
 }
 
+type PartRow = { product_id: string; qty: number };
+
+function PartsEditor({
+  products, parts, onChange,
+}: {
+  products: any[];
+  parts: PartRow[];
+  onChange: (next: PartRow[]) => void;
+}) {
+  const usedIds = new Set(parts.map((p) => p.product_id));
+  const addable = (products ?? []).filter((p: any) => p.stock > 0 && !usedIds.has(p.id));
+  const setQty = (i: number, q: number) => {
+    const next = parts.slice();
+    next[i] = { ...next[i], qty: Math.max(1, q | 0) };
+    onChange(next);
+  };
+  const remove = (i: number) => {
+    const next = parts.slice(); next.splice(i, 1); onChange(next);
+  };
+  const add = (productId: string) => {
+    if (!productId || productId === "__pick") return;
+    if (usedIds.has(productId)) return;
+    onChange([...parts, { product_id: productId, qty: 1 }]);
+  };
+  const total = parts.reduce((s, r) => {
+    const p = products.find((x: any) => x.id === r.product_id);
+    return s + (p ? Number(p.price) * r.qty : 0);
+  }, 0);
+
+  return (
+    <div className="space-y-2">
+      <Label>Детали со склада</Label>
+      <div className="space-y-2">
+        {parts.map((row, i) => {
+          const p = products.find((x: any) => x.id === row.product_id);
+          const max = (p?.stock ?? 0) + row.qty; // allow current qty even if stock=0 (already reserved)
+          return (
+            <div key={row.product_id} className="flex items-center gap-2">
+              <div className="flex-1 text-sm">
+                <div className="font-medium">{p?.name ?? "—"}</div>
+                <div className="text-xs text-muted-foreground">{Number(p?.price ?? 0).toFixed(0)}₽ · ост. {p?.stock ?? 0}</div>
+              </div>
+              <Input type="number" min={1} max={max} value={row.qty}
+                onChange={(e) => setQty(i, Number(e.target.value))} className="w-20" />
+              <Button type="button" size="icon" variant="ghost" onClick={() => remove(i)}><X className="h-4 w-4" /></Button>
+            </div>
+          );
+        })}
+      </div>
+      <Select value="__pick" onValueChange={add}>
+        <SelectTrigger><SelectValue placeholder="+ Добавить деталь" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__pick" disabled>+ Добавить деталь</SelectItem>
+          {addable.length === 0 && <SelectItem value="__empty" disabled>Нет доступных деталей</SelectItem>}
+          {addable.map((p: any) => (
+            <SelectItem key={p.id} value={p.id}>
+              {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="text-xs text-right text-muted-foreground">Стоимость деталей: <b>{fmtMoney(total)}</b></div>
+    </div>
+  );
+}
+
 function NewRepairForm({ onDone }: { onDone: () => void }) {
   const { user, isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
@@ -203,9 +269,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [bikeLabel, setBikeLabel] = useState("");
   const [description, setDescription] = useState("");
   const [masterNote, setMasterNote] = useState("");
-  const [productId, setProductId] = useState<string>("__none");
-  const [partsQty, setPartsQty] = useState("1");
-  const [parts, setParts] = useState("");
+  const [parts, setParts] = useState<PartRow[]>([]);
   const [labor, setLabor] = useState("");
   const [discount, setDiscount] = useState("0");
   const [overrideTotal, setOverrideTotal] = useState("");
@@ -215,10 +279,9 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [busy, setBusy] = useState(false);
 
-  // reset bike/product when location changes
   useEffect(() => {
     setBikeId("__external");
-    setProductId("__none");
+    setParts([]);
   }, [pickedLocationId]);
 
   const { data: bikes } = useQuery({
@@ -245,18 +308,15 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     },
   });
 
-  const selectedProduct = (products ?? []).find((p: any) => p.id === productId);
+  const partsCost = useMemo(() => parts.reduce((s, r) => {
+    const p = (products ?? []).find((x: any) => x.id === r.product_id);
+    return s + (p ? Number(p.price) * r.qty : 0);
+  }, 0), [parts, products]);
+
   const computedTotal = useMemo(() => {
     if (overrideTotal.trim() !== "") return Number(overrideTotal) || 0;
-    return Math.max(0, ((Number(parts) || 0) + (Number(labor) || 0)) * (1 - (Number(discount) || 0) / 100));
-  }, [parts, labor, discount, overrideTotal]);
-
-  // авто-цена детали
-  useEffect(() => {
-    if (productId === "__none") return;
-    const p = (products ?? []).find((x: any) => x.id === productId);
-    if (p) setParts(String(Number(p.price) * (Number(partsQty) || 1)));
-  }, [productId, partsQty, products]);
+    return Math.max(0, (partsCost + (Number(labor) || 0)) * (1 - (Number(discount) || 0) / 100));
+  }, [partsCost, labor, discount, overrideTotal]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,7 +324,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
     setBusy(true);
     try {
-      // upsert customer if phone provided
       let customerId: string | null = null;
       if (phone) {
         const { data: existing } = await supabase.from("customers").select("id").eq("phone", phone).maybeSingle();
@@ -275,15 +334,14 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
           customerId = c.id;
         }
       }
-      const qty = Math.max(1, Number(partsQty) || 1);
-      const { error } = await supabase.from("repairs" as any).insert({
+      const { data: rep, error } = await supabase.from("repairs" as any).insert({
         bike_id: bikeId === "__external" ? null : bikeId,
         bike_label: bikeId === "__external" ? bikeLabel : null,
         location_id: pickedLocationId,
         description,
-        product_id: productId === "__none" ? null : productId,
-        parts_qty: productId === "__none" ? 0 : qty,
-        parts_cost: Number(parts) || 0,
+        product_id: null,
+        parts_qty: 0,
+        parts_cost: partsCost,
         labor_cost: Number(labor) || 0,
         discount: Number(discount) || 0,
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
@@ -292,8 +350,22 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         master_id: needPickMaster ? masterId : user?.id,
         payment_source: paymentSource,
         master_note: needPickMaster ? (masterNote || null) : null,
-      } as any);
+      } as any).select("id").single();
       if (error) throw error;
+      if (parts.length > 0) {
+        const rows = parts.map((r) => {
+          const p = (products ?? []).find((x: any) => x.id === r.product_id);
+          return {
+            repair_id: rep!.id,
+            product_id: r.product_id,
+            qty: r.qty,
+            unit_price: Number(p?.price ?? 0),
+            unit_cost: Number(p?.cost ?? 0),
+          };
+        });
+        const { error: pErr } = await supabase.from("repair_parts" as any).insert(rows);
+        if (pErr) throw pErr;
+      }
       toast.success("Добавлено"); onDone();
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
@@ -311,13 +383,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             })}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">Сначала выберите пункт — велосипеды и детали со склада подгрузятся только из него</p>
       </div>
 
       {!pickedLocationId ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Выберите пункт, чтобы продолжить
-        </div>
+        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Выберите пункт, чтобы продолжить</div>
       ) : (
         <>
           <div className="space-y-2">
@@ -344,34 +413,12 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Инструкции, пожелания, что проверить и т.п." />
             </div>
           )}
-          <div className="space-y-2">
-            <Label>Деталь со склада (вычитается автоматически)</Label>
-            <Select value={productId} onValueChange={setProductId}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none">Без детали</SelectItem>
-                {(products ?? []).map((p: any) => (
-                  <SelectItem key={p.id} value={p.id} disabled={p.stock <= 0}>
-                    {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selectedProduct && (
-              <p className="text-xs text-muted-foreground">Себестоимость: {Number(selectedProduct.cost).toFixed(0)}₽ за шт.</p>
-            )}
-          </div>
-          {productId !== "__none" && (
-            <div className="space-y-2"><Label>Кол-во деталей</Label><Input type="number" min="1" value={partsQty} onChange={(e) => setPartsQty(e.target.value)} /></div>
-          )}
+          <PartsEditor products={products ?? []} parts={parts} onChange={setParts} />
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2"><Label>Цена деталей клиенту, ₽</Label><Input type="number" step="0.01" value={parts} onChange={(e) => setParts(e.target.value)} /></div>
             <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Скидка, %</Label><Input type="number" step="0.01" min="0" max="100" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
-            <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
           </div>
+          <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
           <div className="space-y-2">
             <Label>Форма оплаты</Label>
@@ -400,5 +447,149 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         </>
       )}
     </form>
+  );
+}
+
+function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: () => void; onDone: () => void }) {
+  const { isOwner, isManager } = useAuth();
+  const needPickMaster = isOwner || isManager;
+  const locId: string | null = repair.location_id ?? repair.bike?.location_id ?? null;
+
+  const { data: products } = useQuery({
+    queryKey: ["products-for-repair-edit", locId],
+    queryFn: async () => {
+      if (!locId) return [];
+      const { data } = await supabase.from("products").select("id,name,price,cost,stock,location_id").eq("location_id", locId).order("name");
+      return data ?? [];
+    },
+  });
+  const { data: existingParts } = useQuery({
+    queryKey: ["repair-parts", repair.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("repair_parts" as any).select("product_id,qty").eq("repair_id", repair.id);
+      if (error) throw error;
+      return (data ?? []) as PartRow[];
+    },
+  });
+  const { data: masters } = useQuery({
+    queryKey: ["masters-list"], enabled: needPickMaster,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error; return data ?? [];
+    },
+  });
+
+  const [parts, setParts] = useState<PartRow[]>([]);
+  const [partsInitialized, setPartsInitialized] = useState(false);
+  useEffect(() => {
+    if (!partsInitialized && existingParts) {
+      setParts(existingParts);
+      setPartsInitialized(true);
+    }
+  }, [existingParts, partsInitialized]);
+
+  const [description, setDescription] = useState<string>(repair.description ?? "");
+  const [masterNote, setMasterNote] = useState<string>(repair.master_note ?? "");
+  const [labor, setLabor] = useState<string>(String(repair.labor_cost ?? ""));
+  const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
+  const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
+  const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
+  const [masterId, setMasterId] = useState<string>(repair.master_id ?? "");
+  const [busy, setBusy] = useState(false);
+
+  // Stock available to user = current stock + already-reserved qty for this repair
+  const reservedByThis = new Map<string, number>();
+  (existingParts ?? []).forEach((p) => reservedByThis.set(p.product_id, (reservedByThis.get(p.product_id) ?? 0) + p.qty));
+  const productsAdj = (products ?? []).map((p: any) => ({ ...p, stock: Number(p.stock) + (reservedByThis.get(p.id) ?? 0) }));
+
+  const partsCost = useMemo(() => parts.reduce((s, r) => {
+    const p = productsAdj.find((x: any) => x.id === r.product_id);
+    return s + (p ? Number(p.price) * r.qty : 0);
+  }, 0), [parts, productsAdj]);
+
+  const computedTotal = useMemo(() => {
+    if (overrideTotal.trim() !== "") return Number(overrideTotal) || 0;
+    return Math.max(0, (partsCost + (Number(labor) || 0)) * (1 - (Number(discount) || 0) / 100));
+  }, [partsCost, labor, discount, overrideTotal]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      // Replace parts: delete existing, insert new (triggers restore/deduct stock)
+      const { error: dErr } = await supabase.from("repair_parts" as any).delete().eq("repair_id", repair.id);
+      if (dErr) throw dErr;
+      if (parts.length > 0) {
+        const rows = parts.map((r) => {
+          const p = productsAdj.find((x: any) => x.id === r.product_id);
+          return {
+            repair_id: repair.id,
+            product_id: r.product_id,
+            qty: r.qty,
+            unit_price: Number(p?.price ?? 0),
+            unit_cost: Number(p?.cost ?? 0),
+          };
+        });
+        const { error: iErr } = await supabase.from("repair_parts" as any).insert(rows);
+        if (iErr) throw iErr;
+      }
+      const patch: any = {
+        description,
+        master_note: masterNote || null,
+        labor_cost: Number(labor) || 0,
+        discount: Number(discount) || 0,
+        total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
+        payment_source: paymentSource,
+        parts_cost: partsCost,
+      };
+      if (needPickMaster && masterId) patch.master_id = masterId;
+      const { error: uErr } = await supabase.from("repairs").update(patch).eq("id", repair.id);
+      if (uErr) throw uErr;
+      toast.success("Сохранено"); onDone();
+    } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Редактировать ремонт</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
+          {needPickMaster && (
+            <div className="space-y-2"><Label>Заметка мастеру</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} /></div>
+          )}
+          <PartsEditor products={productsAdj} parts={parts} onChange={setParts} />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
+            <div className="space-y-2"><Label>Скидка, %</Label><Input type="number" step="0.01" min="0" max="100" value={discount} onChange={(e) => setDiscount(e.target.value)} /></div>
+          </div>
+          <div className="space-y-2"><Label>Итог вручную, ₽ (опц.)</Label><Input type="number" step="0.01" value={overrideTotal} onChange={(e) => setOverrideTotal(e.target.value)} placeholder="перебивает расчёт" /></div>
+          <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
+          <div className="space-y-2">
+            <Label>Форма оплаты</Label>
+            <Select value={paymentSource} onValueChange={setPaymentSource}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="cash">Наличные</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {needPickMaster && (
+            <div className="space-y-2">
+              <Label>Мастер</Label>
+              <Select value={masterId} onValueChange={setMasterId}>
+                <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
+                <SelectContent>
+                  {(masters ?? []).map((m: any) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
