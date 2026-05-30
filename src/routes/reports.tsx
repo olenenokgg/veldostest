@@ -483,9 +483,11 @@ function ReportsPage() {
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
-            <Line label="Залог: Внесено" value={fmtMoney(data.depositIn)} />
-            <Line label="Залог: Возвращено" value={fmtMoney(data.depositOut)} />
-            <Line label="Удержано из залога" value={fmtMoney(data.depositIn - data.depositOut)} muted />
+            <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
+            <div className="text-xs text-muted-foreground pt-2">По завершённым арендам за период:</div>
+            <Line label="Внесено" value={fmtMoney(data.depositIn)} />
+            <Line label="Возвращено" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
           <BlockCard title="Продажи">
