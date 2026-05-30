@@ -205,7 +205,7 @@ function ReportsPage() {
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
-        rentalsTotal, damageTotal, depositIn, depositOut,
+        rentalsTotal, damageTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
