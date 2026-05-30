@@ -468,7 +468,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
     queryFn: async () => {
       const { data, error } = await supabase.from("repair_parts" as any).select("product_id,qty").eq("repair_id", repair.id);
       if (error) throw error;
-      return (data ?? []) as PartRow[];
+      return (data ?? []) as unknown as PartRow[];
     },
   });
   const { data: masters } = useQuery({
