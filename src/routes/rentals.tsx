@@ -177,6 +177,13 @@ function RentalsPage() {
               </CardContent>
             </Card>
           ) : (
+          <>
+          {tab === "archive" && (
+            <div className="relative max-w-md mb-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={archiveQ} onChange={(e) => setArchiveQ(e.target.value)} placeholder="Поиск по № договора, клиенту, телефону, велосипеду…" className="pl-9" />
+            </div>
+          )}
           <Card>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
