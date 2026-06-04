@@ -37,8 +37,6 @@ function CustomersPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
-  const [, setImporting] = useState(false);
-  void setImporting;
 
 
   const { data } = useQuery({
