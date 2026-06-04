@@ -70,19 +70,32 @@ function BatteriesPage() {
           <h1 className="text-3xl font-bold flex items-center gap-2"><BatteryCharging className="h-7 w-7" /> Аккумуляторы</h1>
           <p className="text-muted-foreground mt-1">Номерной учёт АКБ (N1, N2, …). Привязка к арендам по номерам.</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-1" /> Добавить АКБ</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
-            <NewBatteryForm
-              suggestedNumber={nextSuggestedNumber()}
-              types={types ?? []}
-              onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
-            />
-          </DialogContent>
-        </Dialog>
+        <div className="flex items-center gap-2">
+          <Dialog open={typeOpen} onOpenChange={setTypeOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline"><Tag className="h-4 w-4 mr-1" /> Добавить тип</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новый тип АКБ</DialogTitle></DialogHeader>
+              <NewBatteryTypeForm
+                onDone={() => { setTypeOpen(false); qc.invalidateQueries({ queryKey: ["battery-types"] }); }}
+              />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-1" /> Добавить АКБ</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
+              <NewBatteryForm
+                suggestedNumber={nextSuggestedNumber()}
+                types={types ?? []}
+                onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
+              />
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Card>
