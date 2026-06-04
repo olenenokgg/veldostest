@@ -131,7 +131,6 @@ function CustomersPage() {
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4 mr-1" />Новый клиент</Button>
             <Button variant="outline" onClick={exportXlsx}><Download className="h-4 w-4 mr-1" />Экспорт Excel</Button>
-            <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4 mr-1" />Импорт Excel</Button>
           </div>
         )}
       </div>
