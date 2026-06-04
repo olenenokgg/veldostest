@@ -370,6 +370,7 @@ function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): Con
   const bike = { ...d.bike };
   if (overrides.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
   if (overrides.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
+  if (overrides.bikeBatteryNumbers !== undefined) bike.battery_numbers = overrides.bikeBatteryNumbers;
   return { ...d, bike };
 }
 
