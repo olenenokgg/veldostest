@@ -56,6 +56,7 @@ export type ContractData = {
     estimated_value?: number | null;
     battery_count?: number | null;
     battery_type?: string | null;
+    battery_numbers?: string[] | null;
   };
   periodDays: number;
   startDate: Date;
