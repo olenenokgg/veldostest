@@ -28,6 +28,7 @@ const STATUS_LABEL: Record<string, string> = {
 function BatteriesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
 
   const { data: items } = useQuery({
     queryKey: ["batteries"],
