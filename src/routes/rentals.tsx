@@ -983,11 +983,17 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
+  const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>([]);
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
     queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
+
+  const { data: availableBatteries } = useQuery({
+    queryKey: ["batteries-available"],
+    queryFn: async () => (await (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available").order("number")).data ?? [],
   });
 
   const { data: bikes } = useQuery({
@@ -1116,8 +1122,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           motor_number: bike?.motor_number,
           color: bike?.color,
           estimated_value: bike?.estimated_value,
-          battery_count: Number(batteryCount) || 0,
+          battery_count: Number(batteryCount) || selectedBatteryIds.length || 0,
           battery_type: batteryType || "60V21Ah",
+          battery_numbers: (availableBatteries ?? [])
+            .filter((b: any) => selectedBatteryIds.includes(b.id))
+            .map((b: any) => b.number),
         },
         periodDays: periodDays(period),
         startDate,
@@ -1126,9 +1135,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
       };
 
+      const selectedNumbers = (availableBatteries ?? [])
+        .filter((b: any) => selectedBatteryIds.includes(b.id))
+        .map((b: any) => b.number);
       const overridesObj = {
-        bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryCount: Number(batteryCount) || selectedBatteryIds.length || 0,
         bikeBatteryType: batteryType || "60V21Ah",
+        bikeBatteryNumbers: selectedNumbers,
       };
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert({
@@ -1140,7 +1153,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         notes: notes || null,
         documents: docs as any,
         document_overrides: overridesObj as any,
-      }).select("id").single();
+        battery_ids: selectedBatteryIds as any,
+      } as any).select("id").single();
       if (rErr) throw rErr;
 
       const { error: bikeErr } = await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
@@ -1278,6 +1292,30 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             }}>+</Button>
           </div>
         </div>
+      </div>
+      <div className="space-y-2">
+        <Label>Выдаваемые аккумуляторы (по номерам)</Label>
+        <div className="flex flex-wrap gap-2 p-2 border rounded-md min-h-[44px]">
+          {(availableBatteries ?? []).length === 0 && (
+            <span className="text-xs text-muted-foreground">Нет доступных аккумуляторов. Добавьте их в разделе «Аккумуляторы».</span>
+          )}
+          {(availableBatteries ?? []).map((b: any) => {
+            const checked = selectedBatteryIds.includes(b.id);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setSelectedBatteryIds((prev) => checked ? prev.filter((x) => x !== b.id) : [...prev, b.id])}
+                className={`px-2 py-1 rounded-md text-xs border ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-accent"}`}
+              >
+                №{b.number} <span className="opacity-60">· {b.type}</span>
+              </button>
+            );
+          })}
+        </div>
+        {selectedBatteryIds.length > 0 && (
+          <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Эти номера попадут в договор и закрепятся за арендой.</p>
+        )}
       </div>
       <div className="space-y-2"><Label>Заметки</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Условия, особенности клиента..." /></div>
       <div className="space-y-2">

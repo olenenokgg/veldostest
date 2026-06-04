@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Trash2, Pencil, History, FileText, Plus, Download, Upload } from "lucide-react";
+import { Search, Trash2, Pencil, History, FileText, Plus, Download } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone } from "@/lib/format";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -37,7 +37,6 @@ function CustomersPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
-  const [importing, setImporting] = useState(false);
 
 
   const { data } = useQuery({
@@ -131,7 +130,6 @@ function CustomersPage() {
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4 mr-1" />Новый клиент</Button>
             <Button variant="outline" onClick={exportXlsx}><Download className="h-4 w-4 mr-1" />Экспорт Excel</Button>
-            <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4 mr-1" />Импорт Excel</Button>
           </div>
         )}
       </div>
@@ -186,7 +184,7 @@ function CustomersPage() {
 
       {editing && <EditCustomerDialog key={editing.id} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
       {creating && <EditCustomerDialog key="__new" customer={{}} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
-      {importing && <ImportCustomersDialog onClose={() => setImporting(false)} onDone={() => { setImporting(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {/* Импорт Excel убран */}
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
   );

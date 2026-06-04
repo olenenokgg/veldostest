@@ -1,0 +1,179 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BatteryCharging, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/batteries")({
+  component: () => <AppShell><BatteriesPage /></AppShell>,
+});
+
+const STATUS_LABEL: Record<string, string> = {
+  available: "Свободен",
+  rented: "Выдан",
+  maintenance: "В ремонте",
+  retired: "Списан",
+};
+
+function BatteriesPage() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+
+  const { data: items } = useQuery({
+    queryKey: ["batteries"],
+    queryFn: async () =>
+      (await (supabase as any).from("batteries").select("*").order("number")).data ?? [],
+  });
+
+  const { data: types } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
+
+  const remove = async (id: string) => {
+    if (!confirm("Удалить аккумулятор?")) return;
+    const { error } = await (supabase as any).from("batteries").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["batteries"] });
+    toast.success("Удалено");
+  };
+
+  const setStatus = async (id: string, status: string) => {
+    const { error } = await (supabase as any).from("batteries").update({ status }).eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["batteries"] });
+  };
+
+  const nextSuggestedNumber = () => {
+    const max = (items ?? []).reduce((m: number, b: any) => {
+      const n = parseInt(String(b.number).replace(/\D/g, ""), 10);
+      return isFinite(n) && n > m ? n : m;
+    }, 0);
+    return `N${max + 1}`;
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-3xl font-bold flex items-center gap-2"><BatteryCharging className="h-7 w-7" /> Аккумуляторы</h1>
+          <p className="text-muted-foreground mt-1">Номерной учёт АКБ (N1, N2, …). Привязка к арендам по номерам.</p>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button><Plus className="h-4 w-4 mr-1" /> Добавить АКБ</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
+            <NewBatteryForm
+              suggestedNumber={nextSuggestedNumber()}
+              types={types ?? []}
+              onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
+            />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>№</TableHead>
+                <TableHead>Тип</TableHead>
+                <TableHead>Статус</TableHead>
+                <TableHead>Заметки</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(items ?? []).map((b: any) => (
+                <TableRow key={b.id}>
+                  <TableCell className="font-medium">№{b.number}</TableCell>
+                  <TableCell>{b.type}</TableCell>
+                  <TableCell>
+                    <Select value={b.status} onValueChange={(v) => setStatus(b.id, v)}>
+                      <SelectTrigger className="h-8 w-[140px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(STATUS_LABEL).map(([k, l]) => (
+                          <SelectItem key={k} value={k}>{l}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{b.notes ?? ""}</TableCell>
+                  <TableCell className="text-right">
+                    <Badge variant={b.status === "available" ? "secondary" : "outline"} className="mr-2">
+                      {STATUS_LABEL[b.status] ?? b.status}
+                    </Badge>
+                    <Button size="icon" variant="ghost" onClick={() => remove(b.id)} disabled={b.status === "rented"} title={b.status === "rented" ? "Сначала верните АКБ" : "Удалить"}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {(items ?? []).length === 0 && (
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Аккумуляторов пока нет</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: string; types: any[]; onDone: () => void }) {
+  const [number, setNumber] = useState(suggestedNumber);
+  const [type, setType] = useState<string>(types[0]?.name ?? "60V21Ah");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await (supabase as any).from("batteries").insert({
+      number: number.trim(),
+      type: type.trim() || "60V21Ah",
+      notes: notes || null,
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Аккумулятор добавлен");
+    onDone();
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2">
+        <Label>Номер</Label>
+        <Input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="N1, N2…" required />
+      </div>
+      <div className="space-y-2">
+        <Label>Тип</Label>
+        <Select value={type} onValueChange={setType}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {types.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}
+            {!types.some((t) => t.name === type) && type && <SelectItem value={type}>{type}</SelectItem>}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label>Заметки</Label>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="опционально" />
+      </div>
+      <Button type="submit" disabled={busy || !number.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
+    </form>
+  );
+}

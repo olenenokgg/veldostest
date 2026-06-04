@@ -56,6 +56,7 @@ export type ContractData = {
     estimated_value?: number | null;
     battery_count?: number | null;
     battery_type?: string | null;
+    battery_numbers?: string[] | null;
   };
   periodDays: number;
   startDate: Date;
@@ -88,6 +89,7 @@ export type DocumentOverrides = {
   extraHandover?: ExtraBlock[];
   bikeBatteryCount?: number;
   bikeBatteryType?: string;
+  bikeBatteryNumbers?: string[];
 };
 
 const fmtDateRu = (d: Date | string | null | undefined) => {
@@ -109,6 +111,7 @@ const NUM_WORDS: Record<number, string> = { 1: "одной", 2: "двух", 3: "
 
 function tokens(d: ContractData): Record<string, string> {
   const batt = d.bike.battery_count || 0;
+  const nums = (d.bike.battery_numbers ?? []).filter(Boolean);
   return {
     contractNumber: d.contractNumber || "—",
     date: fmtDateRu(d.date),
@@ -123,6 +126,7 @@ function tokens(d: ContractData): Record<string, string> {
     batteryCount: String(batt),
     batteryCountWords: NUM_WORDS[batt] || String(batt),
     batteryType: d.bike.battery_type || "60V21Ah",
+    batteryNumbers: nums.length > 0 ? nums.join(", ") : "б/н",
   };
 }
 
@@ -270,8 +274,11 @@ function renderBlocks(blocks: Block[], overrides: Record<string, string> | undef
 
 function bikeTable(d: ContractData, withBnPrefix: boolean): any {
   const battType = d.bike.battery_type || "60V21Ah";
+  const nums = (d.bike.battery_numbers ?? []).filter(Boolean);
   const battStr = d.bike.battery_count
-    ? (withBnPrefix ? `${battType} · № ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`)
+    ? (nums.length > 0
+        ? `${battType} · ${d.bike.battery_count} шт. (№ ${nums.join(", ")})`
+        : (withBnPrefix ? `${battType} · ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`))
     : (battType || "—");
   const bikeRows: Array<[string, string]> = [
     ["Марка, модель", d.bike.model || "—"],
@@ -363,6 +370,7 @@ function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): Con
   const bike = { ...d.bike };
   if (overrides.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
   if (overrides.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
+  if (overrides.bikeBatteryNumbers !== undefined) bike.battery_numbers = overrides.bikeBatteryNumbers;
   return { ...d, bike };
 }
 

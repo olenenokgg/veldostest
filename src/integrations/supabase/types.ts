@@ -44,6 +44,36 @@ export type Database = {
         }
         Relationships: []
       }
+      batteries: {
+        Row: {
+          created_at: string
+          id: string
+          location_id: string | null
+          notes: string | null
+          number: string
+          status: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          location_id?: string | null
+          notes?: string | null
+          number: string
+          status?: string
+          type?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          location_id?: string | null
+          notes?: string | null
+          number?: string
+          status?: string
+          type?: string
+        }
+        Relationships: []
+      }
       battery_types: {
         Row: {
           created_at: string
@@ -388,6 +418,7 @@ export type Database = {
         Row: {
           amount_paid: number
           archived: boolean
+          battery_ids: string[]
           bike_id: string
           contract_number: string | null
           created_at: string
@@ -411,6 +442,7 @@ export type Database = {
         Insert: {
           amount_paid?: number
           archived?: boolean
+          battery_ids?: string[]
           bike_id: string
           contract_number?: string | null
           created_at?: string
@@ -434,6 +466,7 @@ export type Database = {
         Update: {
           amount_paid?: number
           archived?: boolean
+          battery_ids?: string[]
           bike_id?: string
           contract_number?: string | null
           created_at?: string
