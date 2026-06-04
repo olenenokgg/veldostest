@@ -12,6 +12,7 @@ const items = [
   
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
+  { to: "/batteries", label: "Аккумуляторы", icon: BatteryCharging, roles: ["owner", "manager"] },
   { to: "/shop", label: "Склад", icon: Package, roles: ["owner", "manager"] },
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
