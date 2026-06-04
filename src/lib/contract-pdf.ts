@@ -274,8 +274,11 @@ function renderBlocks(blocks: Block[], overrides: Record<string, string> | undef
 
 function bikeTable(d: ContractData, withBnPrefix: boolean): any {
   const battType = d.bike.battery_type || "60V21Ah";
+  const nums = (d.bike.battery_numbers ?? []).filter(Boolean);
   const battStr = d.bike.battery_count
-    ? (withBnPrefix ? `${battType} · № ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`)
+    ? (nums.length > 0
+        ? `${battType} · ${d.bike.battery_count} шт. (№ ${nums.join(", ")})`
+        : (withBnPrefix ? `${battType} · ${d.bike.battery_count} шт. б/н` : `${battType} · ${d.bike.battery_count} шт.`))
     : (battType || "—");
   const bikeRows: Array<[string, string]> = [
     ["Марка, модель", d.bike.model || "—"],
