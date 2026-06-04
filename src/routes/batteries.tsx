@@ -191,3 +191,31 @@ function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: s
     </form>
   );
 }
+
+function NewBatteryTypeForm({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    const { error } = await (supabase as any).from("battery_types").insert({ name: trimmed });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Тип АКБ добавлен");
+    setName("");
+    onDone();
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2">
+        <Label>Название типа</Label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="например, 60V30Ah" required />
+      </div>
+      <Button type="submit" disabled={busy || !name.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
+    </form>
+  );
+}
