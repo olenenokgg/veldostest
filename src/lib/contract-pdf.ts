@@ -111,6 +111,7 @@ const NUM_WORDS: Record<number, string> = { 1: "одной", 2: "двух", 3: "
 
 function tokens(d: ContractData): Record<string, string> {
   const batt = d.bike.battery_count || 0;
+  const nums = (d.bike.battery_numbers ?? []).filter(Boolean);
   return {
     contractNumber: d.contractNumber || "—",
     date: fmtDateRu(d.date),
@@ -125,6 +126,7 @@ function tokens(d: ContractData): Record<string, string> {
     batteryCount: String(batt),
     batteryCountWords: NUM_WORDS[batt] || String(batt),
     batteryType: d.bike.battery_type || "60V21Ah",
+    batteryNumbers: nums.length > 0 ? nums.join(", ") : "б/н",
   };
 }
 
