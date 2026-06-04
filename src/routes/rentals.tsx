@@ -1122,8 +1122,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           motor_number: bike?.motor_number,
           color: bike?.color,
           estimated_value: bike?.estimated_value,
-          battery_count: Number(batteryCount) || 0,
+          battery_count: Number(batteryCount) || selectedBatteryIds.length || 0,
           battery_type: batteryType || "60V21Ah",
+          battery_numbers: (availableBatteries ?? [])
+            .filter((b: any) => selectedBatteryIds.includes(b.id))
+            .map((b: any) => b.number),
         },
         periodDays: periodDays(period),
         startDate,
@@ -1132,9 +1135,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         deposit: Number(deposit) || 0,
       };
 
+      const selectedNumbers = (availableBatteries ?? [])
+        .filter((b: any) => selectedBatteryIds.includes(b.id))
+        .map((b: any) => b.number);
       const overridesObj = {
-        bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryCount: Number(batteryCount) || selectedBatteryIds.length || 0,
         bikeBatteryType: batteryType || "60V21Ah",
+        bikeBatteryNumbers: selectedNumbers,
       };
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert({
@@ -1146,7 +1153,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         notes: notes || null,
         documents: docs as any,
         document_overrides: overridesObj as any,
-      }).select("id").single();
+        battery_ids: selectedBatteryIds as any,
+      } as any).select("id").single();
       if (rErr) throw rErr;
 
       const { error: bikeErr } = await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
