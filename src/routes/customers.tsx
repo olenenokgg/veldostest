@@ -185,7 +185,7 @@ function CustomersPage() {
 
       {editing && <EditCustomerDialog key={editing.id} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
       {creating && <EditCustomerDialog key="__new" customer={{}} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
-      {importing && <ImportCustomersDialog onClose={() => setImporting(false)} onDone={() => { setImporting(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {/* Импорт Excel убран */}
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
   );
