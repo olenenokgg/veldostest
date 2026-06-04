@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BatteryCharging, Plus, Trash2 } from "lucide-react";
+import { BatteryCharging, Plus, Trash2, Tag } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/batteries")({
@@ -28,6 +28,7 @@ const STATUS_LABEL: Record<string, string> = {
 function BatteriesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
 
   const { data: items } = useQuery({
     queryKey: ["batteries"],
@@ -69,19 +70,32 @@ function BatteriesPage() {
           <h1 className="text-3xl font-bold flex items-center gap-2"><BatteryCharging className="h-7 w-7" /> Аккумуляторы</h1>
           <p className="text-muted-foreground mt-1">Номерной учёт АКБ (N1, N2, …). Привязка к арендам по номерам.</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-1" /> Добавить АКБ</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
-            <NewBatteryForm
-              suggestedNumber={nextSuggestedNumber()}
-              types={types ?? []}
-              onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
-            />
-          </DialogContent>
-        </Dialog>
+        <div className="flex items-center gap-2">
+          <Dialog open={typeOpen} onOpenChange={setTypeOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline"><Tag className="h-4 w-4 mr-1" /> Добавить тип</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новый тип АКБ</DialogTitle></DialogHeader>
+              <NewBatteryTypeForm
+                onDone={() => { setTypeOpen(false); qc.invalidateQueries({ queryKey: ["battery-types"] }); }}
+              />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-1" /> Добавить АКБ</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
+              <NewBatteryForm
+                suggestedNumber={nextSuggestedNumber()}
+                types={types ?? []}
+                onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
+              />
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Card>
@@ -174,6 +188,34 @@ function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: s
         <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="опционально" />
       </div>
       <Button type="submit" disabled={busy || !number.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
+    </form>
+  );
+}
+
+function NewBatteryTypeForm({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    const { error } = await (supabase as any).from("battery_types").insert({ name: trimmed });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Тип АКБ добавлен");
+    setName("");
+    onDone();
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2">
+        <Label>Название типа</Label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="например, 60V30Ah" required />
+      </div>
+      <Button type="submit" disabled={busy || !name.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
     </form>
   );
 }
