@@ -74,13 +74,11 @@ function BatteriesPage() {
         <div className="flex items-center gap-2">
           <Dialog open={typeOpen} onOpenChange={setTypeOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline"><Tag className="h-4 w-4 mr-1" /> Добавить тип</Button>
+              <Button variant="outline"><Tag className="h-4 w-4 mr-1" /> Типы АКБ</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Новый тип АКБ</DialogTitle></DialogHeader>
-              <NewBatteryTypeForm
-                onDone={() => { setTypeOpen(false); qc.invalidateQueries({ queryKey: ["battery-types"] }); }}
-              />
+              <DialogHeader><DialogTitle>Типы АКБ</DialogTitle></DialogHeader>
+              <BatteryTypesManager onDone={() => qc.invalidateQueries({ queryKey: ["battery-types"] })} />
             </DialogContent>
           </Dialog>
           <Dialog open={open} onOpenChange={setOpen}>
