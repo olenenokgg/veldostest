@@ -29,6 +29,7 @@ function BatteriesPage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   const { data: items } = useQuery({
     queryKey: ["batteries"],
