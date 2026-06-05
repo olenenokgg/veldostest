@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BatteryCharging, Plus, Trash2, Tag } from "lucide-react";
+import { BatteryCharging, Plus, Trash2, Tag, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/batteries")({
