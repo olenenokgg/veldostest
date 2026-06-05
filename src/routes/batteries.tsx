@@ -209,11 +209,17 @@ function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: s
   );
 }
 
-function NewBatteryTypeForm({ onDone }: { onDone: () => void }) {
+function BatteryTypesManager({ onDone }: { onDone: () => void }) {
+  const qc = useQueryClient();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  const { data: types } = useQuery({
+    queryKey: ["battery-types"],
+    queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
+
+  const add = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -223,16 +229,42 @@ function NewBatteryTypeForm({ onDone }: { onDone: () => void }) {
     if (error) return toast.error(error.message);
     toast.success("Тип АКБ добавлен");
     setName("");
+    qc.invalidateQueries({ queryKey: ["battery-types"] });
     onDone();
   };
 
+  const removeType = async (id: string, typeName: string) => {
+    if (!confirm(`Удалить тип «${typeName}»?`)) return;
+    const { error } = await (supabase as any).from("battery_types").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["battery-types"] });
+    onDone();
+    toast.success("Тип удалён");
+  };
+
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="space-y-2">
-        <Label>Название типа</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="например, 60V30Ah" required />
+    <div className="space-y-4">
+      <form onSubmit={add} className="space-y-3">
+        <div className="space-y-2">
+          <Label>Название типа</Label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="например, 60V30Ah" required />
+        </div>
+        <Button type="submit" disabled={busy || !name.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
+      </form>
+      <div className="border-t pt-3 space-y-2">
+        <Label>Существующие типы</Label>
+        {(types ?? []).length === 0 && <p className="text-sm text-muted-foreground">Типов пока нет</p>}
+        <div className="space-y-1">
+          {(types ?? []).map((t: any) => (
+            <div key={t.id} className="flex items-center justify-between rounded-md border px-3 py-2">
+              <span className="text-sm">{t.name}</span>
+              <Button size="icon" variant="ghost" onClick={() => removeType(t.id, t.name)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </div>
+          ))}
+        </div>
       </div>
-      <Button type="submit" disabled={busy || !name.trim()} className="w-full">{busy ? "…" : "Добавить"}</Button>
-    </form>
+    </div>
   );
 }
