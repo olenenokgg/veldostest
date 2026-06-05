@@ -28,6 +28,7 @@ function ShopPage() {
   const noLocations = locations.length === 0;
   const [openNew, setOpenNew] = useState(false);
   const [openSell, setOpenSell] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const { data: products } = useQuery({
     queryKey: ["products", locationId ?? cityId, cityLocationIds.join(",")],
@@ -58,6 +59,16 @@ function ShopPage() {
               <NewProductForm defaultLocationId={locationId} onDone={() => { setOpenNew(false); qc.invalidateQueries({ queryKey: ["products"] }); }} />
             </DialogContent>
           </Dialog>
+        )}
+      </div>
+
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по названию или артикулу…" className="pl-9" />
+        {search && (
+          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
         )}
       </div>
 
