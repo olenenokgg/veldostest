@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Clock, FileText, Search } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
