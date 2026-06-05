@@ -14,7 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDate, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Wallet, Pencil, X } from "lucide-react";
+import { Plus, Check, Trash2, Wallet, Pencil, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 
@@ -42,6 +42,7 @@ function RepairsPage() {
   const canCloseFinancials = isOwner || isManager;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
+  const [search, setSearch] = useState("");
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -118,6 +119,16 @@ function RepairsPage() {
         )}
       </div>
 
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по велосипеду, клиенту, телефону, описанию…" className="pl-9" />
+        {search && (
+          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
       <Card>
         <CardContent className="p-0 overflow-x-auto">
           <Table>
@@ -136,7 +147,18 @@ function RepairsPage() {
               <TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(repairs ?? []).map((r: any) => {
+              {(repairs ?? []).filter((r: any) => {
+                if (!search.trim()) return true;
+                const s = search.trim().toLowerCase();
+                return (
+                  (r.bike?.model ?? "").toLowerCase().includes(s) ||
+                  (r.bike_label ?? "").toLowerCase().includes(s) ||
+                  (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
+                  (r.customer_phone ?? "").toLowerCase().includes(s) ||
+                  (r.customer?.phone ?? "").toLowerCase().includes(s) ||
+                  (r.description ?? "").toLowerCase().includes(s)
+                );
+              }).map((r: any) => {
                 const locId = r.location_id ?? r.bike?.location_id ?? null;
                 const loc = locId ? locById.get(locId) : null;
                 return (

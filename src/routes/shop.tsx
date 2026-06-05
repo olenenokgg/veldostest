@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney } from "@/lib/format";
-import { Plus, ShoppingCart, Trash2, Pencil } from "lucide-react";
+import { Plus, ShoppingCart, Trash2, Pencil, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ImageUpload } from "@/components/image-upload";
@@ -28,6 +28,7 @@ function ShopPage() {
   const noLocations = locations.length === 0;
   const [openNew, setOpenNew] = useState(false);
   const [openSell, setOpenSell] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const { data: products } = useQuery({
     queryKey: ["products", locationId ?? cityId, cityLocationIds.join(",")],
@@ -61,6 +62,16 @@ function ShopPage() {
         )}
       </div>
 
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по названию или артикулу…" className="pl-9" />
+        {search && (
+          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -70,7 +81,11 @@ function ShopPage() {
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(products ?? []).map((p: any) => {
+              {(products ?? []).filter((p: any) => {
+                if (!search.trim()) return true;
+                const s = search.trim().toLowerCase();
+                return (p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s);
+              }).map((p: any) => {
                 const noStock = p.stock === 0;
                 const critical = p.stock > 0 && p.stock <= 1;
                 const lowStock = p.stock > 1 && p.stock < 5;

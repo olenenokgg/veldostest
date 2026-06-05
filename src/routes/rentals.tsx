@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Clock, FileText, Search } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
@@ -40,7 +40,7 @@ function RentalsPage() {
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
-  const [archiveQ, setArchiveQ] = useState("");
+  const [searchQ, setSearchQ] = useState("");
 
   const { data: rentals } = useQuery({
     queryKey: ["rentals", locationId ?? cityId, cityLocationIds.join(",")],
@@ -62,22 +62,22 @@ function RentalsPage() {
     },
   });
 
-  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived);
+  const filterBySearch = (r: any) => {
+    if (!searchQ.trim()) return true;
+    const s = searchQ.trim().toLowerCase();
+    return (
+      (r.contract_number ?? "").toLowerCase().includes(s) ||
+      (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
+      (r.customer?.phone ?? "").toLowerCase().includes(s) ||
+      (r.bike?.model ?? "").toLowerCase().includes(s) ||
+      (r.bike?.serial_number ?? "").toLowerCase().includes(s)
+    );
+  };
+  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
   const baseList = (rentals ?? []).filter((r: any) =>
     tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
-  );
-  const list = tab === "archive" && archiveQ.trim()
-    ? baseList.filter((r: any) => {
-        const s = archiveQ.trim().toLowerCase();
-        return (
-          (r.contract_number ?? "").toLowerCase().includes(s) ||
-          (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
-          (r.customer?.phone ?? "").toLowerCase().includes(s) ||
-          (r.bike?.model ?? "").toLowerCase().includes(s) ||
-          (r.bike?.serial_number ?? "").toLowerCase().includes(s)
-        );
-      })
-    : baseList;
+  ).filter(filterBySearch);
+  const list = baseList;
 
   const confirmPending = async (r: any) => {
     const { error } = await supabase
@@ -178,12 +178,15 @@ function RentalsPage() {
             </Card>
           ) : (
           <>
-          {tab === "archive" && (
-            <div className="relative max-w-md mb-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={archiveQ} onChange={(e) => setArchiveQ(e.target.value)} placeholder="Поиск по № договора, клиенту, телефону, велосипеду…" className="pl-9" />
-            </div>
-          )}
+          <div className="relative max-w-md mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Поиск по № договора, клиенту, телефону, велосипеду…" className="pl-9" />
+            {searchQ && (
+              <button onClick={() => setSearchQ("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           <Card>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
