@@ -81,7 +81,11 @@ function ShopPage() {
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(products ?? []).map((p: any) => {
+              {(products ?? []).filter((p: any) => {
+                if (!search.trim()) return true;
+                const s = search.trim().toLowerCase();
+                return (p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s);
+              }).map((p: any) => {
                 const noStock = p.stock === 0;
                 const critical = p.stock > 0 && p.stock <= 1;
                 const lowStock = p.stock > 1 && p.stock < 5;
