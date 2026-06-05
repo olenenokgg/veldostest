@@ -122,7 +122,15 @@ function BatteriesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(items ?? []).map((b: any) => (
+              {(items ?? []).filter((b: any) => {
+                if (!search.trim()) return true;
+                const s = search.trim().toLowerCase();
+                return (
+                  (b.number ?? "").toLowerCase().includes(s) ||
+                  (b.type ?? "").toLowerCase().includes(s) ||
+                  (b.notes ?? "").toLowerCase().includes(s)
+                );
+              }).map((b: any) => (
                 <TableRow key={b.id}>
                   <TableCell className="font-medium">№{b.number}</TableCell>
                   <TableCell>{b.type}</TableCell>
