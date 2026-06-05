@@ -77,6 +77,7 @@ function RentalsPage() {
   const baseList = (rentals ?? []).filter((r: any) =>
     tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
   ).filter(filterBySearch);
+  const list = baseList;
 
   const confirmPending = async (r: any) => {
     const { error } = await supabase
