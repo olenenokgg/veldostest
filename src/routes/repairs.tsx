@@ -57,7 +57,22 @@ function RepairsPage() {
         else return [];
       }
       const { data, error } = await q;
-      if (error) throw error; return data;
+      if (error) throw error;
+      // Masters: also fetch unassigned repairs via RPC (customer_phone is masked).
+      if (isMaster) {
+        const { data: unassigned, error: rpcErr } = await supabase.rpc("get_unassigned_repairs");
+        if (rpcErr) throw rpcErr;
+        const existing = new Set((data ?? []).map((r: any) => r.id));
+        const merged = [
+          ...(data ?? []),
+          ...((unassigned ?? []) as any[])
+            .filter((r) => !existing.has(r.id))
+            .map((r) => ({ ...r, customer_phone: null, bike: null, customer: null })),
+        ];
+        merged.sort((a: any, b: any) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+        return merged;
+      }
+      return data;
     },
   });
 
