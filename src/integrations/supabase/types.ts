@@ -730,6 +730,28 @@ export type Database = {
           id: string
         }[]
       }
+      get_unassigned_repairs: {
+        Args: never
+        Returns: {
+          bike_id: string
+          bike_label: string
+          completed_at: string
+          created_at: string
+          customer_id: string
+          description: string
+          discount: number
+          id: string
+          labor_cost: number
+          location_id: string
+          master_note: string
+          parts_cost: number
+          parts_qty: number
+          payment_source: string
+          product_id: string
+          status: Database["public"]["Enums"]["repair_status"]
+          total_override: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

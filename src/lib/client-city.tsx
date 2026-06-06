@@ -16,11 +16,21 @@ interface Ctx {
 const C = createContext<Ctx | undefined>(undefined);
 
 export function ClientCityProvider({ children }: { children: ReactNode }) {
-  const [cityId, setCityIdState] = useState<string | null>(() => localStorage.getItem("clientCityId"));
+  // SSR-safe: localStorage is not available on the server. Initialize to null
+  // and hydrate from storage in an effect.
+  const [cityId, setCityIdState] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = window.localStorage.getItem("clientCityId");
+    if (stored) setCityIdState(stored);
+  }, []);
 
   const setCityId = (id: string | null) => {
     setCityIdState(id);
-    if (id) localStorage.setItem("clientCityId", id); else localStorage.removeItem("clientCityId");
+    if (typeof window === "undefined") return;
+    if (id) window.localStorage.setItem("clientCityId", id);
+    else window.localStorage.removeItem("clientCityId");
   };
 
   const { data: cities = [] } = useQuery({

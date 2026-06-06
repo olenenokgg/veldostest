@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Download, RefreshCcw, Database, Trash2 } from "lucide-react";
+import { createBackupNow } from "@/lib/backups.functions";
 
 export const Route = createFileRoute("/backups")({ component: BackupsPage });
 
@@ -15,6 +17,7 @@ function BackupsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
+  const runBackupFn = useServerFn(createBackupNow);
 
   async function loadAll() {
     setLoading(true);
@@ -47,9 +50,8 @@ function BackupsPage() {
   async function runNow() {
     setRunning(true);
     try {
-      const res = await fetch("/api/public/hooks/backup", { method: "POST" });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Ошибка");
+      const json = await runBackupFn();
+      if (!json?.success) throw new Error("backup_failed");
       toast.success("Резервная копия создана", { description: json.path });
       await loadAll();
     } catch (e: any) {
