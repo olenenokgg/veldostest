@@ -52,24 +52,6 @@ function AuthPage() {
           alt="Парк электровелосипедов Велдос"
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-background/10 to-black/70" />
-        <div className="relative z-10 flex h-full flex-col justify-between p-12 text-white">
-          <div className="flex items-center gap-2 text-xl font-semibold drop-shadow-lg">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
-              <Bike className="h-5 w-5" />
-            </span>
-            Велдос
-          </div>
-          <div className="max-w-lg">
-            <h2 className="text-4xl xl:text-5xl font-bold leading-tight drop-shadow-2xl">
-              Контроль над прокатом, складом и ремонтами в одном месте
-            </h2>
-            <p className="mt-4 text-white/85 max-w-md drop-shadow-lg">
-              Отслеживайте сроки аренды, остатки товаров и работы мастеров. Вся финансовая отчётность под рукой.
-            </p>
-          </div>
-          <p className="text-sm text-white/70 drop-shadow">© Велдос</p>
-        </div>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
