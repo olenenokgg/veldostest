@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { Bike } from "lucide-react";
+import bikesHero from "@/assets/bikes-hero.png.asset.json";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
 
@@ -45,17 +46,30 @@ function AuthPage() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      <div className="hidden lg:flex flex-col justify-between bg-sidebar text-sidebar-foreground p-12">
-        <div className="flex items-center gap-2 text-xl font-semibold">
-          <Bike className="h-6 w-6 text-primary" /> Велдос
+      <div className="relative hidden lg:block overflow-hidden">
+        <img
+          src={bikesHero.url}
+          alt="Парк электровелосипедов Велдос"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-background/10 to-black/70" />
+        <div className="relative z-10 flex h-full flex-col justify-between p-12 text-white">
+          <div className="flex items-center gap-2 text-xl font-semibold drop-shadow-lg">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+              <Bike className="h-5 w-5" />
+            </span>
+            Велдос
+          </div>
+          <div className="max-w-lg">
+            <h2 className="text-4xl xl:text-5xl font-bold leading-tight drop-shadow-2xl">
+              Контроль над прокатом, складом и ремонтами в одном месте
+            </h2>
+            <p className="mt-4 text-white/85 max-w-md drop-shadow-lg">
+              Отслеживайте сроки аренды, остатки товаров и работы мастеров. Вся финансовая отчётность под рукой.
+            </p>
+          </div>
+          <p className="text-sm text-white/70 drop-shadow">© Велдос</p>
         </div>
-        <div>
-          <h2 className="text-4xl font-bold leading-tight">Контроль над прокатом, складом и ремонтами в одном месте</h2>
-          <p className="mt-4 text-sidebar-foreground/70 max-w-md">
-            Отслеживайте сроки аренды, остатки товаров и работы мастеров. Вся финансовая отчётность под рукой.
-          </p>
-        </div>
-        <p className="text-sm text-sidebar-foreground/50">© Велдос</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
