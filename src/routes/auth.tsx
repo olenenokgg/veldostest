@@ -46,12 +46,24 @@ function AuthPage() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      <div className="relative hidden lg:block overflow-hidden">
-        <img
-          src={bikesHero.url}
-          alt="Парк электровелосипедов Велдос"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+      <div className="relative hidden lg:flex flex-col overflow-hidden bg-primary p-10 justify-between">
+        <div>
+          <h1 className="text-6xl font-extrabold tracking-tight text-primary-foreground">
+            ВЕЛДОС
+          </h1>
+        </div>
+        <div className="flex-1 flex items-center justify-center py-10">
+          <img
+            src={bikesHero.url}
+            alt="Парк электровелосипедов Велдос"
+            className="rounded-3xl shadow-2xl max-h-[55vh] w-full object-cover border-4 border-primary-foreground/10"
+          />
+        </div>
+        <div>
+          <p className="text-2xl font-semibold text-primary-foreground">
+            Аренда и Ремонт электровелосипедов
+          </p>
+        </div>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
