@@ -68,14 +68,15 @@ async function runBackup() {
 }
 
 function authorize(request: Request): boolean {
-  // pg_cron passes the Supabase anon key in the `apikey` header.
-  const expected = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
-  if (!expected) return false;
-  const apikey = request.headers.get("apikey") ?? "";
+  // Requires a dedicated server-only secret. The Supabase anon key is shipped
+  // to every browser and MUST NOT be used to gate this endpoint.
+  const expected = process.env.BACKUP_WEBHOOK_SECRET ?? "";
+  if (!expected || expected.length < 16) return false;
+  const header = request.headers.get("x-backup-secret") ?? "";
   const auth = request.headers.get("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length) : "";
   return (
-    (apikey.length > 0 && timingSafeEqualStr(apikey, expected)) ||
+    (header.length > 0 && timingSafeEqualStr(header, expected)) ||
     (bearer.length > 0 && timingSafeEqualStr(bearer, expected))
   );
 }
