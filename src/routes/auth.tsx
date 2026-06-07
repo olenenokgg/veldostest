@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { enforceRateLimit } from "@/lib/rate-limit.functions";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const checkLimit = useServerFn(enforceRateLimit);
 
   if (!loading && user) { nav({ to: "/" }); return null; }
 
@@ -27,6 +30,13 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      const action = mode === "signup" ? "auth.signup" : "auth.login";
+      try {
+        await checkLimit({ data: { action, identifier: email.toLowerCase() } });
+      } catch {
+        toast.error("Слишком много попыток. Попробуйте позже.");
+        return;
+      }
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email, password,

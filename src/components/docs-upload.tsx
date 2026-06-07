@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Upload, X, FileText } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { enforceRateLimit } from "@/lib/rate-limit.functions";
 
 export type DocItem = { name: string; path: string; url?: string };
 
@@ -18,6 +20,7 @@ export function DocsUpload({
   folder?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const checkLimit = useServerFn(enforceRateLimit);
 
   const buildStoragePath = (file: File) => {
     const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
@@ -35,6 +38,12 @@ export function DocsUpload({
     try {
       const uploaded: DocItem[] = [];
       for (const file of files) {
+        try {
+          await checkLimit({ data: { action: "upload.docs" } });
+        } catch {
+          toast.error("Слишком много загрузок. Попробуйте позже.");
+          break;
+        }
         const path = buildStoragePath(file);
         const { error } = await supabase.storage.from(bucket).upload(path, file, {
           cacheControl: "3600",
