@@ -29,7 +29,7 @@ export function DocsUpload({
   const checkLimit = useServerFn(enforceRateLimit);
 
   const buildStoragePath = (file: File) => {
-    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    const ext = getExtension(file.name) || "bin";
     const safeFolder = folder.replace(/[^a-zA-Z0-9/_-]/g, "").replace(/^\/+|\/+$/g, "") || "misc";
     const uniqueId = typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
@@ -44,6 +44,14 @@ export function DocsUpload({
     try {
       const uploaded: DocItem[] = [];
       for (const file of files) {
+        const check = validateFile(file, {
+          allowedMime: ALLOWED_DOC_MIME,
+          maxBytes: MAX_DOC_BYTES,
+        });
+        if (!check.ok) {
+          toast.error(`${file.name}: ${check.reason}`);
+          continue;
+        }
         try {
           await checkLimit({ data: { action: "upload.docs" } });
         } catch {
@@ -54,15 +62,21 @@ export function DocsUpload({
         const { error } = await supabase.storage.from(bucket).upload(path, file, {
           cacheControl: "3600",
           upsert: false,
-          contentType: file.type || undefined,
+          contentType: file.type,
         });
-        if (error) throw error;
+        if (error) {
+          // Generic message — do not expose provider error text.
+          toast.error(`${file.name}: не удалось загрузить`);
+          continue;
+        }
         uploaded.push({ name: file.name, path });
       }
-      onChange([...value, ...uploaded]);
-      toast.success(`Загружено: ${uploaded.length}`);
-    } catch (err: any) {
-      toast.error(err.message || "Не удалось загрузить файл");
+      if (uploaded.length) {
+        onChange([...value, ...uploaded]);
+        toast.success(`Загружено: ${uploaded.length}`);
+      }
+    } catch {
+      toast.error("Не удалось загрузить файл");
     } finally {
       setBusy(false);
       e.target.value = "";
