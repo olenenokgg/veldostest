@@ -136,26 +136,27 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    let url: URL | undefined;
+    try { url = new URL(request.url); } catch {}
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return addSecurityHeaders(normalized);
+      return addSecurityHeaders(normalized, url);
     } catch (error) {
       try {
-        const url = new URL(request.url);
         const { logSecurityEvent } = await import("./lib/security-log.server");
         logSecurityEvent({
           type: "edge.error",
           severity: "error",
-          route: url.pathname,
+          route: url?.pathname,
           status: 500,
           detail: error instanceof Error ? error.message : String(error),
         });
       } catch {
         console.error(error);
       }
-      return addSecurityHeaders(brandedErrorResponse());
+      return addSecurityHeaders(brandedErrorResponse(), url);
     }
   },
 };
