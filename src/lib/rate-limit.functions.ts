@@ -44,12 +44,38 @@ export const enforceRateLimit = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const { getClientIp, consumeRateLimit, buildBucket } = await import("./rate-limit.server");
+    const { logSecurityEvent } = await import("./security-log.server");
     const request = getRequest();
     const ip = request ? getClientIp(request) : "unknown";
     const { max, windowSeconds } = LIMITS[data.action as Action];
     const bucket = buildBucket(data.action, ip, data.identifier || undefined);
     const ok = await consumeRateLimit(bucket, max, windowSeconds);
     if (!ok) {
+      logSecurityEvent({
+        type: "rate_limit.exceeded",
+        severity: "warn",
+        action: data.action,
+        ip,
+        identifier: data.identifier || undefined,
+        status: 429,
+      });
+      // Auth-failure events for monitoring (rate limit is the proxy signal
+      // for repeated bad attempts on login/signup/reset).
+      if (data.action === "auth.login" || data.action === "auth.signup" || data.action === "auth.reset") {
+        logSecurityEvent({
+          type:
+            data.action === "auth.login"
+              ? "auth.login_failed"
+              : data.action === "auth.signup"
+                ? "auth.signup_failed"
+                : "auth.reset_failed",
+          severity: "warn",
+          action: data.action,
+          ip,
+          identifier: data.identifier || undefined,
+          detail: "burst_threshold_reached",
+        });
+      }
       // Safe, generic error. No internal details.
       throw new Response("Too many requests. Please try again later.", { status: 429 });
     }
