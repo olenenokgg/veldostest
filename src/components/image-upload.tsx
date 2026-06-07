@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Upload, X, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { enforceRateLimit } from "@/lib/rate-limit.functions";
 
 export function ImageUpload({
   value,
@@ -15,10 +17,17 @@ export function ImageUpload({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const checkLimit = useServerFn(enforceRateLimit);
 
   const upload = async (file: File) => {
     setBusy(true);
     try {
+      try {
+        await checkLimit({ data: { action: "upload.image" } });
+      } catch {
+        toast.error("Слишком много загрузок. Попробуйте позже.");
+        return;
+      }
       const ext = file.name.split(".").pop() || "jpg";
       const path = `${folder}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: false });
