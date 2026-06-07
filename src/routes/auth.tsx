@@ -42,15 +42,25 @@ function AuthPage() {
           email, password,
           options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}/` },
         });
-        if (error) throw error;
+        if (error) {
+          // Generic message — do not reveal whether the email is already taken,
+          // whether the password was weak, or any other internal detail.
+          toast.error("Не удалось создать аккаунт. Проверьте данные и попробуйте снова.");
+          return;
+        }
         toast.success("Аккаунт создан");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          // Single generic message for any sign-in failure — prevents user
+          // enumeration (no "email not found" vs "wrong password" leak).
+          toast.error("Неверный email или пароль");
+          return;
+        }
       }
       nav({ to: "/" });
-    } catch (err: any) {
-      toast.error(err.message ?? "Ошибка");
+    } catch {
+      toast.error("Произошла ошибка. Попробуйте снова.");
     } finally { setBusy(false); }
   };
 
