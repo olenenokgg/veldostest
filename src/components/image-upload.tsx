@@ -5,6 +5,12 @@ import { Upload, X, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { enforceRateLimit } from "@/lib/rate-limit.functions";
+import {
+  ALLOWED_IMAGE_MIME,
+  MAX_IMAGE_BYTES,
+  getExtension,
+  validateFile,
+} from "@/lib/upload-validation";
 
 export function ImageUpload({
   value,
@@ -20,6 +26,14 @@ export function ImageUpload({
   const checkLimit = useServerFn(enforceRateLimit);
 
   const upload = async (file: File) => {
+    const check = validateFile(file, {
+      allowedMime: ALLOWED_IMAGE_MIME,
+      maxBytes: MAX_IMAGE_BYTES,
+    });
+    if (!check.ok) {
+      toast.error(check.reason);
+      return;
+    }
     setBusy(true);
     try {
       try {
@@ -28,15 +42,18 @@ export function ImageUpload({
         toast.error("Слишком много загрузок. Попробуйте позже.");
         return;
       }
-      const ext = file.name.split(".").pop() || "jpg";
+      const ext = getExtension(file.name) || "jpg";
       const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: false });
+      const { error } = await supabase.storage
+        .from("product-images")
+        .upload(path, file, { upsert: false, contentType: file.type });
       if (error) throw error;
       const { data } = supabase.storage.from("product-images").getPublicUrl(path);
       onChange(data.publicUrl);
       toast.success("Фото загружено");
-    } catch (e: any) {
-      toast.error(e.message ?? "Не удалось загрузить");
+    } catch {
+      // Do not leak storage/provider error details to the UI.
+      toast.error("Не удалось загрузить");
     } finally {
       setBusy(false);
     }
