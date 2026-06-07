@@ -1,0 +1,57 @@
+// Public server function used by the browser to gate sensitive actions
+// (login, signup, uploads, etc). Server-side enforcement only; the client
+// must call it before the protected action.
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+
+type Action =
+  | "auth.login"
+  | "auth.signup"
+  | "auth.reset"
+  | "upload.docs"
+  | "upload.image"
+  | "search"
+  | "contact";
+
+const LIMITS: Record<Action, { max: number; windowSeconds: number }> = {
+  "auth.login":   { max: 8,  windowSeconds: 15 * 60 },  // 8 per 15 min
+  "auth.signup":  { max: 3,  windowSeconds: 60 * 60 },  // 3 per hour
+  "auth.reset":   { max: 5,  windowSeconds: 60 * 60 },  // 5 per hour
+  "upload.docs":  { max: 30, windowSeconds: 60 * 60 },  // 30 per hour
+  "upload.image": { max: 40, windowSeconds: 60 * 60 },  // 40 per hour
+  "search":       { max: 60, windowSeconds: 60 },       // 60 per minute
+  "contact":      { max: 5,  windowSeconds: 60 * 60 },  // 5 per hour
+};
+
+function isValidAction(a: string): a is Action {
+  return Object.prototype.hasOwnProperty.call(LIMITS, a);
+}
+
+function sanitizeIdent(s: string): string {
+  return s.replace(/[^a-zA-Z0-9_.:@-]/g, "_").slice(0, 80);
+}
+
+export const enforceRateLimit = createServerFn({ method: "POST" })
+  .inputValidator((input: { action: string; identifier?: string }) => {
+    if (!input || typeof input.action !== "string") {
+      throw new Response("Bad Request", { status: 400 });
+    }
+    if (!isValidAction(input.action)) {
+      throw new Response("Bad Request", { status: 400 });
+    }
+    const ident = typeof input.identifier === "string" ? input.identifier : "";
+    return { action: input.action, identifier: sanitizeIdent(ident) };
+  })
+  .handler(async ({ data }) => {
+    const { getClientIp, consumeRateLimit, buildBucket } = await import("./rate-limit.server");
+    const request = getRequest();
+    const ip = request ? getClientIp(request) : "unknown";
+    const { max, windowSeconds } = LIMITS[data.action as Action];
+    const bucket = buildBucket(data.action, ip, data.identifier || undefined);
+    const ok = await consumeRateLimit(bucket, max, windowSeconds);
+    if (!ok) {
+      // Safe, generic error. No internal details.
+      throw new Response("Too many requests. Please try again later.", { status: 429 });
+    }
+    return { ok: true };
+  });
