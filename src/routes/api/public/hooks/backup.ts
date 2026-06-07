@@ -85,22 +85,39 @@ export const Route = createFileRoute("/api/public/hooks/backup")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { logSecurityEvent } = await import("@/lib/security-log.server");
+        const { getClientIp } = await import("@/lib/rate-limit.server");
+        const ip = getClientIp(request);
         if (!authorize(request)) {
+          logSecurityEvent({
+            type: "webhook.invalid_signature",
+            severity: "warn",
+            route: "/api/public/hooks/backup",
+            ip,
+            status: 403,
+          });
           return new Response("Forbidden", { status: 403 });
         }
         // Per-IP throttle: max 5 invocations per hour. Defends against
         // accidental loops and credential-leak abuse.
         try {
-          const { getClientIp, consumeRateLimit, buildBucket } = await import(
+          const { consumeRateLimit, buildBucket } = await import(
             "@/lib/rate-limit.server"
           );
-          const ip = getClientIp(request);
           const ok = await consumeRateLimit(
             buildBucket("hooks.backup", ip),
             5,
             60 * 60,
           );
           if (!ok) {
+            logSecurityEvent({
+              type: "rate_limit.exceeded",
+              severity: "warn",
+              action: "hooks.backup",
+              route: "/api/public/hooks/backup",
+              ip,
+              status: 429,
+            });
             return new Response("Too many requests", { status: 429 });
           }
         } catch (e) {
@@ -113,7 +130,14 @@ export const Route = createFileRoute("/api/public/hooks/backup")({
             headers: { "Content-Type": "application/json" },
           });
         } catch (e: any) {
-          console.error("backup failed:", e);
+          logSecurityEvent({
+            type: "edge.error",
+            severity: "error",
+            route: "/api/public/hooks/backup",
+            ip,
+            status: 500,
+            detail: e?.message ?? "backup_failed",
+          });
           // Do not leak internal error details to callers.
           return new Response(JSON.stringify({ success: false, error: "backup_failed" }), {
             status: 500,

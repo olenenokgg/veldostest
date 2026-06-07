@@ -106,7 +106,19 @@ export default {
       const normalized = await normalizeCatastrophicSsrResponse(response);
       return addSecurityHeaders(normalized);
     } catch (error) {
-      console.error(error);
+      try {
+        const url = new URL(request.url);
+        const { logSecurityEvent } = await import("./lib/security-log.server");
+        logSecurityEvent({
+          type: "edge.error",
+          severity: "error",
+          route: url.pathname,
+          status: 500,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      } catch {
+        console.error(error);
+      }
       return addSecurityHeaders(brandedErrorResponse());
     }
   },
