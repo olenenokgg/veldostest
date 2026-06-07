@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 
@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const initializedRef = useRef(false);
 
   const loadRoles = async (uid: string | undefined): Promise<AppRole[]> => {
     if (!uid) return [];
@@ -46,11 +47,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(sess);
       setUser(sess?.user ?? null);
       setRoles(nextRoles);
+      initializedRef.current = true;
       setLoading(false);
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, sess) => {
-      setLoading(true);
+      if (!initializedRef.current) setLoading(true);
       setTimeout(() => { void finishAuth(sess); }, 0);
     });
 
