@@ -16,6 +16,16 @@ export const createBackupNow = createServerFn({ method: "POST" })
     if (roleErr) throw new Error("role_check_failed");
     if (!roleRow) throw new Response("Forbidden", { status: 403 });
 
+    // Per-user throttle: 10 backups per hour.
+    const { consumeRateLimit, buildBucket } = await import("./rate-limit.server");
+    const ok = await consumeRateLimit(
+      buildBucket("backup.now", context.userId),
+      10,
+      60 * 60,
+    );
+    if (!ok) throw new Response("Too many requests", { status: 429 });
+
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const XLSX = await import("xlsx");
 

@@ -88,6 +88,24 @@ export const Route = createFileRoute("/api/public/hooks/backup")({
         if (!authorize(request)) {
           return new Response("Forbidden", { status: 403 });
         }
+        // Per-IP throttle: max 5 invocations per hour. Defends against
+        // accidental loops and credential-leak abuse.
+        try {
+          const { getClientIp, consumeRateLimit, buildBucket } = await import(
+            "@/lib/rate-limit.server"
+          );
+          const ip = getClientIp(request);
+          const ok = await consumeRateLimit(
+            buildBucket("hooks.backup", ip),
+            5,
+            60 * 60,
+          );
+          if (!ok) {
+            return new Response("Too many requests", { status: 429 });
+          }
+        } catch (e) {
+          console.error("rate_limit_check_failed", e);
+        }
         try {
           const result = await runBackup();
           return new Response(JSON.stringify({ success: true, ...result }), {
