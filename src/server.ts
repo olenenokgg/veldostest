@@ -25,7 +25,42 @@ function brandedErrorResponse(): Response {
   });
 }
 
-function addSecurityHeaders(response: Response): Response {
+// Path patterns that are safe to cache aggressively at the CDN edge.
+// Hashed assets emitted by Vite live under /assets/ or /_build/ and are
+// content-addressable, so they can be immutable for a year.
+const IMMUTABLE_ASSET_RE = /\.(?:js|mjs|css|woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|svg|ico|mp4|webm|map)$/i;
+const IMMUTABLE_PATH_RE = /^\/(?:assets|_build|__l5e|build|static)\//;
+
+function applyCacheHeaders(headers: Headers, url: URL, status: number): void {
+  // Never cache error responses.
+  if (status >= 400) {
+    headers.set("Cache-Control", "no-store");
+    return;
+  }
+  const path = url.pathname;
+  // API + server function endpoints must never be cached by the CDN.
+  if (path.startsWith("/api/") || path.startsWith("/_serverFn/")) {
+    headers.set("Cache-Control", "no-store");
+    return;
+  }
+  // Hashed static assets: immutable for 1 year.
+  if (IMMUTABLE_PATH_RE.test(path) || (IMMUTABLE_ASSET_RE.test(path) && !path.endsWith(".html"))) {
+    headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return;
+  }
+  const ct = headers.get("content-type") ?? "";
+  if (ct.includes("text/html")) {
+    // HTML: short browser cache, CDN may serve stale while revalidating.
+    // Authenticated pages set their own private cache-control upstream.
+    if (!headers.has("Cache-Control")) {
+      headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=86400");
+    }
+    // Ensure CDN keyed by accept-encoding only — never on cookies/auth.
+    if (!headers.has("Vary")) headers.set("Vary", "Accept-Encoding");
+  }
+}
+
+function addSecurityHeaders(response: Response, url?: URL): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
@@ -50,6 +85,7 @@ function addSecurityHeaders(response: Response): Response {
     // Only set HSTS on HTML responses to avoid polluting API/binary responses.
     headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   }
+  if (url) applyCacheHeaders(headers, url, response.status);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -100,26 +136,27 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    let url: URL | undefined;
+    try { url = new URL(request.url); } catch {}
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return addSecurityHeaders(normalized);
+      return addSecurityHeaders(normalized, url);
     } catch (error) {
       try {
-        const url = new URL(request.url);
         const { logSecurityEvent } = await import("./lib/security-log.server");
         logSecurityEvent({
           type: "edge.error",
           severity: "error",
-          route: url.pathname,
+          route: url?.pathname,
           status: 500,
           detail: error instanceof Error ? error.message : String(error),
         });
       } catch {
         console.error(error);
       }
-      return addSecurityHeaders(brandedErrorResponse());
+      return addSecurityHeaders(brandedErrorResponse(), url);
     }
   },
 };
