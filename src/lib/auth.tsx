@@ -26,7 +26,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadRoles = async (uid: string | undefined): Promise<AppRole[]> => {
     if (!uid) return [];
-    const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", uid);
+    const rolesRequest = supabase.from("user_roles").select("role").eq("user_id", uid);
+    const rolesTimeout = new Promise<{ data: null; error: null }>((resolve) =>
+      setTimeout(() => resolve({ data: null, error: null }), 8000),
+    );
+    const { data, error } = await Promise.race([rolesRequest, rolesTimeout]);
     if (error) {
       console.warn("[auth] roles load failed", { code: error.code, message: error.message });
       return [];
