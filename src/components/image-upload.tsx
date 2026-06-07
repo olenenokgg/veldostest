@@ -5,6 +5,12 @@ import { Upload, X, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { enforceRateLimit } from "@/lib/rate-limit.functions";
+import {
+  ALLOWED_IMAGE_MIME,
+  MAX_IMAGE_BYTES,
+  getExtension,
+  validateFile,
+} from "@/lib/upload-validation";
 
 export function ImageUpload({
   value,
