@@ -33,10 +33,23 @@ function sanitizeIdent(s: string): string {
 
 export const enforceRateLimit = createServerFn({ method: "POST" })
   .inputValidator((input: { action: string; identifier?: string }) => {
-    if (!input || typeof input.action !== "string") {
-      throw new Response("Bad Request", { status: 400 });
-    }
-    if (!isValidAction(input.action)) {
+    const bad =
+      !input ||
+      typeof input.action !== "string" ||
+      !isValidAction(input.action) ||
+      (input.identifier !== undefined && typeof input.identifier !== "string") ||
+      (typeof input.identifier === "string" && input.identifier.length > 320);
+    if (bad) {
+      // Fire-and-forget: do not block on logging.
+      import("./security-log.server").then(({ logSecurityEvent }) =>
+        logSecurityEvent({
+          type: "payload.invalid",
+          severity: "warn",
+          route: "rate-limit.enforce",
+          detail: `action=${typeof input?.action === "string" ? input.action.slice(0, 40) : "?"}`,
+          status: 400,
+        }),
+      ).catch(() => {});
       throw new Response("Bad Request", { status: 400 });
     }
     const ident = typeof input.identifier === "string" ? input.identifier : "";
