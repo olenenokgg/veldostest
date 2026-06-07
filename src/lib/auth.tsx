@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 
@@ -23,25 +23,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const initializedRef = useRef(false);
 
-  const loadRoles = async (uid: string | undefined) => {
-    if (!uid) { setRoles([]); return; }
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid);
-    setRoles((data ?? []).map((r) => r.role as AppRole));
+  const loadRoles = async (uid: string | undefined): Promise<AppRole[]> => {
+    if (!uid) return [];
+    const rolesRequest = supabase.from("user_roles").select("role").eq("user_id", uid);
+    const rolesTimeout = new Promise<{ data: null; error: null }>((resolve) =>
+      setTimeout(() => resolve({ data: null, error: null }), 8000),
+    );
+    const { data, error } = await Promise.race([rolesRequest, rolesTimeout]);
+    if (error) {
+      console.warn("[auth] roles load failed", { code: error.code, message: error.message });
+      return [];
+    }
+    return (data ?? []).map((r) => r.role as AppRole);
   };
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, sess) => {
+    let active = true;
+    const finishAuth = async (sess: Session | null) => {
+      const nextRoles = await loadRoles(sess?.user?.id);
+      if (!active) return;
       setSession(sess);
       setUser(sess?.user ?? null);
-      setTimeout(() => loadRoles(sess?.user?.id), 0);
+      setRoles(nextRoles);
+      initializedRef.current = true;
+      setLoading(false);
+    };
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, sess) => {
+      if (!initializedRef.current) setLoading(true);
+      setTimeout(() => { void finishAuth(sess); }, 0);
     });
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      loadRoles(data.session?.user?.id).finally(() => setLoading(false));
-    });
-    return () => sub.subscription.unsubscribe();
+
+    const timeout = new Promise<{ data: { session: Session | null } }>((resolve) =>
+      setTimeout(() => resolve({ data: { session: null } }), 8000),
+    );
+
+    Promise.race([supabase.auth.getSession(), timeout])
+      .then(({ data }) => finishAuth(data.session))
+      .catch((error) => {
+        console.warn("[auth] session init failed", error);
+        return finishAuth(null);
+      });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const hasRole = (r: AppRole) => roles.includes(r);
