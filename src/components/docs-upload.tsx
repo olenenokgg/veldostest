@@ -5,6 +5,12 @@ import { Upload, X, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { enforceRateLimit } from "@/lib/rate-limit.functions";
+import {
+  ALLOWED_DOC_MIME,
+  MAX_DOC_BYTES,
+  getExtension,
+  validateFile,
+} from "@/lib/upload-validation";
 
 export type DocItem = { name: string; path: string; url?: string };
 
