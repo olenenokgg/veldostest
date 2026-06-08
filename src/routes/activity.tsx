@@ -1,8 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, useMemo } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,11 +20,10 @@ const ACTION_LABEL: Record<string, string> = { INSERT: "Создание", UPDAT
 
 function ActivityPage() {
   const { isOwner, loading } = useAuth();
-  const nav = useNavigate();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
 
-  useEffect(() => { if (!loading && !isOwner) nav({ to: "/" }); }, [isOwner, loading, nav]);
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const { data: logs } = useQuery({
     queryKey: ["all-audit"],

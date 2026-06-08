@@ -1,8 +1,9 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,11 +29,10 @@ const ACTION_LABEL: Record<string, string> = { INSERT: "Создание", UPDAT
 function UserProfilePage() {
   const { userId } = Route.useParams();
   const { isOwner, loading } = useAuth();
-  const nav = useNavigate();
   const qc = useQueryClient();
   const [balance, setBalanceInput] = useState("");
 
-  useEffect(() => { if (!loading && !isOwner) nav({ to: "/" }); }, [isOwner, loading, nav]);
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const { data: profile } = useQuery({
     queryKey: ["user-profile", userId],
