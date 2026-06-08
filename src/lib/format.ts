@@ -24,5 +24,19 @@ export const maskPhone = (p: string | null | undefined) => {
   return `••• ${digits.slice(-4)}`;
 };
 
+/**
+ * Normalize a phone string before sending it to the database.
+ * The customers table enforces `^[0-9+()\-\s]{3,32}$`. We trim the input,
+ * strip any characters that aren't allowed, and return null if the result
+ * is empty or shorter than 3 characters. This prevents check-constraint
+ * failures on stray spaces, empty strings, or accidental letters.
+ */
+export const normalizePhone = (p: string | null | undefined): string | null => {
+  if (p == null) return null;
+  const cleaned = String(p).replace(/[^0-9+()\-\s]/g, "").trim().replace(/\s+/g, " ");
+  if (cleaned.length < 3 || cleaned.length > 32) return null;
+  return cleaned;
+};
+
 export const bikeStatusLabel = (s: string) =>
   ({ available: "Доступен", rented: "В аренде", maintenance: "В ремонте", retired: "Списан" }[s] ?? s);
