@@ -1,4 +1,4 @@
-import { Link, useNavigate, useLocation } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
@@ -69,8 +69,11 @@ function AppShellInner({ children }: { children: ReactNode }) {
   }, [loading, user, roles, nav, loc.pathname]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
-  if (!user) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление…</div>;
-  if (roles.length === 0) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Перенаправление в клиентский кабинет…</div>;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (roles.length === 0) return <Navigate to="/book" replace />;
+  if (!roles.includes("owner") && !roles.includes("manager") && roles.includes("repair_master") && loc.pathname !== "/repairs") {
+    return <Navigate to="/repairs" replace />;
+  }
 
   const visible = items.filter((i) => i.roles.some((r) => roles.includes(r as any)));
 
