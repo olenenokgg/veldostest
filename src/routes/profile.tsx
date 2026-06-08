@@ -15,13 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ShieldCheck, User as UserIcon, History, Wallet, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PaymentDialog } from "@/components/payment-dialog";
-import { useState } from "react";
+import { ShieldCheck, User as UserIcon, History, Wallet } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/profile")({ component: ProfileGate });
 
