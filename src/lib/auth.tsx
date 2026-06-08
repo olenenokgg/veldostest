@@ -46,11 +46,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let initialized = false;
     let sub: { subscription: { unsubscribe: () => void } } | undefined;
+    let hardTimeout: ReturnType<typeof setTimeout> | undefined;
 
     const finishAuth = async (sess: Session | null) => {
       const nextRoles = await loadRoles(sess?.user?.id);
       if (!active) return;
+      initialized = true;
+      if (hardTimeout) clearTimeout(hardTimeout);
       lastSessionIdRef.current = sess?.user?.id ?? null;
       setSession(sess);
       setUser(sess?.user ?? null);
@@ -85,9 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       });
 
-    const hardTimeout = setTimeout(() => {
-      if (!active) return;
+    hardTimeout = setTimeout(() => {
+      if (!active || initialized) return;
       console.warn("[auth] hard timeout — releasing loading state without session");
+      initialized = true;
       lastSessionIdRef.current = null;
       setSession(null);
       setUser(null);
@@ -97,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      clearTimeout(hardTimeout);
+      if (hardTimeout) clearTimeout(hardTimeout);
       sub?.subscription.unsubscribe();
     };
   }, []);
