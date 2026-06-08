@@ -72,11 +72,11 @@ function addSecurityHeaders(response: Response, url?: URL): Response {
   headers.set(
     "Content-Security-Policy",
     "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.gpteng.co; " +
       "style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' https: data: blob:; " +
-      "connect-src 'self' https:; " +
-      "font-src 'self'; " +
+      "connect-src 'self' https: wss:; " +
+      "font-src 'self' https://cdn.gpteng.co data:; " +
       "frame-ancestors 'none'; " +
       "base-uri 'self'; " +
       "form-action 'self';"
