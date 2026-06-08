@@ -1085,7 +1085,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     try {
       const customerPayload: any = {
         full_name: customerName,
-        phone: customerPhone || null,
+        phone: normalizePhone(customerPhone),
         birth_date: birthDate || null,
         passport_type: passportType || "Паспорт РФ",
         passport_series_number: passportSn || null,
@@ -1093,7 +1093,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         passport_issued_date: passportIssuedDate || null,
         registration_address: regAddress || null,
         actual_address: actualAddress || null,
-        additional_phone: additionalPhone || null,
+        additional_phone: normalizePhone(additionalPhone),
       };
       let customerId: string | null = null;
       if (customerPhone) {
