@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Bike } from "lucide-react";
 import { fmtMoney, periodDays, periodLabel } from "@/lib/format";
-import { PaymentDialog } from "@/components/payment-dialog";
+
 import { useAuth } from "@/lib/auth";
 import { useClientCity } from "@/lib/client-city";
 import { toast } from "sonner";
