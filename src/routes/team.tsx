@@ -1,31 +1,57 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Plus, Trash2, MapPin } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/team")({ component: () => <AppShell><TeamPage /></AppShell> });
+export const Route = createFileRoute("/team")({
+  component: () => (
+    <AppShell>
+      <TeamPage />
+    </AppShell>
+  ),
+});
 
-const ROLE_LABEL: Record<string, string> = { owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" };
+const ROLE_LABEL: Record<string, string> = {
+  owner: "Владелец",
+  manager: "Менеджер",
+  repair_master: "Мастер",
+};
 
 function TeamPage() {
   const { isOwner, loading } = useAuth();
-  const nav = useNavigate();
   const qc = useQueryClient();
-
-  useEffect(() => { if (!loading && !isOwner) nav({ to: "/" }); }, [isOwner, loading, nav]);
 
   const { data: members } = useQuery({
     queryKey: ["team"],
@@ -35,16 +61,23 @@ function TeamPage() {
         supabase.from("user_roles").select("user_id,role"),
       ]);
       return (profiles ?? [])
-        .map((p) => ({ ...p, roles: (roles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role) }))
+        .map((p) => ({
+          ...p,
+          roles: (roles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role),
+        }))
         .filter((m) => m.roles.length > 0);
     },
     enabled: !!isOwner,
   });
 
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
+
   const setRole = async (uid: string, role: string) => {
     await supabase.from("user_roles").delete().eq("user_id", uid);
     if (role) {
-      const { error } = await supabase.from("user_roles").insert({ user_id: uid, role: role as any });
+      const { error } = await supabase
+        .from("user_roles")
+        .insert({ user_id: uid, role: role as any });
       if (error) return toast.error(error.message);
     }
     qc.invalidateQueries({ queryKey: ["team"] });
@@ -55,22 +88,42 @@ function TeamPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Сотрудники</h1>
-        <p className="text-muted-foreground mt-1">Только пользователи с назначенными ролями. Чтобы добавить сотрудника — найдите клиента в разделе «Клиенты» и назначьте ему роль.</p>
+        <p className="text-muted-foreground mt-1">
+          Только пользователи с назначенными ролями. Чтобы добавить сотрудника — найдите клиента в
+          разделе «Клиенты» и назначьте ему роль.
+        </p>
       </div>
       <Card>
         <CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Имя</TableHead><TableHead>Роль</TableHead><TableHead>Изменить роль</TableHead><TableHead>Пункты доступа</TableHead><TableHead>% мастера</TableHead></TableRow></TableHeader>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Имя</TableHead>
+                <TableHead>Роль</TableHead>
+                <TableHead>Изменить роль</TableHead>
+                <TableHead>Пункты доступа</TableHead>
+                <TableHead>% мастера</TableHead>
+              </TableRow>
+            </TableHeader>
             <TableBody>
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
                   <TableCell className="font-medium">{m.full_name ?? m.id.slice(0, 8)}</TableCell>
                   <TableCell>
-                    {m.roles.map((r: string) => <Badge key={r} className="mr-1">{ROLE_LABEL[r]}</Badge>)}
+                    {m.roles.map((r: string) => (
+                      <Badge key={r} className="mr-1">
+                        {ROLE_LABEL[r]}
+                      </Badge>
+                    ))}
                   </TableCell>
                   <TableCell>
-                    <Select onValueChange={(v) => setRole(m.id, v === "none" ? "" : v)} defaultValue={m.roles[0] ?? "none"}>
-                      <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+                    <Select
+                      onValueChange={(v) => setRole(m.id, v === "none" ? "" : v)}
+                      defaultValue={m.roles[0] ?? "none"}
+                    >
+                      <SelectTrigger className="w-48">
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Снять роль (сделать клиентом)</SelectItem>
                         <SelectItem value="owner">Владелец</SelectItem>
@@ -88,12 +141,24 @@ function TeamPage() {
                   </TableCell>
                   <TableCell>
                     {m.roles.includes("repair_master") ? (
-                      <PercentEditor uid={m.id} initial={Number(m.master_percent ?? 0)} onSaved={() => qc.invalidateQueries({ queryKey: ["team"] })} />
-                    ) : <span className="text-muted-foreground">—</span>}
+                      <PercentEditor
+                        uid={m.id}
+                        initial={Number(m.master_percent ?? 0)}
+                        onSaved={() => qc.invalidateQueries({ queryKey: ["team"] })}
+                      />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
-              {(members ?? []).length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Сотрудников нет</TableCell></TableRow>}
+              {(members ?? []).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    Сотрудников нет
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -104,12 +169,23 @@ function TeamPage() {
   );
 }
 
-function PercentEditor({ uid, initial, onSaved }: { uid: string; initial: number; onSaved: () => void }) {
+function PercentEditor({
+  uid,
+  initial,
+  onSaved,
+}: {
+  uid: string;
+  initial: number;
+  onSaved: () => void;
+}) {
   const [v, setV] = useState(String(initial));
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from("profiles").update({ master_percent: Number(v) || 0 }).eq("id", uid);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ master_percent: Number(v) || 0 })
+      .eq("id", uid);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Сохранено");
@@ -117,9 +193,18 @@ function PercentEditor({ uid, initial, onSaved }: { uid: string; initial: number
   };
   return (
     <div className="flex items-center gap-2">
-      <Input type="number" min="0" max="100" value={v} onChange={(e) => setV(e.target.value)} className="w-20" />
+      <Input
+        type="number"
+        min="0"
+        max="100"
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        className="w-20"
+      />
       <span className="text-muted-foreground">%</span>
-      <Button size="sm" variant="outline" onClick={save} disabled={busy || Number(v) === initial}>Сохранить</Button>
+      <Button size="sm" variant="outline" onClick={save} disabled={busy || Number(v) === initial}>
+        Сохранить
+      </Button>
     </div>
   );
 }
@@ -129,37 +214,56 @@ function UserLocationsEditor({ uid }: { uid: string }) {
   const { data: locations = [] } = useQuery({
     queryKey: ["locations"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("locations" as any).select("*").order("name");
-      if (error) throw error; return (data ?? []) as any[];
+      const { data, error } = await supabase
+        .from("locations" as any)
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as any[];
     },
   });
   const { data: cities = [] } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("cities" as any).select("*").order("name");
-      if (error) throw error; return (data ?? []) as any[];
+      const { data, error } = await supabase
+        .from("cities" as any)
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as any[];
     },
   });
   const { data: assigned = [] } = useQuery({
     queryKey: ["user-locations", uid],
     queryFn: async () => {
-      const { data, error } = await supabase.from("user_locations" as any).select("location_id").eq("user_id", uid);
-      if (error) throw error; return ((data ?? []) as any[]).map((r: any) => r.location_id as string);
+      const { data, error } = await supabase
+        .from("user_locations" as any)
+        .select("location_id")
+        .eq("user_id", uid);
+      if (error) throw error;
+      return ((data ?? []) as any[]).map((r: any) => r.location_id as string);
     },
   });
 
   const toggle = async (locId: string, on: boolean) => {
     if (on) {
-      const { error } = await supabase.from("user_locations" as any).insert({ user_id: uid, location_id: locId });
+      const { error } = await supabase
+        .from("user_locations" as any)
+        .insert({ user_id: uid, location_id: locId });
       if (error) return toast.error(error.message);
     } else {
-      const { error } = await supabase.from("user_locations" as any).delete().eq("user_id", uid).eq("location_id", locId);
+      const { error } = await supabase
+        .from("user_locations" as any)
+        .delete()
+        .eq("user_id", uid)
+        .eq("location_id", locId);
       if (error) return toast.error(error.message);
     }
     qc.invalidateQueries({ queryKey: ["user-locations", uid] });
   };
 
-  if (locations.length === 0) return <span className="text-xs text-muted-foreground">Нет пунктов</span>;
+  if (locations.length === 0)
+    return <span className="text-xs text-muted-foreground">Нет пунктов</span>;
 
   return (
     <div className="space-y-1 max-h-40 overflow-y-auto">
@@ -169,7 +273,9 @@ function UserLocationsEditor({ uid }: { uid: string }) {
         return (
           <label key={l.id} className="flex items-center gap-2 text-xs cursor-pointer">
             <Checkbox checked={on} onCheckedChange={(v) => toggle(l.id, !!v)} />
-            <span>{city?.name} · {l.name}</span>
+            <span>
+              {city?.name} · {l.name}
+            </span>
           </label>
         );
       })}
@@ -182,15 +288,23 @@ function CitiesAndLocationsManager() {
   const { data: cities = [] } = useQuery({
     queryKey: ["cities"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("cities" as any).select("*").order("name");
-      if (error) throw error; return (data ?? []) as any[];
+      const { data, error } = await supabase
+        .from("cities" as any)
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as any[];
     },
   });
   const { data: locations = [] } = useQuery({
     queryKey: ["locations"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("locations" as any).select("*").order("name");
-      if (error) throw error; return (data ?? []) as any[];
+      const { data, error } = await supabase
+        .from("locations" as any)
+        .select("*")
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as any[];
     },
   });
 
@@ -203,12 +317,16 @@ function CitiesAndLocationsManager() {
     if (!newCity.trim()) return;
     const { error } = await supabase.from("cities" as any).insert({ name: newCity.trim() });
     if (error) return toast.error(error.message);
-    setNewCity(""); toast.success("Город добавлен");
+    setNewCity("");
+    toast.success("Город добавлен");
     qc.invalidateQueries({ queryKey: ["cities"] });
   };
   const removeCity = async (id: string) => {
     if (!confirm("Удалить город со всеми пунктами?")) return;
-    const { error } = await supabase.from("cities" as any).delete().eq("id", id);
+    const { error } = await supabase
+      .from("cities" as any)
+      .delete()
+      .eq("id", id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["cities"] });
     qc.invalidateQueries({ queryKey: ["locations"] });
@@ -216,16 +334,23 @@ function CitiesAndLocationsManager() {
   const addLoc = async () => {
     if (!locDialog || !locName.trim()) return;
     const { error } = await supabase.from("locations" as any).insert({
-      city_id: locDialog.cityId, name: locName.trim(), address: locAddr.trim() || null,
+      city_id: locDialog.cityId,
+      name: locName.trim(),
+      address: locAddr.trim() || null,
     });
     if (error) return toast.error(error.message);
-    setLocName(""); setLocAddr(""); setLocDialog(null);
+    setLocName("");
+    setLocAddr("");
+    setLocDialog(null);
     toast.success("Пункт добавлен");
     qc.invalidateQueries({ queryKey: ["locations"] });
   };
   const removeLoc = async (id: string) => {
     if (!confirm("Удалить пункт?")) return;
-    const { error } = await supabase.from("locations" as any).delete().eq("id", id);
+    const { error } = await supabase
+      .from("locations" as any)
+      .delete()
+      .eq("id", id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["locations"] });
   };
@@ -233,12 +358,21 @@ function CitiesAndLocationsManager() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><MapPin className="h-5 w-5" /> Города и пункты выдачи</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <MapPin className="h-5 w-5" /> Города и пункты выдачи
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex gap-2">
-          <Input placeholder="Новый город" value={newCity} onChange={(e) => setNewCity(e.target.value)} className="max-w-xs" />
-          <Button onClick={addCity}><Plus className="h-4 w-4 mr-1" /> Город</Button>
+          <Input
+            placeholder="Новый город"
+            value={newCity}
+            onChange={(e) => setNewCity(e.target.value)}
+            className="max-w-xs"
+          />
+          <Button onClick={addCity}>
+            <Plus className="h-4 w-4 mr-1" /> Город
+          </Button>
         </div>
         <div className="space-y-3">
           {cities.map((c: any) => {
@@ -248,10 +382,18 @@ function CitiesAndLocationsManager() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="font-semibold">{c.name}</div>
                   <div className="flex gap-1">
-                    <Button size="sm" variant="outline" onClick={() => { setLocDialog({ cityId: c.id, cityName: c.name }); }}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setLocDialog({ cityId: c.id, cityName: c.name });
+                      }}
+                    >
                       <Plus className="h-3 w-3 mr-1" /> Пункт
                     </Button>
-                    <Button size="icon" variant="ghost" onClick={() => removeCity(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    <Button size="icon" variant="ghost" onClick={() => removeCity(c.id)}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
                   </div>
                 </div>
                 {cityLocs.length === 0 ? (
@@ -260,8 +402,15 @@ function CitiesAndLocationsManager() {
                   <ul className="space-y-1">
                     {cityLocs.map((l: any) => (
                       <li key={l.id} className="flex items-center justify-between text-sm">
-                        <span>{l.name} {l.address && <span className="text-muted-foreground">· {l.address}</span>}</span>
-                        <Button size="icon" variant="ghost" onClick={() => removeLoc(l.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                        <span>
+                          {l.name}{" "}
+                          {l.address && (
+                            <span className="text-muted-foreground">· {l.address}</span>
+                          )}
+                        </span>
+                        <Button size="icon" variant="ghost" onClick={() => removeLoc(l.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -269,16 +418,30 @@ function CitiesAndLocationsManager() {
               </div>
             );
           })}
-          {cities.length === 0 && <p className="text-muted-foreground text-sm">Городов нет — добавьте первый</p>}
+          {cities.length === 0 && (
+            <p className="text-muted-foreground text-sm">Городов нет — добавьте первый</p>
+          )}
         </div>
 
         <Dialog open={!!locDialog} onOpenChange={(v) => !v && setLocDialog(null)}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Новый пункт в «{locDialog?.cityName}»</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Новый пункт в «{locDialog?.cityName}»</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
-              <Input placeholder="Название (Сокольники)" value={locName} onChange={(e) => setLocName(e.target.value)} />
-              <Input placeholder="Адрес (необязательно)" value={locAddr} onChange={(e) => setLocAddr(e.target.value)} />
-              <Button onClick={addLoc} className="w-full">Добавить пункт</Button>
+              <Input
+                placeholder="Название (Сокольники)"
+                value={locName}
+                onChange={(e) => setLocName(e.target.value)}
+              />
+              <Input
+                placeholder="Адрес (необязательно)"
+                value={locAddr}
+                onChange={(e) => setLocAddr(e.target.value)}
+              />
+              <Button onClick={addLoc} className="w-full">
+                Добавить пункт
+              </Button>
             </div>
           </DialogContent>
         </Dialog>

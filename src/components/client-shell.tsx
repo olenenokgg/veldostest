@@ -1,10 +1,17 @@
-import { Link, Navigate, useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Bike, Calendar, LogOut, UserCircle, LayoutGrid, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ClientCityProvider, useClientCity } from "@/lib/client-city";
 
 function CitySelector() {
@@ -17,7 +24,11 @@ function CitySelector() {
         <SelectValue placeholder="Город" />
       </SelectTrigger>
       <SelectContent>
-        {cities.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+        {cities.map((c) => (
+          <SelectItem key={c.id} value={c.id}>
+            {c.name}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -37,10 +48,14 @@ function ClientShellInner({ children }: { children: ReactNode }) {
   useRealtimeSync();
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        Загрузка…
+      </div>
+    );
   }
 
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) return <RedirectOnce to="/auth" />;
 
   const items = [
     { to: "/catalog", label: "Каталог", icon: LayoutGrid },
@@ -61,16 +76,23 @@ function ClientShellInner({ children }: { children: ReactNode }) {
               const Icon = it.icon;
               const active = loc.pathname === it.to;
               return (
-                <Link key={it.to} to={it.to}
+                <Link
+                  key={it.to}
+                  to={it.to}
                   className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors ${
-                    active ? "bg-primary text-primary-foreground" : "hover:bg-accent text-foreground/80"
-                  }`}>
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-accent text-foreground/80"
+                  }`}
+                >
                   <Icon className="h-4 w-4" /> <span className="hidden sm:inline">{it.label}</span>
                 </Link>
               );
             })}
             <CitySelector />
-            <Button variant="ghost" size="sm" onClick={signOut}><LogOut className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="sm" onClick={signOut}>
+              <LogOut className="h-4 w-4" />
+            </Button>
           </nav>
         </div>
       </header>
