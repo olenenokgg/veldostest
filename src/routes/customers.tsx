@@ -236,8 +236,8 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
     setBusy(true);
     const payload: any = {
       full_name: name,
-      phone: phone || null,
-      additional_phone: additionalPhone || null,
+      phone: normalizePhone(phone),
+      additional_phone: normalizePhone(additionalPhone),
       birth_date: birthDate || null,
       passport_type: passportType || "Паспорт РФ",
       passport_series_number: passportSn || null,
