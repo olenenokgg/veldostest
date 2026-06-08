@@ -24,8 +24,6 @@ function TeamPage() {
   const { isOwner, loading } = useAuth();
   const qc = useQueryClient();
 
-  if (!loading && !isOwner) return <RedirectOnce to="/" />;
-
   const { data: members } = useQuery({
     queryKey: ["team"],
     queryFn: async () => {
@@ -39,6 +37,8 @@ function TeamPage() {
     },
     enabled: !!isOwner,
   });
+
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const setRole = async (uid: string, role: string) => {
     await supabase.from("user_roles").delete().eq("user_id", uid);

@@ -32,8 +32,6 @@ function UserProfilePage() {
   const qc = useQueryClient();
   const [balance, setBalanceInput] = useState("");
 
-  if (!loading && !isOwner) return <RedirectOnce to="/" />;
-
   const { data: profile } = useQuery({
     queryKey: ["user-profile", userId],
     enabled: !!isOwner,
@@ -57,6 +55,8 @@ function UserProfilePage() {
   });
 
   useEffect(() => { if (profile) setBalanceInput(String(profile.balance ?? 0)); }, [profile?.id]);
+
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const saveBalance = async () => {
     const num = Number(balance);

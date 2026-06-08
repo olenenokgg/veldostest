@@ -23,8 +23,6 @@ function ActivityPage() {
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
 
-  if (!loading && !isOwner) return <RedirectOnce to="/" />;
-
   const { data: logs } = useQuery({
     queryKey: ["all-audit"],
     enabled: !!isOwner,
@@ -43,6 +41,8 @@ function ActivityPage() {
     (logs ?? []).forEach((l: any) => { if (l.user_id) m.set(l.user_id, l.user_name ?? l.user_id.slice(0, 8)); });
     return Array.from(m.entries());
   }, [logs]);
+
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const filtered = (logs ?? []).filter((l: any) =>
     (userFilter === "all" || l.user_id === userFilter) &&
