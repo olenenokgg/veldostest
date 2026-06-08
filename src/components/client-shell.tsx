@@ -1,5 +1,5 @@
-import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { ReactNode, useEffect } from "react";
+import { Link, Navigate, useLocation } from "@tanstack/react-router";
+import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { Bike, Calendar, LogOut, UserCircle, LayoutGrid, MapPin } from "lucide-react";
@@ -33,17 +33,14 @@ export function ClientShell({ children }: { children: ReactNode }) {
 
 function ClientShellInner({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
-  const nav = useNavigate();
   const loc = useLocation();
   useRealtimeSync();
 
-  useEffect(() => {
-    if (!loading && !user) nav({ to: "/auth" });
-  }, [loading, user, nav]);
-
-  if (loading || !user) {
+  if (loading) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
   }
+
+  if (!user) return <Navigate to="/auth" replace />;
 
   const items = [
     { to: "/catalog", label: "Каталог", icon: LayoutGrid },
