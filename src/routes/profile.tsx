@@ -82,10 +82,8 @@ function ProfileGate() {
 
 function ProfilePage() {
   const { user, roles, loading } = useAuth();
-  const [topup, setTopup] = useState(false);
-  const [amount, setAmount] = useState("1000");
 
-  const { data: profile, refetch: refetchProfile } = useQuery({
+  const { data: profile } = useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -109,12 +107,6 @@ function ProfilePage() {
   });
 
   if (!loading && !user) return <RedirectOnce to="/auth" />;
-
-  const handleTopup = async () => {
-    // Self-service top-up is disabled. Balance can only be credited by an
-    // administrator (RLS + trigger enforce this on the server side too).
-    toast.error("Пополнение баланса доступно только администратору");
-  };
 
   if (!user) return null;
 
