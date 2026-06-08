@@ -608,7 +608,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         city: "Москва",
         customer: {
           full_name: fullName,
-          phone: phone || null,
+          phone: normalizePhone(phone),
           birth_date: birthDate || null,
           passport_type: passportType || "Паспорт РФ",
           passport_series_number: passportSn || null,
@@ -616,7 +616,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           passport_issued_date: passportIssuedDate || null,
           registration_address: regAddress || null,
           actual_address: actualAddress || null,
-          additional_phone: additionalPhone || null,
+          additional_phone: normalizePhone(additionalPhone),
         },
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
