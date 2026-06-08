@@ -9,7 +9,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Bike } from "lucide-react";
 import { fmtMoney, periodDays, periodLabel } from "@/lib/format";
-
 import { useAuth } from "@/lib/auth";
 import { useClientCity } from "@/lib/client-city";
 import { toast } from "sonner";
@@ -42,47 +41,23 @@ function BookPage() {
     },
   });
 
-  const { data: profile, refetch: refetchProfile } = useQuery({
-    queryKey: ["profile", user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("balance").eq("id", user!.id).maybeSingle();
-      return data;
-    },
-  });
-
-  const createRental = async (total: number) => {
-    if (!selected || !user) return false;
-    const period = selected.period;
-    const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
-    const { error } = await supabase.from("rentals").insert({
-      user_id: user.id, bike_id: selected.bike.id, period: period as any,
-      end_date: end, amount_paid: total, status: "active",
-    });
-    if (error) { toast.error(error.message); return false; }
-    qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
-    qc.invalidateQueries({ queryKey: ["my-rentals"] });
-    qc.invalidateQueries({ queryKey: ["rentals"] });
-    setSelected(null);
-    return true;
-  };
-
-  const handlePaid = async () => {
-    if (!selected) return;
-    const total = priceFor(selected.bike, selected.period);
-    if (await createRental(total)) toast.success("Аренда оформлена и оплачена картой!");
-  };
-
-  const handlePaidWithBalance = async () => {
-    if (!selected || !user) return;
-    const total = priceFor(selected.bike, selected.period);
-    const current = Number(profile?.balance ?? 0);
-    if (current < total) { toast.error("Недостаточно средств на балансе"); return; }
-    const { error } = await supabase.from("profiles").update({ balance: current - total }).eq("id", user.id);
-    if (error) { toast.error(error.message); return; }
-    if (await createRental(total)) {
-      toast.success(`Аренда оплачена с баланса (${fmtMoney(total)})`);
-      refetchProfile();
+  const submitBooking = async (bike: any, period: Period) => {
+    if (!user) return;
+    setBusyBike(bike.id);
+    try {
+      const total = priceFor(bike, period);
+      const end = new Date(Date.now() + periodDays(period) * 86400_000).toISOString();
+      const { error } = await supabase.from("rentals").insert({
+        user_id: user.id, bike_id: bike.id, period: period as any,
+        end_date: end, amount_paid: total, status: "pending",
+      });
+      if (error) { toast.error(error.message); return; }
+      qc.invalidateQueries({ queryKey: ["bikes-available-public"] });
+      qc.invalidateQueries({ queryKey: ["my-rentals"] });
+      qc.invalidateQueries({ queryKey: ["rentals"] });
+      toast.success("Заявка на бронирование отправлена. Менеджер свяжется с вами.");
+    } finally {
+      setBusyBike(null);
     }
   };
 
@@ -90,7 +65,7 @@ function BookPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Забронировать велосипед</h1>
-        <p className="text-muted-foreground mt-1">Выберите модель, период и оплатите онлайн{cityName ? ` · ${cityName}` : ""}</p>
+        <p className="text-muted-foreground mt-1">Выберите модель и период — оплата при получении{cityName ? ` · ${cityName}` : ""}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -138,8 +113,8 @@ function BookPage() {
                     <span className="text-muted-foreground">Итого:</span>
                     <span className="text-lg font-bold">{fmtMoney(total)}</span>
                   </div>
-                  <Button className="w-full" disabled={total <= 0} onClick={() => setSelected({ bike: b, period: p })}>
-                    {total <= 0 ? "Цена не задана" : "Забронировать и оплатить"}
+                  <Button className="w-full" disabled={total <= 0 || busyBike === b.id} onClick={() => submitBooking(b, p)}>
+                    {total <= 0 ? "Цена не задана" : busyBike === b.id ? "Отправляем…" : "Забронировать"}
                   </Button>
                 </div>
               </CardContent>
@@ -150,18 +125,6 @@ function BookPage() {
           <p className="text-muted-foreground col-span-full text-center py-12">Сейчас нет доступных велосипедов</p>
         )}
       </div>
-
-      {selected && (
-        <PaymentDialog
-          open={!!selected}
-          onOpenChange={(v) => !v && setSelected(null)}
-          amount={priceFor(selected.bike, selected.period)}
-          title={`${selected.bike.model} · ${periodLabel(selected.period)}`}
-          onPaid={handlePaid}
-          balance={Number(profile?.balance ?? 0)}
-          onPaidWithBalance={handlePaidWithBalance}
-        />
-      )}
     </div>
   );
 }
