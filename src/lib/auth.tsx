@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
-  const initializedRef = useRef(false);
+  const lastSessionIdRef = useRef<string | null>(null);
 
   const loadRoles = async (uid: string | undefined): Promise<AppRole[]> => {
     if (!uid) return [];
@@ -46,58 +46,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let initialized = false;
+    let sub: { subscription: { unsubscribe: () => void } } | undefined;
+    let hardTimeout: ReturnType<typeof setTimeout> | undefined;
+
     const finishAuth = async (sess: Session | null) => {
       const nextRoles = await loadRoles(sess?.user?.id);
       if (!active) return;
+      initialized = true;
+      if (hardTimeout) clearTimeout(hardTimeout);
+      lastSessionIdRef.current = sess?.user?.id ?? null;
       setSession(sess);
       setUser(sess?.user ?? null);
       setRoles(nextRoles);
-      initializedRef.current = true;
       setLoading(false);
     };
 
-    // Hard fallback: if Supabase is unreachable (e.g. blocked by ISP),
-    // never leave the user staring at the loading screen forever.
-    const hardTimeout = setTimeout(() => {
-      if (!active || initializedRef.current) return;
+    const getSessionWithTimeout = () => {
+      const timeout = new Promise<{ data: { session: Session | null } }>((resolve) =>
+        setTimeout(() => resolve({ data: { session: null } }), 3000),
+      );
+      return Promise.race([supabase.auth.getSession(), timeout]);
+    };
+
+    getSessionWithTimeout()
+      .then(({ data }) => finishAuth(data.session))
+      .catch((error) => {
+        console.warn("[auth] session init failed", error);
+        return finishAuth(null);
+      })
+      .finally(() => {
+        if (!active) return;
+        try {
+          const res = supabase.auth.onAuthStateChange((event, sess) => {
+            const nextSessionId = sess?.user?.id ?? null;
+            if (event === "INITIAL_SESSION" || nextSessionId === lastSessionIdRef.current) return;
+            void finishAuth(sess);
+          });
+          sub = res.data;
+        } catch (e) {
+          console.warn("[auth] onAuthStateChange threw", e);
+        }
+      });
+
+    hardTimeout = setTimeout(() => {
+      if (!active || initialized) return;
       console.warn("[auth] hard timeout — releasing loading state without session");
-      initializedRef.current = true;
+      initialized = true;
+      lastSessionIdRef.current = null;
       setSession(null);
       setUser(null);
       setRoles([]);
       setLoading(false);
-    }, 4000);
-
-    let sub: { subscription: { unsubscribe: () => void } } | undefined;
-    try {
-      const res = supabase.auth.onAuthStateChange((_e, sess) => {
-        if (!initializedRef.current) setLoading(true);
-        setTimeout(() => { void finishAuth(sess); }, 0);
-      });
-      sub = res.data;
-    } catch (e) {
-      console.warn("[auth] onAuthStateChange threw", e);
-    }
-
-    const timeout = new Promise<{ data: { session: Session | null } }>((resolve) =>
-      setTimeout(() => resolve({ data: { session: null } }), 3000),
-    );
-
-    try {
-      Promise.race([supabase.auth.getSession(), timeout])
-        .then(({ data }) => finishAuth(data.session))
-        .catch((error) => {
-          console.warn("[auth] session init failed", error);
-          return finishAuth(null);
-        });
-    } catch (e) {
-      console.warn("[auth] getSession threw synchronously", e);
-      void finishAuth(null);
-    }
+    }, 5000);
 
     return () => {
       active = false;
-      clearTimeout(hardTimeout);
+      if (hardTimeout) clearTimeout(hardTimeout);
       sub?.subscription.unsubscribe();
     };
   }, []);
