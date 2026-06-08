@@ -1,8 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, AppRole } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { AppShell } from "@/components/app-shell";
 import { ClientShell } from "@/components/client-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,10 +65,9 @@ function ProfileGate() {
 
 function ProfilePage() {
   const { user, roles, loading } = useAuth();
-  const nav = useNavigate();
   const [topup, setTopup] = useState(false);
   const [amount, setAmount] = useState("1000");
-  useEffect(() => { if (!loading && !user) nav({ to: "/auth" }); }, [loading, user, nav]);
+  if (!loading && !user) return <RedirectOnce to="/auth" />;
 
   const { data: profile, refetch: refetchProfile } = useQuery({
     queryKey: ["profile", user?.id],

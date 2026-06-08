@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -22,10 +22,9 @@ const ROLE_LABEL: Record<string, string> = { owner: "Владелец", manager:
 
 function TeamPage() {
   const { isOwner, loading } = useAuth();
-  const nav = useNavigate();
   const qc = useQueryClient();
 
-  useEffect(() => { if (!loading && !isOwner) nav({ to: "/" }); }, [isOwner, loading, nav]);
+  if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
   const { data: members } = useQuery({
     queryKey: ["team"],

@@ -1,9 +1,10 @@
-import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { enforceRateLimit } from "@/lib/rate-limit.functions";
 import { useAuth } from "@/lib/auth";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +25,7 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const checkLimit = useServerFn(enforceRateLimit);
 
-  if (!loading && user) return <Navigate to="/" replace />;
+  if (!loading && user) return <RedirectOnce to="/" />;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
