@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
 
 /**
  * Subscribes to changes on key tables and invalidates affected queries
@@ -8,14 +9,18 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export function useRealtimeSync() {
   const qc = useQueryClient();
+  const { user, loading } = useAuth();
 
   useEffect(() => {
+    if (loading || !user) return;
+
     const invalidate = (keys: string[]) =>
       keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
-    const channel = supabase
-      .channel("global-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "rentals" }, () => {
+    try {
+      const channel = supabase
+        .channel("global-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "rentals" }, () => {
         invalidate([
           "rentals", "my-rentals", "bikes", "bikes-all", "bikes-available", "bikes-available-public",
           "dashboard-stats", "report", "customer-history", "bike-profit",
@@ -68,8 +73,11 @@ export function useRealtimeSync() {
       })
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [qc]);
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.warn("[realtime] subscription unavailable", error);
+    }
+  }, [qc, loading, user]);
 }
