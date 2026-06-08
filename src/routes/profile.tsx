@@ -67,7 +67,6 @@ function ProfilePage() {
   const { user, roles, loading } = useAuth();
   const [topup, setTopup] = useState(false);
   const [amount, setAmount] = useState("1000");
-  if (!loading && !user) return <RedirectOnce to="/auth" />;
 
   const { data: profile, refetch: refetchProfile } = useQuery({
     queryKey: ["profile", user?.id],
@@ -87,6 +86,8 @@ function ProfilePage() {
       return data ?? [];
     },
   });
+
+  if (!loading && !user) return <RedirectOnce to="/auth" />;
 
   const handleTopup = async () => {
     // Self-service top-up is disabled. Balance can only be credited by an
