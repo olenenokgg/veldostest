@@ -168,22 +168,24 @@ function AppShellInner({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* mobile bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-sidebar text-sidebar-foreground border-t border-sidebar-border flex justify-around py-2">
-        {visible.slice(0, 5).map((it) => {
-          const Icon = it.icon;
-          const active = loc.pathname === it.to;
-          return (
-            <Link
-              key={it.to}
-              to={it.to}
-              className={`flex flex-col items-center text-[10px] px-2 ${active ? "text-primary" : "text-sidebar-foreground/70"}`}
-            >
-              <Icon className="h-5 w-5 mb-0.5" />
-              {it.label}
-            </Link>
-          );
-        })}
+      {/* mobile bar — scrollable so every role's menu items stay reachable */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-sidebar text-sidebar-foreground border-t border-sidebar-border overflow-x-auto">
+        <div className="flex py-2 px-2 gap-1 min-w-max">
+          {visible.map((it) => {
+            const Icon = it.icon;
+            const active = loc.pathname === it.to;
+            return (
+              <Link
+                key={it.to}
+                to={it.to}
+                className={`flex flex-col items-center text-[10px] px-3 shrink-0 ${active ? "text-primary" : "text-sidebar-foreground/70"}`}
+              >
+                <Icon className="h-5 w-5 mb-0.5" />
+                {it.label}
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">

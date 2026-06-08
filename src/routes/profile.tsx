@@ -15,13 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ShieldCheck, User as UserIcon, History, Wallet, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PaymentDialog } from "@/components/payment-dialog";
-import { useState } from "react";
+import { ShieldCheck, User as UserIcon, History, Wallet } from "lucide-react";
 import { fmtMoney } from "@/lib/format";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/profile")({ component: ProfileGate });
 
@@ -87,10 +82,8 @@ function ProfileGate() {
 
 function ProfilePage() {
   const { user, roles, loading } = useAuth();
-  const [topup, setTopup] = useState(false);
-  const [amount, setAmount] = useState("1000");
 
-  const { data: profile, refetch: refetchProfile } = useQuery({
+  const { data: profile } = useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -114,12 +107,6 @@ function ProfilePage() {
   });
 
   if (!loading && !user) return <RedirectOnce to="/auth" />;
-
-  const handleTopup = async () => {
-    // Self-service top-up is disabled. Balance can only be credited by an
-    // administrator (RLS + trigger enforce this on the server side too).
-    toast.error("Пополнение баланса доступно только администратору");
-  };
 
   if (!user) return null;
 
@@ -190,33 +177,14 @@ function ProfilePage() {
             <Wallet className="h-4 w-4" /> Баланс
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-4">
+        <CardContent>
           <div>
             <div className="text-sm text-muted-foreground">Текущий баланс</div>
             <div className="text-3xl font-bold">{fmtMoney(Number(profile?.balance ?? 0))}</div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Пополнение баланса доступно только администратору.
+            </p>
           </div>
-          <div className="flex items-end gap-2 ml-auto">
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Сумма пополнения</label>
-              <Input
-                type="number"
-                min="1"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-36"
-              />
-            </div>
-            <Button onClick={() => setTopup(true)}>
-              <Plus className="h-4 w-4 mr-1" /> Пополнить
-            </Button>
-          </div>
-          <PaymentDialog
-            open={topup}
-            onOpenChange={setTopup}
-            amount={Number(amount) || 0}
-            title={`Пополнение баланса на ${fmtMoney(Number(amount) || 0)}`}
-            onPaid={handleTopup}
-          />
         </CardContent>
       </Card>
 

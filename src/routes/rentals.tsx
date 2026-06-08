@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone } from "@/lib/format";
+import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone, normalizePhone } from "@/lib/format";
 import { Plus, Check, Trash2, Clock, FileText, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -608,7 +608,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         city: "Москва",
         customer: {
           full_name: fullName,
-          phone: phone || null,
+          phone: normalizePhone(phone),
           birth_date: birthDate || null,
           passport_type: passportType || "Паспорт РФ",
           passport_series_number: passportSn || null,
@@ -616,7 +616,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           passport_issued_date: passportIssuedDate || null,
           registration_address: regAddress || null,
           actual_address: actualAddress || null,
-          additional_phone: additionalPhone || null,
+          additional_phone: normalizePhone(additionalPhone),
         },
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
@@ -1085,7 +1085,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     try {
       const customerPayload: any = {
         full_name: customerName,
-        phone: customerPhone || null,
+        phone: normalizePhone(customerPhone),
         birth_date: birthDate || null,
         passport_type: passportType || "Паспорт РФ",
         passport_series_number: passportSn || null,
@@ -1093,7 +1093,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         passport_issued_date: passportIssuedDate || null,
         registration_address: regAddress || null,
         actual_address: actualAddress || null,
-        additional_phone: additionalPhone || null,
+        additional_phone: normalizePhone(additionalPhone),
       };
       let customerId: string | null = null;
       if (customerPhone) {
