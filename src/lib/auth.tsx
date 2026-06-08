@@ -101,18 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub?.subscription.unsubscribe();
     };
   }, []);
-        });
-    } catch (e) {
-      console.warn("[auth] getSession threw synchronously", e);
-      void finishAuth(null);
-    }
-
-    return () => {
-      active = false;
-      clearTimeout(hardTimeout);
-      sub?.subscription.unsubscribe();
-    };
-  }, []);
 
   const hasRole = (r: AppRole) => roles.includes(r);
 
