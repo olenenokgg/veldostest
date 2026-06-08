@@ -1,7 +1,8 @@
-import { Link, Navigate, useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Bike, Calendar, LogOut, UserCircle, LayoutGrid, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,7 +41,7 @@ function ClientShellInner({ children }: { children: ReactNode }) {
     return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
   }
 
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) return <RedirectOnce to="/auth" />;
 
   const items = [
     { to: "/catalog", label: "Каталог", icon: LayoutGrid },

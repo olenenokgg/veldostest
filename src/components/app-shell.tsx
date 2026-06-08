@@ -1,7 +1,8 @@
-import { Link, Navigate, useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { RedirectOnce } from "@/components/redirect-once";
 import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText, MapPin, BatteryCharging } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -58,10 +59,10 @@ function AppShellInner({ children }: { children: ReactNode }) {
   useRealtimeSync();
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
-  if (!user) return <Navigate to="/auth" replace />;
-  if (roles.length === 0) return <Navigate to="/book" replace />;
+  if (!user) return <RedirectOnce to="/auth" />;
+  if (roles.length === 0) return <RedirectOnce to="/book" />;
   if (!roles.includes("owner") && !roles.includes("manager") && roles.includes("repair_master") && loc.pathname !== "/repairs") {
-    return <Navigate to="/repairs" replace />;
+    return <RedirectOnce to="/repairs" />;
   }
 
   const visible = items.filter((i) => i.roles.some((r) => roles.includes(r as any)));
