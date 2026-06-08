@@ -495,6 +495,7 @@ function ImportCustomersDialog({ onClose, onDone }: { onClose: () => void; onDon
     const ws = wb.Sheets[wb.SheetNames[0]];
     const raw: any[] = XLSX.utils.sheet_to_json(ws, { defval: "" });
     const dateFields = new Set(["birth_date", "passport_issued_date"]);
+    const phoneFields = new Set(["phone", "additional_phone"]);
     const mapped = raw.map((r) => {
       const out: any = {};
       for (const k of Object.keys(r)) {
@@ -502,6 +503,7 @@ function ImportCustomersDialog({ onClose, onDone }: { onClose: () => void; onDon
         if (!key) continue;
         let v = r[k];
         if (dateFields.has(key)) v = xlsxDateToISO(v);
+        else if (phoneFields.has(key)) v = normalizePhone(v === "" ? null : String(v));
         else v = v === "" ? null : String(v);
         out[key] = v;
       }
