@@ -40,7 +40,8 @@ function AuthPage() {
       }
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email, password,
+          email,
+          password,
           options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}/` },
         });
         if (error) {
@@ -62,7 +63,9 @@ function AuthPage() {
       nav({ to: "/" });
     } catch {
       toast.error("Произошла ошибка. Попробуйте снова.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -83,14 +86,15 @@ function AuthPage() {
             className="rounded-3xl shadow-2xl max-h-[60vh] w-full object-cover border-4 border-primary-foreground/10"
           />
         </div>
-
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>{mode === "login" ? "Вход" : "Регистрация"}</CardTitle>
             <CardDescription>
-              {mode === "login" ? "Войдите в систему" : "Первый зарегистрированный аккаунт становится владельцем"}
+              {mode === "login"
+                ? "Войдите в систему"
+                : "Первый зарегистрированный аккаунт становится владельцем"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -98,22 +102,43 @@ function AuthPage() {
               {mode === "signup" && (
                 <div className="space-y-2">
                   <Label htmlFor="name">Имя</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                  />
                 </div>
               )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Пароль</Label>
-                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>
                 {busy ? "..." : mode === "login" ? "Войти" : "Создать аккаунт"}
               </Button>
-              <button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}
-                className="text-sm text-muted-foreground hover:text-foreground w-full text-center">
+              <button
+                type="button"
+                onClick={() => setMode(mode === "login" ? "signup" : "login")}
+                className="text-sm text-muted-foreground hover:text-foreground w-full text-center"
+              >
                 {mode === "login" ? "Нет аккаунта? Зарегистрироваться" : "Уже есть аккаунт? Войти"}
               </button>
             </form>

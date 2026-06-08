@@ -3,14 +3,34 @@ import { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { RedirectOnce } from "@/components/redirect-once";
-import { Bike, LayoutDashboard, KeyRound, Package, Wrench, Users, LogOut, Shield, UserCircle, Activity, FileText, MapPin, BatteryCharging } from "lucide-react";
+import {
+  Bike,
+  LayoutDashboard,
+  KeyRound,
+  Package,
+  Wrench,
+  Users,
+  LogOut,
+  Shield,
+  UserCircle,
+  Activity,
+  FileText,
+  MapPin,
+  BatteryCharging,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { LocationProvider, useLocationCtx } from "@/lib/location-context";
 
 const items = [
   { to: "/", label: "Дашборд", icon: LayoutDashboard, roles: ["owner", "manager"] },
-  
+
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
   { to: "/batteries", label: "Аккумуляторы", icon: BatteryCharging, roles: ["owner", "manager"] },
@@ -18,35 +38,59 @@ const items = [
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/reports", label: "Отчёты", icon: FileText, roles: ["owner"] },
-  
+
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
   { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner"] },
   { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager"] },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
-  return <LocationProvider><AppShellInner>{children}</AppShellInner></LocationProvider>;
+  return (
+    <LocationProvider>
+      <AppShellInner>{children}</AppShellInner>
+    </LocationProvider>
+  );
 }
 
 function CityLocationSwitcher() {
   const { cities, locations, cityId, locationId, setCity, setLocation } = useLocationCtx();
   const cityLocs = locations.filter((l) => l.city_id === cityId);
   if (cities.length === 0) {
-    return <div className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3" /> Нет доступных пунктов</div>;
+    return (
+      <div className="text-xs text-muted-foreground flex items-center gap-1">
+        <MapPin className="h-3 w-3" /> Нет доступных пунктов
+      </div>
+    );
   }
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <MapPin className="h-4 w-4 text-muted-foreground" />
       <Select value={cityId ?? ""} onValueChange={(v) => setCity(v)}>
-        <SelectTrigger className="h-8 w-36"><SelectValue placeholder="Город" /></SelectTrigger>
+        <SelectTrigger className="h-8 w-36">
+          <SelectValue placeholder="Город" />
+        </SelectTrigger>
         <SelectContent>
-          {cities.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          {cities.map((c) => (
+            <SelectItem key={c.id} value={c.id}>
+              {c.name}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
-      <Select value={locationId ?? ""} onValueChange={(v) => setLocation(v)} disabled={cityLocs.length === 0}>
-        <SelectTrigger className="h-8 w-44"><SelectValue placeholder={cityLocs.length === 0 ? "Нет пунктов" : "Пункт"} /></SelectTrigger>
+      <Select
+        value={locationId ?? ""}
+        onValueChange={(v) => setLocation(v)}
+        disabled={cityLocs.length === 0}
+      >
+        <SelectTrigger className="h-8 w-44">
+          <SelectValue placeholder={cityLocs.length === 0 ? "Нет пунктов" : "Пункт"} />
+        </SelectTrigger>
         <SelectContent>
-          {cityLocs.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+          {cityLocs.map((l) => (
+            <SelectItem key={l.id} value={l.id}>
+              {l.name}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </div>
@@ -58,10 +102,20 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const loc = useLocation();
   useRealtimeSync();
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
+  if (loading)
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        Загрузка…
+      </div>
+    );
   if (!user) return <RedirectOnce to="/auth" />;
   if (roles.length === 0) return <RedirectOnce to="/book" />;
-  if (!roles.includes("owner") && !roles.includes("manager") && roles.includes("repair_master") && loc.pathname !== "/repairs") {
+  if (
+    !roles.includes("owner") &&
+    !roles.includes("manager") &&
+    roles.includes("repair_master") &&
+    loc.pathname !== "/repairs"
+  ) {
     return <RedirectOnce to="/repairs" />;
   }
 
@@ -78,10 +132,15 @@ function AppShellInner({ children }: { children: ReactNode }) {
             const active = loc.pathname === it.to;
             const Icon = it.icon;
             return (
-              <Link key={it.to} to={it.to}
+              <Link
+                key={it.to}
+                to={it.to}
                 className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
-                  active ? "bg-sidebar-primary text-sidebar-primary-foreground" : "hover:bg-sidebar-accent text-sidebar-foreground/80"
-                }`}>
+                  active
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "hover:bg-sidebar-accent text-sidebar-foreground/80"
+                }`}
+              >
                 <Icon className="h-4 w-4" /> {it.label}
               </Link>
             );
@@ -91,10 +150,19 @@ function AppShellInner({ children }: { children: ReactNode }) {
           <div className="px-3 text-xs text-sidebar-foreground/60">
             {user.email}
             <div className="mt-0.5 text-sidebar-foreground/40">
-              {roles.map((r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" }[r])).join(", ")}
+              {roles
+                .map(
+                  (r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" })[r],
+                )
+                .join(", ")}
             </div>
           </div>
-          <Button variant="ghost" size="sm" className="w-full justify-start text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+            onClick={signOut}
+          >
             <LogOut className="h-4 w-4 mr-2" /> Выйти
           </Button>
         </div>
@@ -106,8 +174,13 @@ function AppShellInner({ children }: { children: ReactNode }) {
           const Icon = it.icon;
           const active = loc.pathname === it.to;
           return (
-            <Link key={it.to} to={it.to} className={`flex flex-col items-center text-[10px] px-2 ${active ? "text-primary" : "text-sidebar-foreground/70"}`}>
-              <Icon className="h-5 w-5 mb-0.5" />{it.label}
+            <Link
+              key={it.to}
+              to={it.to}
+              className={`flex flex-col items-center text-[10px] px-2 ${active ? "text-primary" : "text-sidebar-foreground/70"}`}
+            >
+              <Icon className="h-5 w-5 mb-0.5" />
+              {it.label}
             </Link>
           );
         })}

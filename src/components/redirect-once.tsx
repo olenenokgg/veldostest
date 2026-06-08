@@ -16,5 +16,9 @@ export function RedirectOnce({ to }: { to: AppRoute }) {
     navigate({ to, replace: true });
   }, [location.pathname, navigate, to]);
 
-  return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Загрузка…</div>;
+  return (
+    <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+      Загрузка…
+    </div>
+  );
 }
