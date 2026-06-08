@@ -177,33 +177,14 @@ function ProfilePage() {
             <Wallet className="h-4 w-4" /> Баланс
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-end gap-4">
+        <CardContent>
           <div>
             <div className="text-sm text-muted-foreground">Текущий баланс</div>
             <div className="text-3xl font-bold">{fmtMoney(Number(profile?.balance ?? 0))}</div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Пополнение баланса доступно только администратору.
+            </p>
           </div>
-          <div className="flex items-end gap-2 ml-auto">
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">Сумма пополнения</label>
-              <Input
-                type="number"
-                min="1"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-36"
-              />
-            </div>
-            <Button onClick={() => setTopup(true)}>
-              <Plus className="h-4 w-4 mr-1" /> Пополнить
-            </Button>
-          </div>
-          <PaymentDialog
-            open={topup}
-            onOpenChange={setTopup}
-            amount={Number(amount) || 0}
-            title={`Пополнение баланса на ${fmtMoney(Number(amount) || 0)}`}
-            onPaid={handleTopup}
-          />
         </CardContent>
       </Card>
 
