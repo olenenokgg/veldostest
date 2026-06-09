@@ -74,20 +74,21 @@ type AuditLogRow = {
 };
 
 function ProfileGate() {
-  const { roles, loading } = useAuth();
+  const { user, roles, loading, rolesLoading } = useAuth();
   const [authTimedOut, setAuthTimedOut] = useState(false);
+  const blockingLoading = loading || (!!user && rolesLoading);
 
   useEffect(() => {
-    if (!loading) {
+    if (!blockingLoading) {
       setAuthTimedOut(false);
       return;
     }
     const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
     return () => window.clearTimeout(timer);
-  }, [loading]);
+  }, [blockingLoading]);
 
-  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
-  if (loading)
+  if (blockingLoading && authTimedOut) return <RedirectOnce to="/auth" />;
+  if (blockingLoading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
         Загрузка…

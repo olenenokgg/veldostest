@@ -98,22 +98,23 @@ function CityLocationSwitcher() {
 }
 
 function AppShellInner({ children }: { children: ReactNode }) {
-  const { user, loading, roles, signOut } = useAuth();
+  const { user, loading, rolesLoading, roles, signOut } = useAuth();
   const [authTimedOut, setAuthTimedOut] = useState(false);
   const loc = useLocation();
   useRealtimeSync();
+  const blockingLoading = loading || (!!user && rolesLoading);
 
   useEffect(() => {
-    if (!loading) {
+    if (!blockingLoading) {
       setAuthTimedOut(false);
       return;
     }
     const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
     return () => window.clearTimeout(timer);
-  }, [loading]);
+  }, [blockingLoading]);
 
-  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
-  if (loading)
+  if (blockingLoading && authTimedOut) return <RedirectOnce to="/auth" />;
+  if (blockingLoading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
         Загрузка…
