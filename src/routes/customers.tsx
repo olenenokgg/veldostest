@@ -187,8 +187,8 @@ function CustomersPage() {
         </CardContent>
       </Card>
 
-      {editing && <EditCustomerDialog key={editing.id} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
-      {creating && <EditCustomerDialog key="__new" customer={{}} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {editing && <EditCustomerDialog key={editing.id} customer={editing} cityId={cityId} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {creating && <EditCustomerDialog key="__new" customer={{}} cityId={cityId} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
       {/* Импорт Excel убран */}
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
