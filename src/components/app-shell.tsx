@@ -130,7 +130,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
     return <RedirectOnce to="/repairs" />;
   }
 
-  const visible = items.filter((i) => i.roles.some((r) => roles.includes(r as any)));
+  const visible = items.filter((i) => i.roles.some((r) => roles.includes(r)));
 
   return (
     <div className="min-h-screen flex bg-background">
