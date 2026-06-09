@@ -253,8 +253,6 @@ function EditCustomerDialog({ customer, cityId, onClose, onDone }: { customer: a
       notes: notes || null,
       ...(isNew ? { city_id: cityId } : {}),
     };
-    // suppress unused warning if not new
-    void cityId;
     const { error } = isNew
       ? await supabase.from("customers").insert(payload)
       : await supabase.from("customers").update(payload).eq("id", customer.id);
