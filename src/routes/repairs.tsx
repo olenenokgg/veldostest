@@ -235,8 +235,15 @@ function PartsEditor({
   parts: PartRow[];
   onChange: (next: PartRow[]) => void;
 }) {
+  const [search, setSearch] = useState("");
   const usedIds = new Set(parts.map((p) => p.product_id));
   const addable = (products ?? []).filter((p: any) => p.stock > 0 && !usedIds.has(p.id));
+  const s = search.trim().toLowerCase();
+  const filtered = s
+    ? addable.filter((p: any) =>
+        (p.name ?? "").toLowerCase().includes(s) ||
+        (p.sku ?? "").toLowerCase().includes(s))
+    : addable;
   const setQty = (i: number, q: number) => {
     const next = parts.slice();
     next[i] = { ...next[i], qty: Math.max(1, q | 0) };
@@ -246,9 +253,10 @@ function PartsEditor({
     const next = parts.slice(); next.splice(i, 1); onChange(next);
   };
   const add = (productId: string) => {
-    if (!productId || productId === "__pick") return;
+    if (!productId) return;
     if (usedIds.has(productId)) return;
     onChange([...parts, { product_id: productId, qty: 1 }]);
+    setSearch("");
   };
   const total = parts.reduce((s, r) => {
     const p = products.find((x: any) => x.id === r.product_id);
@@ -261,7 +269,7 @@ function PartsEditor({
       <div className="space-y-2">
         {parts.map((row, i) => {
           const p = products.find((x: any) => x.id === row.product_id);
-          const max = (p?.stock ?? 0) + row.qty; // allow current qty even if stock=0 (already reserved)
+          const max = (p?.stock ?? 0) + row.qty;
           return (
             <div key={row.product_id} className="flex items-center gap-2">
               <div className="flex-1 text-sm">
@@ -275,18 +283,46 @@ function PartsEditor({
           );
         })}
       </div>
-      <Select value="__pick" onValueChange={add}>
-        <SelectTrigger><SelectValue placeholder="+ Добавить деталь" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__pick" disabled>+ Добавить деталь</SelectItem>
-          {addable.length === 0 && <SelectItem value="__empty" disabled>Нет доступных деталей</SelectItem>}
-          {addable.map((p: any) => (
-            <SelectItem key={p.id} value={p.id}>
-              {p.name} · ост. {p.stock} · {Number(p.price).toFixed(0)}₽
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <div className="rounded-md border">
+        <div className="relative border-b">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Поиск запчасти по названию или артикулу…"
+            className="pl-8 border-0 focus-visible:ring-0"
+          />
+        </div>
+        <div className="max-h-48 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <div className="px-3 py-4 text-center text-sm text-muted-foreground">
+              {addable.length === 0 ? "Нет доступных деталей" : "Ничего не найдено"}
+            </div>
+          ) : (
+            filtered.map((p: any) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => add(p.id)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+              >
+                {p.image_url ? (
+                  <img src={p.image_url} alt="" className="h-8 w-8 rounded object-cover" />
+                ) : (
+                  <div className="h-8 w-8 rounded bg-muted" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="truncate font-medium">{p.name}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {p.sku ? `${p.sku} · ` : ""}ост. {p.stock} · {Number(p.price).toFixed(0)}₽
+                  </div>
+                </div>
+                <Plus className="h-4 w-4 text-muted-foreground shrink-0" />
+              </button>
+            ))
+          )}
+        </div>
+      </div>
       <div className="text-xs text-right text-muted-foreground">Стоимость деталей: <b>{fmtMoney(total)}</b></div>
     </div>
   );
