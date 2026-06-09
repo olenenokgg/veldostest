@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Trash2, Pencil, History, FileText, Plus, Download } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone, normalizePhone } from "@/lib/format";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 import * as XLSX from "xlsx";
 
 
