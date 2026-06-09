@@ -9,6 +9,7 @@ interface AuthCtx {
   session: Session | null;
   roles: AppRole[];
   loading: boolean;
+  rolesLoading: boolean;
   hasRole: (r: AppRole) => boolean;
   isOwner: boolean;
   isManager: boolean;
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rolesLoading, setRolesLoading] = useState(false);
   const lastSessionIdRef = useRef<string | null>(null);
 
   const loadRoles = async (uid: string | undefined): Promise<AppRole[]> => {
@@ -62,17 +64,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastSessionIdRef.current = sess?.user?.id ?? null;
       setSession(sess);
       setUser(sess?.user ?? null);
+      if (!sess?.user?.id) setRolesLoading(false);
       setLoading(false);
     };
 
     const refreshRoles = async (uid: string | undefined) => {
       if (!uid) {
-        if (active) setRoles([]);
+        if (active) {
+          setRoles([]);
+          setRolesLoading(false);
+        }
         return;
+      }
+      if (active) {
+        setRoles([]);
+        setRolesLoading(true);
       }
       const nextRoles = await loadRoles(uid);
       if (!active || lastSessionIdRef.current !== uid) return;
       setRoles(nextRoles);
+      setRolesLoading(false);
     };
 
     const hardTimeout = setTimeout(() => {
@@ -82,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
       setUser(null);
       setRoles([]);
+      setRolesLoading(false);
       setLoading(false);
     }, AUTH_TIMEOUT_MS);
 
@@ -145,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         roles,
         loading,
+        rolesLoading,
         hasRole,
         isOwner: hasRole("owner"),
         isManager: hasRole("manager"),
