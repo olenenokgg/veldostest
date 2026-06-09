@@ -65,6 +65,14 @@ const ACTION_LABEL: Record<string, string> = {
   DELETE: "Удаление",
 };
 
+type AuditLogRow = {
+  id: string;
+  created_at: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+};
+
 function ProfileGate() {
   const { roles, loading } = useAuth();
   const [authTimedOut, setAuthTimedOut] = useState(false);
@@ -225,7 +233,7 @@ function ProfilePage() {
                   </TableCell>
                 </TableRow>
               )}
-              {(logs ?? []).map((l: any) => (
+              {((logs ?? []) as AuditLogRow[]).map((l) => (
                 <TableRow key={l.id}>
                   <TableCell className="text-sm">
                     {new Date(l.created_at).toLocaleString("ru-RU")}
