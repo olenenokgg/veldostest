@@ -50,10 +50,9 @@ function applyCacheHeaders(headers: Headers, url: URL, status: number): void {
   }
   const ct = headers.get("content-type") ?? "";
   if (ct.includes("text/html")) {
-    // HTML: short browser cache, CDN may serve stale while revalidating.
-    // Authenticated pages set their own private cache-control upstream.
+    // HTML must not be cached; stale shells can preserve broken auth/loading code.
     if (!headers.has("Cache-Control")) {
-      headers.set("Cache-Control", "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=86400");
+      headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
     }
     // Ensure CDN keyed by accept-encoding only — never on cookies/auth.
     if (!headers.has("Vary")) headers.set("Vary", "Accept-Encoding");
