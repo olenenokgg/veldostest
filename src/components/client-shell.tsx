@@ -53,7 +53,7 @@ function ClientShellInner({ children }: { children: ReactNode }) {
       setAuthTimedOut(false);
       return;
     }
-    const timer = window.setTimeout(() => setAuthTimedOut(true), 6500);
+    const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
     return () => window.clearTimeout(timer);
   }, [loading]);
 

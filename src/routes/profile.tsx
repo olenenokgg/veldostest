@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, AppRole } from "@/lib/auth";
 import { RedirectOnce } from "@/components/redirect-once";
@@ -66,6 +67,18 @@ const ACTION_LABEL: Record<string, string> = {
 
 function ProfileGate() {
   const { roles, loading } = useAuth();
+  const [authTimedOut, setAuthTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setAuthTimedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+
+  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
   if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
