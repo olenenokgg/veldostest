@@ -48,13 +48,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     let initialized = false;
     let sub: { subscription: { unsubscribe: () => void } } | undefined;
-    let hardTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const hardTimeout = setTimeout(() => {
+      if (!active || initialized) return;
+      console.warn("[auth] hard timeout — releasing loading state without session");
+      initialized = true;
+      lastSessionIdRef.current = null;
+      setSession(null);
+      setUser(null);
+      setRoles([]);
+      setLoading(false);
+    }, 5000);
 
     const finishAuth = async (sess: Session | null) => {
       const nextRoles = await loadRoles(sess?.user?.id);
       if (!active) return;
       initialized = true;
-      if (hardTimeout) clearTimeout(hardTimeout);
+      clearTimeout(hardTimeout);
       lastSessionIdRef.current = sess?.user?.id ?? null;
       setSession(sess);
       setUser(sess?.user ?? null);
@@ -69,17 +79,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return Promise.race([supabase.auth.getSession(), timeout]);
     };
 
-    hardTimeout = setTimeout(() => {
-      if (!active || initialized) return;
-      console.warn("[auth] hard timeout — releasing loading state without session");
-      initialized = true;
-      lastSessionIdRef.current = null;
-      setSession(null);
-      setUser(null);
-      setRoles([]);
-      setLoading(false);
-    }, 5000);
-
     const initAuth = async () => {
       try {
         const { data } = await getSessionWithTimeout();
@@ -88,16 +87,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn("[auth] session init failed", error);
         await finishAuth(null);
       } finally {
-        if (!active) return;
-        try {
-          const res = supabase.auth.onAuthStateChange((event, sess) => {
-            const nextSessionId = sess?.user?.id ?? null;
-            if (event === "INITIAL_SESSION" || nextSessionId === lastSessionIdRef.current) return;
-            void finishAuth(sess);
-          });
-          sub = res.data;
-        } catch (e) {
-          console.warn("[auth] onAuthStateChange threw", e);
+        if (active) {
+          try {
+            const res = supabase.auth.onAuthStateChange((event, sess) => {
+              const nextSessionId = sess?.user?.id ?? null;
+              if (event === "INITIAL_SESSION" || nextSessionId === lastSessionIdRef.current) return;
+              void finishAuth(sess);
+            });
+            sub = res.data;
+          } catch (e) {
+            console.warn("[auth] onAuthStateChange threw", e);
+          }
         }
       }
     };
@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      if (hardTimeout) clearTimeout(hardTimeout);
+      clearTimeout(hardTimeout);
       sub?.subscription.unsubscribe();
     };
   }, []);
@@ -114,13 +114,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasRole = (r: AppRole) => roles.includes(r);
 
   return (
-    <Ctx.Provider value={{
-      user, session, roles, loading, hasRole,
-      isOwner: hasRole("owner"),
-      isManager: hasRole("manager"),
-      isMaster: hasRole("repair_master"),
-      signOut: async () => { await supabase.auth.signOut(); },
-    }}>{children}</Ctx.Provider>
+    <Ctx.Provider
+      value={{
+        user,
+        session,
+        roles,
+        loading,
+        hasRole,
+        isOwner: hasRole("owner"),
+        isManager: hasRole("manager"),
+        isMaster: hasRole("repair_master"),
+        signOut: async () => {
+          await supabase.auth.signOut();
+        },
+      }}
+    >
+      {children}
+    </Ctx.Provider>
   );
 }
 
