@@ -218,7 +218,7 @@ function RoleSelect({ uid, current, onChanged }: { uid: string; current: string;
   );
 }
 
-function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
+function EditCustomerDialog({ customer, cityId, onClose, onDone }: { customer: any; cityId: string | null; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(customer?.full_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [additionalPhone, setAdditionalPhone] = useState(customer?.additional_phone ?? "");
