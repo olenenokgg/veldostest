@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { RedirectOnce } from "@/components/redirect-once";
@@ -99,9 +99,20 @@ function CityLocationSwitcher() {
 
 function AppShellInner({ children }: { children: ReactNode }) {
   const { user, loading, roles, signOut } = useAuth();
+  const [authTimedOut, setAuthTimedOut] = useState(false);
   const loc = useLocation();
   useRealtimeSync();
 
+  useEffect(() => {
+    if (!loading) {
+      setAuthTimedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAuthTimedOut(true), 6500);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+
+  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
   if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
