@@ -21,6 +21,7 @@ const Ctx = createContext<AuthCtx | undefined>(undefined);
 
 const AUTH_TIMEOUT_MS = 3000;
 const ROLES_TIMEOUT_MS = 3000;
+const SESSION_TIMEOUT = Symbol("session-timeout");
 
 function hasAuthCallbackParams(): boolean {
   if (typeof window === "undefined") return false;
@@ -152,10 +153,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return null;
           },
         );
-        const sessionTimeout = new Promise<Session | null>((resolve) =>
-          setTimeout(() => resolve(null), AUTH_TIMEOUT_MS),
+        const sessionTimeout = new Promise<typeof SESSION_TIMEOUT>((resolve) =>
+          setTimeout(() => resolve(SESSION_TIMEOUT), AUTH_TIMEOUT_MS),
         );
-        const sess = await Promise.race([sessionRequest, sessionTimeout]);
+        const result = await Promise.race([sessionRequest, sessionTimeout]);
+        const sess = result === SESSION_TIMEOUT ? null : result;
+        if (result === SESSION_TIMEOUT) {
+          console.warn("[auth] session init timed out");
+          clearStoredSessionHints();
+        }
         applySession(sess);
         void refreshRoles(sess?.user?.id);
       } catch (error) {
