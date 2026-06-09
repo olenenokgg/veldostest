@@ -176,7 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = supabase.auth.onAuthStateChange((event, sess) => {
         const nextSessionId = sess?.user?.id ?? null;
-        if (event === "INITIAL_SESSION" || nextSessionId === lastSessionIdRef.current) return;
+        if (event === "INITIAL_SESSION" && !nextSessionId) return;
+        if (nextSessionId === lastSessionIdRef.current) return;
         applySession(sess);
         void refreshRoles(sess?.user?.id);
       });
