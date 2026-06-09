@@ -34,6 +34,35 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+const assetRecoveryScript = `(() => {
+  const retryParam = "_asset_retry";
+  const isAssetFailure = (value) => String(value && (value.message || value.reason || value) || "").includes("dynamically imported module") || String(value && (value.message || value.reason || value) || "").includes("/assets/");
+  const retry = () => {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has(retryParam)) return;
+      url.searchParams.set(retryParam, Date.now().toString());
+      window.location.replace(url.toString());
+    } catch {}
+  };
+  window.addEventListener("unhandledrejection", (event) => {
+    if (isAssetFailure(event.reason)) retry();
+  });
+  window.addEventListener("error", (event) => {
+    const target = event.target;
+    const url = target && (target.src || target.href);
+    if (typeof url === "string" && url.includes("/assets/")) retry();
+  }, true);
+  window.addEventListener("load", () => {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has(retryParam)) return;
+      url.searchParams.delete(retryParam);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch {}
+  }, { once: true });
+})();`;
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -62,7 +91,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru">
       <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <body>{children}<script dangerouslySetInnerHTML={{ __html: assetRecoveryScript }} /><Scripts /></body>
     </html>
   );
 }
