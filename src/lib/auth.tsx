@@ -21,12 +21,46 @@ const Ctx = createContext<AuthCtx | undefined>(undefined);
 
 const AUTH_TIMEOUT_MS = 3000;
 const ROLES_TIMEOUT_MS = 3000;
+const SESSION_TIMEOUT = Symbol("session-timeout");
+
+function hasAuthCallbackParams(): boolean {
+  if (typeof window === "undefined") return false;
+  const value = `${window.location.search}${window.location.hash}`;
+  return /(?:[?&#](?:code|access_token|refresh_token)=)/.test(value);
+}
+
+function hasStoredSessionHint(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith("sb-") && key.endsWith("-auth-token")) return true;
+    }
+  } catch (e) {
+    console.warn("[auth] local session storage is unavailable", e);
+  }
+  return false;
+}
+
+function clearStoredSessionHints(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith("sb-") && key.endsWith("-auth-token")) keys.push(key);
+    }
+    keys.forEach((key) => window.localStorage.removeItem(key));
+  } catch (e) {
+    console.warn("[auth] failed to clear stale local session", e);
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => hasStoredSessionHint() || hasAuthCallbackParams());
   const [rolesLoading, setRolesLoading] = useState(false);
   const lastSessionIdRef = useRef<string | null>(null);
 
@@ -89,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const hardTimeout = setTimeout(() => {
       if (!active) return;
       console.warn("[auth] session timeout — releasing loading state without session");
+      clearStoredSessionHints();
       lastSessionIdRef.current = null;
       setSession(null);
       setUser(null);
@@ -98,24 +133,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, AUTH_TIMEOUT_MS);
 
     const initAuth = async () => {
+      if (!hasStoredSessionHint() && !hasAuthCallbackParams()) {
+        applySession(null);
+        return;
+      }
       try {
         const sessionRequest = supabase.auth.getSession().then(
           ({ data, error }) => {
             if (error) {
               console.warn("[auth] session init failed", error);
+              clearStoredSessionHints();
               return null;
             }
             return data.session;
           },
           (error) => {
             console.warn("[auth] session init threw", error);
+            clearStoredSessionHints();
             return null;
           },
         );
-        const sessionTimeout = new Promise<Session | null>((resolve) =>
-          setTimeout(() => resolve(null), AUTH_TIMEOUT_MS),
+        const sessionTimeout = new Promise<typeof SESSION_TIMEOUT>((resolve) =>
+          setTimeout(() => resolve(SESSION_TIMEOUT), AUTH_TIMEOUT_MS),
         );
-        const sess = await Promise.race([sessionRequest, sessionTimeout]);
+        const result = await Promise.race([sessionRequest, sessionTimeout]);
+        const sess = result === SESSION_TIMEOUT ? null : result;
+        if (result === SESSION_TIMEOUT) {
+          console.warn("[auth] session init timed out");
+          clearStoredSessionHints();
+        }
         applySession(sess);
         void refreshRoles(sess?.user?.id);
       } catch (error) {
@@ -130,7 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = supabase.auth.onAuthStateChange((event, sess) => {
         const nextSessionId = sess?.user?.id ?? null;
-        if (event === "INITIAL_SESSION" || nextSessionId === lastSessionIdRef.current) return;
+        if (event === "INITIAL_SESSION" && !nextSessionId) return;
+        if (nextSessionId === lastSessionIdRef.current) return;
         applySession(sess);
         void refreshRoles(sess?.user?.id);
       });

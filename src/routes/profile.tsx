@@ -50,6 +50,8 @@ const CLIENT_PERMISSIONS = [
   "Оплата бронирований",
 ];
 
+const PROFILE_TIMEOUT_MS = 3000;
+
 const ENTITY_LABEL: Record<string, string> = {
   bikes: "Велосипед",
   bookings: "Бронирование",
@@ -74,21 +76,20 @@ type AuditLogRow = {
 };
 
 function ProfileGate() {
-  const { user, roles, loading, rolesLoading } = useAuth();
+  const { roles, loading } = useAuth();
   const [authTimedOut, setAuthTimedOut] = useState(false);
-  const blockingLoading = loading || (!!user && rolesLoading);
 
   useEffect(() => {
-    if (!blockingLoading) {
+    if (!loading) {
       setAuthTimedOut(false);
       return;
     }
     const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
     return () => window.clearTimeout(timer);
-  }, [blockingLoading]);
+  }, [loading]);
 
-  if (blockingLoading && authTimedOut) return <RedirectOnce to="/auth" />;
-  if (blockingLoading)
+  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
+  if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
         Загрузка…
@@ -109,8 +110,28 @@ function ProfilePage() {
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user!.id).maybeSingle();
-      return data;
+      const profileRequest = supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user!.id)
+        .maybeSingle()
+        .then(
+          ({ data, error }) => {
+            if (error) console.warn("[profile] profile load failed", error);
+            return data ?? null;
+          },
+          (error) => {
+            console.warn("[profile] profile load threw", error);
+            return null;
+          },
+        );
+      const profileTimeout = new Promise<null>((resolve) =>
+        setTimeout(() => {
+          console.warn("[profile] profile load timed out");
+          resolve(null);
+        }, PROFILE_TIMEOUT_MS),
+      );
+      return Promise.race([profileRequest, profileTimeout]);
     },
   });
 
