@@ -59,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => hasStoredSessionHint() || hasAuthCallbackParams());
   const [rolesLoading, setRolesLoading] = useState(false);
   const lastSessionIdRef = useRef<string | null>(null);
 
