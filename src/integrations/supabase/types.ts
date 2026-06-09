@@ -233,6 +233,7 @@ export type Database = {
           actual_address: string | null
           additional_phone: string | null
           birth_date: string | null
+          city_id: string | null
           created_at: string
           full_name: string
           id: string
@@ -248,6 +249,7 @@ export type Database = {
           actual_address?: string | null
           additional_phone?: string | null
           birth_date?: string | null
+          city_id?: string | null
           created_at?: string
           full_name: string
           id?: string
@@ -263,6 +265,7 @@ export type Database = {
           actual_address?: string | null
           additional_phone?: string | null
           birth_date?: string | null
+          city_id?: string | null
           created_at?: string
           full_name?: string
           id?: string
@@ -274,7 +277,15 @@ export type Database = {
           phone?: string | null
           registration_address?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "customers_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       locations: {
         Row: {
@@ -346,6 +357,41 @@ export type Database = {
           },
         ]
       }
+      product_writeoffs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          product_id: string
+          qty: number
+          reason: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          product_id: string
+          qty: number
+          reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          product_id?: string
+          qty?: number
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_writeoffs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           cost: number
@@ -356,6 +402,7 @@ export type Database = {
           name: string
           price: number
           sku: string | null
+          sort_order: number
           stock: number
         }
         Insert: {
@@ -367,6 +414,7 @@ export type Database = {
           name: string
           price?: number
           sku?: string | null
+          sort_order?: number
           stock?: number
         }
         Update: {
@@ -378,6 +426,7 @@ export type Database = {
           name?: string
           price?: number
           sku?: string | null
+          sort_order?: number
           stock?: number
         }
         Relationships: [

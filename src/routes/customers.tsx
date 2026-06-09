@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Trash2, Pencil, History, FileText, Plus, Download } from "lucide-react";
 import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone, normalizePhone } from "@/lib/format";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 import * as XLSX from "xlsx";
 
 
@@ -33,18 +34,22 @@ const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value =
 function CustomersPage() {
   const [q, setQ] = useState("");
   const { isOwner } = useAuth();
+  const { cityId, cities } = useLocationCtx();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
+  const currentCity = cities.find((c) => c.id === cityId);
 
 
   const { data } = useQuery({
-    queryKey: ["customers-list-all"],
+    queryKey: ["customers-list-all", cityId],
+    enabled: !!cityId,
     queryFn: async () => {
-      // 1) Полный список клиентов из таблицы customers (созданы при оформлении аренд)
+      // 1) Клиенты текущего города (включая без привязки — наследие)
       const { data: allCustomers, error: cErr } = await supabase
-        .from("customers").select("*");
+        .from("customers").select("*")
+        .or(`city_id.eq.${cityId},city_id.is.null`);
       if (cErr) throw cErr;
 
       // 2) Все профили + роли — чтобы определить «зарегистрированных клиентов» (без сотруднических ролей)
@@ -124,7 +129,7 @@ function CustomersPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Клиенты</h1>
-          <p className="text-muted-foreground mt-1">База клиентов проката и сервиса.</p>
+          <p className="text-muted-foreground mt-1">База клиентов{currentCity ? ` · ${currentCity.name}` : ""}.</p>
         </div>
         {isOwner && (
           <div className="flex flex-wrap gap-2">
@@ -182,8 +187,8 @@ function CustomersPage() {
         </CardContent>
       </Card>
 
-      {editing && <EditCustomerDialog key={editing.id} customer={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
-      {creating && <EditCustomerDialog key="__new" customer={{}} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {editing && <EditCustomerDialog key={editing.id} customer={editing} cityId={cityId} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
+      {creating && <EditCustomerDialog key="__new" customer={{}} cityId={cityId} onClose={() => setCreating(false)} onDone={() => { setCreating(false); qc.invalidateQueries({ queryKey: ["customers-list-all"] }); }} />}
       {/* Импорт Excel убран */}
       <HistoryDialog customer={history} onClose={() => setHistory(null)} />
     </div>
@@ -213,7 +218,7 @@ function RoleSelect({ uid, current, onChanged }: { uid: string; current: string;
   );
 }
 
-function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onClose: () => void; onDone: () => void }) {
+function EditCustomerDialog({ customer, cityId, onClose, onDone }: { customer: any; cityId: string | null; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(customer?.full_name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [additionalPhone, setAdditionalPhone] = useState(customer?.additional_phone ?? "");
@@ -246,6 +251,7 @@ function EditCustomerDialog({ customer, onClose, onDone }: { customer: any; onCl
       registration_address: regAddress || null,
       actual_address: actualAddress || null,
       notes: notes || null,
+      ...(isNew ? { city_id: cityId } : {}),
     };
     const { error } = isNew
       ? await supabase.from("customers").insert(payload)
