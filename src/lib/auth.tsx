@@ -69,13 +69,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return Promise.race([supabase.auth.getSession(), timeout]);
     };
 
-    getSessionWithTimeout()
-      .then(({ data }) => finishAuth(data.session))
-      .catch((error) => {
+    hardTimeout = setTimeout(() => {
+      if (!active || initialized) return;
+      console.warn("[auth] hard timeout — releasing loading state without session");
+      initialized = true;
+      lastSessionIdRef.current = null;
+      setSession(null);
+      setUser(null);
+      setRoles([]);
+      setLoading(false);
+    }, 5000);
+
+    const initAuth = async () => {
+      try {
+        const { data } = await getSessionWithTimeout();
+        await finishAuth(data.session);
+      } catch (error) {
         console.warn("[auth] session init failed", error);
-        return finishAuth(null);
-      })
-      .finally(() => {
+        await finishAuth(null);
+      } finally {
         if (!active) return;
         try {
           const res = supabase.auth.onAuthStateChange((event, sess) => {
@@ -87,18 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           console.warn("[auth] onAuthStateChange threw", e);
         }
-      });
+      }
+    };
 
-    hardTimeout = setTimeout(() => {
-      if (!active || initialized) return;
-      console.warn("[auth] hard timeout — releasing loading state without session");
-      initialized = true;
-      lastSessionIdRef.current = null;
-      setSession(null);
-      setUser(null);
-      setRoles([]);
-      setLoading(false);
-    }, 5000);
+    void initAuth();
 
     return () => {
       active = false;
