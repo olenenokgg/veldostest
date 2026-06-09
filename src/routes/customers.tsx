@@ -34,18 +34,22 @@ const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value =
 function CustomersPage() {
   const [q, setQ] = useState("");
   const { isOwner } = useAuth();
+  const { cityId, cities } = useLocationCtx();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [creating, setCreating] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
+  const currentCity = cities.find((c) => c.id === cityId);
 
 
   const { data } = useQuery({
-    queryKey: ["customers-list-all"],
+    queryKey: ["customers-list-all", cityId],
+    enabled: !!cityId,
     queryFn: async () => {
-      // 1) Полный список клиентов из таблицы customers (созданы при оформлении аренд)
+      // 1) Клиенты текущего города (включая без привязки — наследие)
       const { data: allCustomers, error: cErr } = await supabase
-        .from("customers").select("*");
+        .from("customers").select("*")
+        .or(`city_id.eq.${cityId},city_id.is.null`);
       if (cErr) throw cErr;
 
       // 2) Все профили + роли — чтобы определить «зарегистрированных клиентов» (без сотруднических ролей)
