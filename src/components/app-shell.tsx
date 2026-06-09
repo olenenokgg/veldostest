@@ -102,27 +102,27 @@ function AppShellInner({ children }: { children: ReactNode }) {
   const [authTimedOut, setAuthTimedOut] = useState(false);
   const loc = useLocation();
   useRealtimeSync();
-  const blockingLoading = loading || (!!user && rolesLoading);
 
   useEffect(() => {
-    if (!blockingLoading) {
+    if (!loading) {
       setAuthTimedOut(false);
       return;
     }
     const timer = window.setTimeout(() => setAuthTimedOut(true), 3000);
     return () => window.clearTimeout(timer);
-  }, [blockingLoading]);
+  }, [loading]);
 
-  if (blockingLoading && authTimedOut) return <RedirectOnce to="/auth" />;
-  if (blockingLoading)
+  if (loading && authTimedOut) return <RedirectOnce to="/auth" />;
+  if (loading)
     return (
       <div className="min-h-screen flex items-center justify-center text-muted-foreground">
         Загрузка…
       </div>
     );
   if (!user) return <RedirectOnce to="/auth" />;
-  if (roles.length === 0) return <RedirectOnce to="/book" />;
+  if (!rolesLoading && roles.length === 0) return <RedirectOnce to="/book" />;
   if (
+    !rolesLoading &&
     !roles.includes("owner") &&
     !roles.includes("manager") &&
     roles.includes("repair_master") &&
