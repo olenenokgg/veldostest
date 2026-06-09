@@ -129,7 +129,7 @@ function CustomersPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Клиенты</h1>
-          <p className="text-muted-foreground mt-1">База клиентов проката и сервиса.</p>
+          <p className="text-muted-foreground mt-1">База клиентов{currentCity ? ` · ${currentCity.name}` : ""}.</p>
         </div>
         {isOwner && (
           <div className="flex flex-wrap gap-2">
