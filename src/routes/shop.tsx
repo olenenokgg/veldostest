@@ -6,13 +6,14 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney } from "@/lib/format";
-import { Plus, ShoppingCart, Trash2, Pencil, Search, X } from "lucide-react";
+import { Plus, ShoppingCart, Trash2, Pencil, Search, X, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ImageUpload } from "@/components/image-upload";
@@ -28,12 +29,17 @@ function ShopPage() {
   const noLocations = locations.length === 0;
   const [openNew, setOpenNew] = useState(false);
   const [openSell, setOpenSell] = useState<string | null>(null);
+  const [openWriteoff, setOpenWriteoff] = useState<string | null>(null);
+  const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   const { data: products } = useQuery({
     queryKey: ["products", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      let q = (supabase.from("products") as any).select("*").order("name");
+      let q = (supabase.from("products") as any)
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
@@ -41,6 +47,24 @@ function ShopPage() {
       if (error) throw error; return data;
     },
   });
+
+  const move = async (idx: number, dir: -1 | 1) => {
+    const list = (products ?? []).slice();
+    const j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    const a = list[idx], b = list[j];
+    const aOrder = a.sort_order ?? idx;
+    const bOrder = b.sort_order ?? j;
+    // Ensure distinct values if both are zero/equal
+    const newA = bOrder === aOrder ? j : bOrder;
+    const newB = bOrder === aOrder ? idx : aOrder;
+    const { error } = await (supabase.from("products") as any).upsert([
+      { id: a.id, sort_order: newA },
+      { id: b.id, sort_order: newB },
+    ]);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["products"] });
+  };
 
   return (
     <div className="space-y-6">
@@ -76,16 +100,17 @@ function ShopPage() {
         <CardContent className="p-0">
           <Table>
             <TableHeader><TableRow>
+              {isOwner && !search.trim() && <TableHead className="w-10"></TableHead>}
               <TableHead>Товар</TableHead><TableHead>Артикул</TableHead>
               {isOwner && <TableHead>Себест.</TableHead>}
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(products ?? []).filter((p: any) => {
-                if (!search.trim()) return true;
-                const s = search.trim().toLowerCase();
-                return (p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s);
-              }).map((p: any) => {
+              {(products ?? []).map((p: any, idx: number) => {
+                if (search.trim()) {
+                  const s = search.trim().toLowerCase();
+                  if (!((p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s))) return null;
+                }
                 const noStock = p.stock === 0;
                 const critical = p.stock > 0 && p.stock <= 1;
                 const lowStock = p.stock > 1 && p.stock < 5;
@@ -94,9 +119,25 @@ function ShopPage() {
                   : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
                 return (
                 <TableRow key={p.id} className={rowCls}>
+                  {isOwner && !search.trim() && (
+                    <TableCell className="p-1">
+                      <div className="flex flex-col">
+                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={() => move(idx, -1)} title="Выше">
+                          <ArrowUp className="h-3 w-3" />
+                        </Button>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === (products ?? []).length - 1} onClick={() => move(idx, 1)} title="Ниже">
+                          <ArrowDown className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  )}
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
-                      {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-muted" />}
+                      {p.image_url ? (
+                        <button type="button" onClick={() => setZoomImg(p.image_url)} className="shrink-0" title="Увеличить">
+                          <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
+                        </button>
+                      ) : <div className="h-10 w-10 rounded bg-muted" />}
                       <span>{p.name}</span>
                     </div>
                   </TableCell>
@@ -111,12 +152,15 @@ function ShopPage() {
                       {noStock ? "Нет в наличии" : critical ? `${p.stock} шт. — последний` : lowStock ? `${p.stock} шт. — заканчивается` : `${p.stock} шт.`}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right space-x-1">
+                  <TableCell className="text-right space-x-1 whitespace-nowrap">
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
                     {isOwner && (
                       <>
+                        <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
+                          <AlertTriangle className="h-4 w-4 mr-1" /> Списать
+                        </Button>
                         <EditProductButton product={p} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
                         <Button size="icon" variant="ghost" onClick={async () => {
                           if (!confirm("Удалить товар?")) return;
@@ -131,7 +175,7 @@ function ShopPage() {
                 </TableRow>
                 );
               })}
-              {(products ?? []).length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Товаров нет</TableCell></TableRow>}
+              {(products ?? []).length === 0 && <TableRow><TableCell colSpan={isOwner ? 7 : 5} className="text-center text-muted-foreground py-8">Товаров нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -141,6 +185,21 @@ function ShopPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Продажа</DialogTitle></DialogHeader>
           {openSell && <SellForm product={(products ?? []).find((p: any) => p.id === openSell)} onDone={() => { setOpenSell(null); qc.invalidateQueries({ queryKey: ["products"] }); qc.invalidateQueries({ queryKey: ["dashboard-stats"] }); }} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!openWriteoff} onOpenChange={(v) => !v && setOpenWriteoff(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Списать брак / порчу</DialogTitle></DialogHeader>
+          {openWriteoff && <WriteoffForm product={(products ?? []).find((p: any) => p.id === openWriteoff)} onDone={() => { setOpenWriteoff(null); qc.invalidateQueries({ queryKey: ["products"] }); }} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!zoomImg} onOpenChange={(v) => !v && setZoomImg(null)}>
+        <DialogContent className="max-w-4xl p-2 bg-transparent border-0 shadow-none">
+          {zoomImg && (
+            <img src={zoomImg} alt="" className="w-full h-auto max-h-[85vh] object-contain rounded" />
+          )}
         </DialogContent>
       </Dialog>
     </div>
@@ -170,10 +229,18 @@ function NewProductForm({ defaultLocationId, onDone }: { defaultLocationId: stri
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!locId) return toast.error("Выберите пункт выдачи");
+    // place new product at the bottom of the list in this location
+    const { data: maxRow } = await (supabase.from("products") as any)
+      .select("sort_order")
+      .eq("location_id", locId)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const nextOrder = (maxRow?.sort_order ?? 0) + 1;
     const { error } = await (supabase.from("products") as any).insert({
       name, sku: sku || null, image_url: imageUrl,
       price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
-      location_id: locId,
+      location_id: locId, sort_order: nextOrder,
     });
     if (error) return toast.error(error.message);
     toast.success("Добавлено"); onDone();
@@ -217,6 +284,33 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
       <Button type="submit" className="w-full">Продать</Button>
+    </form>
+  );
+}
+
+function WriteoffForm({ product, onDone }: { product: any; onDone: () => void }) {
+  const [qty, setQty] = useState("1");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = Number(qty);
+    if (!q || q < 1) return toast.error("Укажите количество");
+    if (q > Number(product?.stock ?? 0)) return toast.error("Больше, чем на складе");
+    setBusy(true);
+    const { error } = await (supabase.from("product_writeoffs") as any).insert({
+      product_id: product.id, qty: q, reason: reason || null,
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Списано"); onDone();
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="text-sm text-muted-foreground">{product?.name} · остаток {product?.stock} шт.</div>
+      <div className="space-y-2"><Label>Кол-во к списанию</Label><Input type="number" min={1} max={product?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
+      <div className="space-y-2"><Label>Причина (опц.)</Label><Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Брак, повреждение мастером, утеря…" /></div>
+      <Button type="submit" variant="destructive" className="w-full" disabled={busy}>{busy ? "..." : "Списать"}</Button>
     </form>
   );
 }
