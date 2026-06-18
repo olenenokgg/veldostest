@@ -17,6 +17,7 @@ import { Plus, ShoppingCart, Trash2, Pencil, Search, X, ArrowUp, ArrowDown, Aler
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ImageUpload } from "@/components/image-upload";
+import { MultiImageUpload } from "@/components/multi-image-upload";
 import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/shop")({ component: () => <AppShell><ShopPage /></AppShell> });
