@@ -1115,8 +1115,14 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       }
 
       const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
-      const startDate = new Date();
-      const endDate = new Date(startDate.getTime() + periodDays(period) * 86400_000);
+      const startDate = isHistorical ? new Date(historicalStart) : new Date();
+      const endDate = isHistorical
+        ? new Date(historicalEnd)
+        : new Date(startDate.getTime() + periodDays(period) * 86400_000);
+
+      if (isHistorical && endDate < startDate) {
+        throw new Error("Дата окончания должна быть позже даты начала");
+      }
 
       const contractData = {
         contractNumber: contractNumber || "—",
@@ -1136,7 +1142,9 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             .filter((b: any) => selectedBatteryIds.includes(b.id))
             .map((b: any) => b.number),
         },
-        periodDays: periodDays(period),
+        periodDays: isHistorical
+          ? Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000))
+          : periodDays(period),
         startDate,
         endDate,
         amount: Number(amount) || 0,
@@ -1152,18 +1160,35 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         bikeBatteryNumbers: selectedNumbers,
       };
 
-      const { data: rental, error: rErr } = await supabase.from("rentals").insert({
+      const insertPayload: any = {
         bike_id: bikeId, customer_id: customerId, period: period as any,
-        end_date: endDate.toISOString(), amount_paid: Number(amount) || 0,
+        start_date: startDate.toISOString(),
+        end_date: endDate.toISOString(),
+        amount_paid: Number(amount) || 0,
         contract_number: contractNumber || null,
         payment_source: paymentSource,
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
         document_overrides: overridesObj as any,
-        battery_ids: selectedBatteryIds as any,
-      } as any).select("id").single();
+        battery_ids: isHistorical ? [] : (selectedBatteryIds as any),
+      };
+      if (isHistorical) {
+        insertPayload.status = "returned";
+        insertPayload.archived = true;
+        insertPayload.returned_at = endDate.toISOString();
+        insertPayload.deposit_returned = Number(deposit) || 0;
+      }
+
+      const { data: rental, error: rErr } = await supabase.from("rentals").insert(insertPayload).select("id").single();
       if (rErr) throw rErr;
+
+      if (isHistorical) {
+        toast.success("Старая аренда добавлена в архив");
+        setBusy(false);
+        onDone();
+        return;
+      }
 
       const { error: bikeErr } = await supabase.from("bikes").update({ status: "rented" }).eq("id", bikeId);
       if (bikeErr) throw bikeErr;
