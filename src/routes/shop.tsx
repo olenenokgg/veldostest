@@ -326,13 +326,15 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
   const [cost, setCost] = useState(String(product.cost));
   const [stock, setStock] = useState(String(product.stock));
   const [imageUrl, setImageUrl] = useState<string | null>(product.image_url ?? null);
+  const [images, setImages] = useState<string[]>(Array.isArray(product.images) ? product.images : []);
   const [locId, setLocId] = useState<string | null>(product.location_id ?? null);
   const [busy, setBusy] = useState(false);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
+    const cover = imageUrl ?? images[0] ?? null;
     const { error } = await (supabase.from("products") as any).update({
-      name, sku: sku || null, image_url: imageUrl,
+      name, sku: sku || null, image_url: cover, images: images as any,
       price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
       location_id: locId,
     }).eq("id", product.id);
@@ -344,10 +346,11 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="icon" variant="ghost"><Pencil className="h-4 w-4" /></Button></DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Редактировать товар</DialogTitle></DialogHeader>
         <form onSubmit={save} className="space-y-3">
-          <div className="space-y-2"><Label>Фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
+          <div className="space-y-2"><Label>Главное фото</Label><ImageUpload value={imageUrl} onChange={setImageUrl} folder="products" /></div>
+          <div className="space-y-2"><Label>Дополнительные фото</Label><MultiImageUpload value={images} onChange={setImages} folder="products" /></div>
           <div className="space-y-2"><Label>Название</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
           <div className="space-y-2"><Label>Пункт выдачи</Label><LocationPicker value={locId} onChange={setLocId} /></div>
           <div className="grid grid-cols-2 gap-3">
