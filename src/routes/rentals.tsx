@@ -1003,9 +1003,10 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available", locationId ?? cityId],
+    queryKey: ["bikes-available", locationId ?? cityId, isHistorical],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id").eq("status", "available").order("model");
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").order("model");
+      if (!isHistorical) q = q.eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
