@@ -398,6 +398,7 @@ export type Database = {
           created_at: string
           id: string
           image_url: string | null
+          images: Json
           location_id: string | null
           name: string
           price: number
@@ -410,6 +411,7 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          images?: Json
           location_id?: string | null
           name: string
           price?: number
@@ -422,6 +424,7 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          images?: Json
           location_id?: string | null
           name?: string
           price?: number
