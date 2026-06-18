@@ -987,6 +987,9 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>([]);
+  const [isHistorical, setIsHistorical] = useState(false);
+  const [historicalStart, setHistoricalStart] = useState<string>(() => new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10));
+  const [historicalEnd, setHistoricalEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
