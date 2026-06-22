@@ -1265,10 +1265,16 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <span className="text-sm">Старая аренда (уже закончилась) — добавить задним числом в архив</span>
       </label>
       {isHistorical && (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
-          <div className="space-y-2"><Label>Дата окончания</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
-        </div>
+        <>
+          <label className="flex items-center gap-2 p-2 rounded-md border bg-muted/30 cursor-pointer">
+            <input type="checkbox" checked={historicalStillActive} onChange={(e) => setHistoricalStillActive(e.target.checked)} />
+            <span className="text-sm">Аренда ещё активна — клиент взял давно и продолжает арендовать (добавить в активные)</span>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата окончания" : "Дата окончания"}</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
+          </div>
+        </>
       )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} placeholder="например, 2026-001" /></div>
