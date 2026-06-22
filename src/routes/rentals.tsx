@@ -658,6 +658,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         extraHandover,
         bikeBatteryCount: Number(batteryCount) || 0,
         bikeBatteryType: batteryType || "60V21Ah",
+        bikeBatteryNumbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
