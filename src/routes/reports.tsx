@@ -93,7 +93,10 @@ function ReportsPage() {
           return {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
             rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
-            yandexCommission: 0, rentalsNet: 0,
+            yandexCommission: 0, qrCommission: 0,
+            rentalsYandexCommission: 0, rentalsQrCommission: 0,
+            repairsYandexCommission: 0, repairsQrCommission: 0,
+            rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
             totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
