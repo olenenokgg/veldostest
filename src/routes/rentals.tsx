@@ -814,7 +814,28 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     </Select>
                   </div>
                 </div>
-              </TabsContent>
+                <div className="space-y-2">
+                  <Label>Выданные аккумуляторы (по номерам)</Label>
+                  <div className="flex flex-wrap gap-2 p-2 border rounded-md min-h-[44px]">
+                    {(editableBatteries ?? []).length === 0 && (
+                      <span className="text-xs text-muted-foreground">Нет доступных аккумуляторов.</span>
+                    )}
+                    {(editableBatteries ?? []).map((b: any) => {
+                      const checked = selectedBatteryIds.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setSelectedBatteryIds((prev) => checked ? prev.filter((x) => x !== b.id) : [...prev, b.id])}
+                          className={`px-2 py-1 rounded-md text-xs border ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-accent"}`}
+                        >
+                          №{b.number} <span className="opacity-60">· {b.type}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
+                </div>
 
               <TabsContent value="contract" className="space-y-3 mt-3">
                 <p className="text-xs text-muted-foreground">Можно использовать плейсхолдеры: <code>{"{{periodDays}}"}</code>, <code>{"{{startDateTime}}"}</code>, <code>{"{{endDateTime}}"}</code>, <code>{"{{amountWords}}"}</code>, <code>{"{{depositWords}}"}</code>, <code>{"{{batteryCount}}"}</code>, <code>{"{{customer}}"}</code> и др.</p>
