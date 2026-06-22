@@ -119,7 +119,7 @@ function ReportsPage() {
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
-        .eq("status", "paid_out")
+        .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
 
