@@ -540,11 +540,26 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
     queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
+
+  const { data: editableBatteries } = useQuery({
+    queryKey: ["batteries-editable", rental.id],
+    queryFn: async () => {
+      const own = (Array.isArray(rental.battery_ids) ? rental.battery_ids : []) as string[];
+      const [avail, owned] = await Promise.all([
+        (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available"),
+        own.length ? (supabase as any).from("batteries").select("id,number,type,status").in("id", own) : Promise.resolve({ data: [] }),
+      ]);
+      const map = new Map<string, any>();
+      [...((avail.data) ?? []), ...((owned.data) ?? [])].forEach((b: any) => map.set(b.id, b));
+      return [...map.values()].sort((a, b) => String(a.number).localeCompare(String(b.number)));
+    },
   });
 
   useEffect(() => {
