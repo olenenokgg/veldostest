@@ -163,6 +163,7 @@ function RepairsPage() {
               <TableHead>Работа</TableHead>
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
+              <TableHead>Оплата</TableHead>
               <TableHead>Пункт</TableHead>
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
