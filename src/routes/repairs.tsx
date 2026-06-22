@@ -33,6 +33,13 @@ function statusBadge(s: string) {
   return <Badge>На ремонте</Badge>;
 }
 
+function paymentLabel(src: string | null | undefined) {
+  if (src === "qr") return "QR";
+  if (src === "yandex_pro") return "Яндекс.Про";
+  if (src === "cash") return "Наличные";
+  return "—";
+}
+
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
@@ -156,6 +163,7 @@ function RepairsPage() {
               <TableHead>Работа</TableHead>
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
+              <TableHead>Оплата</TableHead>
               <TableHead>Пункт</TableHead>
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
@@ -196,9 +204,9 @@ function RepairsPage() {
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
+                  <TableCell className="text-sm">{paymentLabel(r.payment_source)}</TableCell>
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
-                  <TableCell>{statusBadge(r.status)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
@@ -216,7 +224,7 @@ function RepairsPage() {
                 </TableRow>
                 );
               })}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={13} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -499,6 +507,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="yandex_pro">Яндекс.Про</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>
@@ -643,6 +652,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="yandex_pro">Яндекс.Про</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>
