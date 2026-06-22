@@ -1231,7 +1231,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const { data: rental, error: rErr } = await supabase.from("rentals").insert(insertPayload).select("id").single();
       if (rErr) throw rErr;
 
-      if (isHistorical) {
+      if (isHistorical && !historicalStillActive) {
         toast.success("Старая аренда добавлена в архив");
         setBusy(false);
         onDone();
