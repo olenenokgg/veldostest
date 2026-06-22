@@ -492,8 +492,9 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary">
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.yandexCommission)} muted />
-            <Line label="Аренда после комиссии" value={fmtMoney(data.rentalsNet)} />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
+            <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} bold />
           </BlockCard>
