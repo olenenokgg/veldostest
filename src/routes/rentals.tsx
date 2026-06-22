@@ -1217,13 +1217,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         notes: notes || null,
         documents: docs as any,
         document_overrides: overridesObj as any,
-        battery_ids: isHistorical ? [] : (selectedBatteryIds as any),
+        battery_ids: (isHistorical && !historicalStillActive) ? [] : (selectedBatteryIds as any),
       };
-      if (isHistorical) {
+      if (isHistorical && !historicalStillActive) {
         insertPayload.status = "returned";
         insertPayload.archived = true;
         insertPayload.returned_at = endDate.toISOString();
         insertPayload.deposit_returned = Number(deposit) || 0;
+      } else if (isHistorical && historicalStillActive) {
+        insertPayload.status = "active";
       }
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert(insertPayload).select("id").single();
