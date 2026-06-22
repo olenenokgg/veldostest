@@ -97,14 +97,18 @@ function Dashboard() {
         return s + partsMargin + laborMargin;
       }, 0);
 
-      // Комиссии: Яндекс.Про 5%, QR 7% — применяются к аренде и ремонтам
-      const commissionRate = (src: string | null | undefined) =>
-        src === "yandex_pro" ? 0.05 : src === "qr" ? 0.07 : 0;
+      // Комиссии: QR 7%; Яндекс.Про — последовательно -5%, затем -7% от остатка (≈11.65%)
+      const yandexProNetMultiplier = 0.95 * 0.93;
+      const commissionAmount = (src: string | null | undefined, amount: number) => {
+        if (src === "yandex_pro") return amount * (1 - yandexProNetMultiplier);
+        if (src === "qr") return amount * 0.07;
+        return 0;
+      };
       const rentalsCommission = rentals.reduce(
-        (s: number, r: any) => s + Number(r.amount_paid ?? 0) * commissionRate(r.payment_source), 0,
+        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.amount_paid ?? 0)), 0,
       );
       const repairsCommission = repairs.reduce(
-        (s: number, r: any) => s + (Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)) * commissionRate(r.payment_source), 0,
+        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)), 0,
       );
       const rentalsNet30 = rentals30 - rentalsCommission;
       const repairsProfit = repairsProfitRaw - repairsCommission;

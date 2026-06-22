@@ -169,16 +169,20 @@ function ReportsPage() {
         (s: number, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
 
-      // Commissions: Яндекс.Про 5%, QR 7% — применяются к аренде и ремонтам
+      // Комиссии: QR 7% сразу; Яндекс.Про — последовательно: -5%, затем -7% от остатка
+      // итоговая комиссия ≈ 11.65%, чистая сумма = gross * 0.95 * 0.93
+      const yandexProNetMultiplier = 0.95 * 0.93;
+      const yandexProCommissionRate = 1 - yandexProNetMultiplier;
+
       const rentalsByPS = (src: string) =>
         rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0);
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
           s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
 
-      const rentalsYandexCommission = rentalsByPS("yandex_pro") * 0.05;
+      const rentalsYandexCommission = rentalsByPS("yandex_pro") * yandexProCommissionRate;
       const rentalsQrCommission = rentalsByPS("qr") * 0.07;
-      const repairsYandexCommission = repairsByPS("yandex_pro") * 0.05;
+      const repairsYandexCommission = repairsByPS("yandex_pro") * yandexProCommissionRate;
       const repairsQrCommission = repairsByPS("qr") * 0.07;
       const yandexCommission = rentalsYandexCommission + repairsYandexCommission;
       const qrCommission = rentalsQrCommission + repairsQrCommission;
@@ -279,7 +283,7 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
-                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
+                row("Комиссия Яндекс.Про (5% + 7%)", "− " + fmtMoney(data.rentalsYandexCommission)),
                 row("Комиссия QR (7%)", "− " + fmtMoney(data.rentalsQrCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
@@ -341,7 +345,7 @@ function ReportsPage() {
                 row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
-                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.repairsYandexCommission)),
+                row("Комиссия Яндекс.Про (5% + 7%)", "− " + fmtMoney(data.repairsYandexCommission)),
                 row("Комиссия QR (7%)", "− " + fmtMoney(data.repairsQrCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
               ],
@@ -492,7 +496,7 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary">
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label="Комиссия Яндекс.Про (5% + 7%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
             <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
@@ -527,7 +531,7 @@ function ReportsPage() {
             <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.repairsYandexCommission)} muted />
+            <Line label="Комиссия Яндекс.Про (5% + 7%)" value={"− " + fmtMoney(data.repairsYandexCommission)} muted />
             <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
