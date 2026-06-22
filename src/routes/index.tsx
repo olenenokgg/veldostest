@@ -45,14 +45,14 @@ function Dashboard() {
       // Pull all rentals for last 30 days, sales for 30 days, repairs completed in 30 days, then filter client-side by scope
       const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ] = await Promise.all([
         supabase.from("rentals")
-          .select("amount_paid,deposit_returned,damage_charge,created_at,bike:bikes(location_id)")
+          .select("amount_paid,deposit_returned,damage_charge,payment_source,created_at,bike:bikes(location_id)")
           .gte("created_at", start30),
         supabase.from("product_sales")
           .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
           .gte("created_at", start30),
         supabase.from("repairs")
-          .select("parts_cost,labor_cost,master_id,parts_qty,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
-          .eq("status", "completed").gte("completed_at", start30),
+          .select("parts_cost,labor_cost,master_id,parts_qty,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
+          .in("status", ["completed", "paid_out"]).gte("completed_at", start30),
         supabase.from("rentals")
           .select("id,bike:bikes(location_id)").eq("status", "active"),
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
