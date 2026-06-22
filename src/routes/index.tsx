@@ -90,15 +90,27 @@ function Dashboard() {
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
       const repairsRevenue = repairs.reduce((s, r: any) => s + Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0), 0);
-      const repairsProfit = repairs.reduce((s, r: any) => {
+      const repairsProfitRaw = repairs.reduce((s, r: any) => {
         const partCost = Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
         const partsMargin = Number(r.parts_cost || 0) - partCost;
         const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
         return s + partsMargin + laborMargin;
       }, 0);
 
+      // Комиссии: Яндекс.Про 5%, QR 7% — применяются к аренде и ремонтам
+      const commissionRate = (src: string | null | undefined) =>
+        src === "yandex_pro" ? 0.05 : src === "qr" ? 0.07 : 0;
+      const rentalsCommission = rentals.reduce(
+        (s: number, r: any) => s + Number(r.amount_paid ?? 0) * commissionRate(r.payment_source), 0,
+      );
+      const repairsCommission = repairs.reduce(
+        (s: number, r: any) => s + (Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)) * commissionRate(r.payment_source), 0,
+      );
+      const rentalsNet30 = rentals30 - rentalsCommission;
+      const repairsProfit = repairsProfitRaw - repairsCommission;
+
       const turnover30 = rentals30 + sales30 + repairsRevenue + damages30;
-      const totalProfit30 = rentals30 + damages30 + salesProfit + repairsProfit;
+      const totalProfit30 = rentalsNet30 + damages30 + salesProfit + repairsProfit;
 
       return {
         rentalsToday, rentals7, rentals30, damages30,
