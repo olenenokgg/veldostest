@@ -341,6 +341,8 @@ function ReportsPage() {
                 row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
+                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.repairsYandexCommission)),
+                row("Комиссия QR (7%)", "− " + fmtMoney(data.repairsQrCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
               ],
             },
