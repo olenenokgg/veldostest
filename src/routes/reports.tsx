@@ -527,6 +527,8 @@ function ReportsPage() {
             <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.repairsYandexCommission)} muted />
+            <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
