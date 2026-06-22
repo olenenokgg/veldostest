@@ -45,14 +45,14 @@ function Dashboard() {
       // Pull all rentals for last 30 days, sales for 30 days, repairs completed in 30 days, then filter client-side by scope
       const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ] = await Promise.all([
         supabase.from("rentals")
-          .select("amount_paid,deposit_returned,damage_charge,created_at,bike:bikes(location_id)")
+          .select("amount_paid,deposit_returned,damage_charge,payment_source,created_at,bike:bikes(location_id)")
           .gte("created_at", start30),
         supabase.from("product_sales")
           .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
           .gte("created_at", start30),
         supabase.from("repairs")
-          .select("parts_cost,labor_cost,master_id,parts_qty,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
-          .eq("status", "completed").gte("completed_at", start30),
+          .select("parts_cost,labor_cost,master_id,parts_qty,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
+          .in("status", ["completed", "paid_out"]).gte("completed_at", start30),
         supabase.from("rentals")
           .select("id,bike:bikes(location_id)").eq("status", "active"),
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
@@ -90,15 +90,27 @@ function Dashboard() {
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
       const repairsRevenue = repairs.reduce((s, r: any) => s + Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0), 0);
-      const repairsProfit = repairs.reduce((s, r: any) => {
+      const repairsProfitRaw = repairs.reduce((s, r: any) => {
         const partCost = Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
         const partsMargin = Number(r.parts_cost || 0) - partCost;
         const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
         return s + partsMargin + laborMargin;
       }, 0);
 
+      // Комиссии: Яндекс.Про 5%, QR 7% — применяются к аренде и ремонтам
+      const commissionRate = (src: string | null | undefined) =>
+        src === "yandex_pro" ? 0.05 : src === "qr" ? 0.07 : 0;
+      const rentalsCommission = rentals.reduce(
+        (s: number, r: any) => s + Number(r.amount_paid ?? 0) * commissionRate(r.payment_source), 0,
+      );
+      const repairsCommission = repairs.reduce(
+        (s: number, r: any) => s + (Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)) * commissionRate(r.payment_source), 0,
+      );
+      const rentalsNet30 = rentals30 - rentalsCommission;
+      const repairsProfit = repairsProfitRaw - repairsCommission;
+
       const turnover30 = rentals30 + sales30 + repairsRevenue + damages30;
-      const totalProfit30 = rentals30 + damages30 + salesProfit + repairsProfit;
+      const totalProfit30 = rentalsNet30 + damages30 + salesProfit + repairsProfit;
 
       return {
         rentalsToday, rentals7, rentals30, damages30,
