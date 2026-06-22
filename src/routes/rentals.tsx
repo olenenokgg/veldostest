@@ -47,7 +47,7 @@ function RentalsPage() {
     queryFn: async () => {
       let q = supabase
         .from("rentals")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone)")
         .order("created_at", { ascending: false });
       if (locationId) {
         q = q.eq("bike.location_id", locationId);
@@ -420,6 +420,9 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
           <div className="grid grid-cols-2 gap-3">
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
             <Info label="Телефон" value={isOwner ? (rental.customer?.phone ?? "—") : maskPhone(rental.customer?.phone)} />
+            {rental.customer?.additional_phone && (
+              <Info label="Доп. телефон" value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)} />
+            )}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
             <Info label="Период" value={periodLabel(rental.period)} />
             <Info label="Начало" value={fmtDateTime(rental.start_date)} />
