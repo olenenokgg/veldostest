@@ -33,6 +33,13 @@ function statusBadge(s: string) {
   return <Badge>На ремонте</Badge>;
 }
 
+function paymentLabel(src: string | null | undefined) {
+  if (src === "qr") return "QR";
+  if (src === "yandex_pro") return "Яндекс.Про";
+  if (src === "cash") return "Наличные";
+  return "—";
+}
+
 function RepairsPage() {
   const qc = useQueryClient();
   const { user, isOwner, isManager, isMaster } = useAuth();
