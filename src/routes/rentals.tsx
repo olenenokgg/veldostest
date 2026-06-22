@@ -836,6 +836,9 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   </div>
                   <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
                 </div>
+              </TabsContent>
+
+
 
               <TabsContent value="contract" className="space-y-3 mt-3">
                 <p className="text-xs text-muted-foreground">Можно использовать плейсхолдеры: <code>{"{{periodDays}}"}</code>, <code>{"{{startDateTime}}"}</code>, <code>{"{{endDateTime}}"}</code>, <code>{"{{amountWords}}"}</code>, <code>{"{{depositWords}}"}</code>, <code>{"{{batteryCount}}"}</code>, <code>{"{{customer}}"}</code> и др.</p>
