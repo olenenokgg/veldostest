@@ -47,7 +47,7 @@ function RentalsPage() {
     queryFn: async () => {
       let q = supabase
         .from("rentals")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone)")
         .order("created_at", { ascending: false });
       if (locationId) {
         q = q.eq("bike.location_id", locationId);
