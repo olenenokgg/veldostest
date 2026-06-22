@@ -692,6 +692,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         amount_paid: Number(amount) || 0,
         deposit: Number(deposit) || 0,
         document_overrides: overrides as any,
+        battery_ids: selectedBatteryIds as any,
       }).eq("id", rental.id);
       if (error) throw error;
       toast.success("Договор и приложения перегенерированы");
