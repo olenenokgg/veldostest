@@ -206,7 +206,7 @@ function RepairsPage() {
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell className="text-sm">{paymentLabel(r.payment_source)}</TableCell>
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
-                  <TableCell>{statusBadge(r.status)}</TableCell>
+                  <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
