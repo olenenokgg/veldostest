@@ -540,11 +540,26 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
     queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
+  });
+
+  const { data: editableBatteries } = useQuery({
+    queryKey: ["batteries-editable", rental.id],
+    queryFn: async () => {
+      const own = (Array.isArray(rental.battery_ids) ? rental.battery_ids : []) as string[];
+      const [avail, owned] = await Promise.all([
+        (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available"),
+        own.length ? (supabase as any).from("batteries").select("id,number,type,status").in("id", own) : Promise.resolve({ data: [] }),
+      ]);
+      const map = new Map<string, any>();
+      [...((avail.data) ?? []), ...((owned.data) ?? [])].forEach((b: any) => map.set(b.id, b));
+      return [...map.values()].sort((a, b) => String(a.number).localeCompare(String(b.number)));
+    },
   });
 
   useEffect(() => {
@@ -626,6 +641,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           color, estimated_value: Number(estimatedValue) || 0,
           battery_count: Number(batteryCount) || 0,
           battery_type: batteryType || "60V21Ah",
+          battery_numbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
         },
         periodDays: Number(periodDaysVal) || 0,
         startDate, endDate,
@@ -643,6 +659,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         extraHandover,
         bikeBatteryCount: Number(batteryCount) || 0,
         bikeBatteryType: batteryType || "60V21Ah",
+        bikeBatteryNumbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
       };
       const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
         buildContractPdfBlob(contractData, overrides),
@@ -677,6 +694,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         amount_paid: Number(amount) || 0,
         deposit: Number(deposit) || 0,
         document_overrides: overrides as any,
+        battery_ids: selectedBatteryIds as any,
       }).eq("id", rental.id);
       if (error) throw error;
       toast.success("Договор и приложения перегенерированы");
@@ -796,7 +814,31 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     </Select>
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <Label>Выданные аккумуляторы (по номерам)</Label>
+                  <div className="flex flex-wrap gap-2 p-2 border rounded-md min-h-[44px]">
+                    {(editableBatteries ?? []).length === 0 && (
+                      <span className="text-xs text-muted-foreground">Нет доступных аккумуляторов.</span>
+                    )}
+                    {(editableBatteries ?? []).map((b: any) => {
+                      const checked = selectedBatteryIds.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setSelectedBatteryIds((prev) => checked ? prev.filter((x) => x !== b.id) : [...prev, b.id])}
+                          className={`px-2 py-1 rounded-md text-xs border ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-accent"}`}
+                        >
+                          №{b.number} <span className="opacity-60">· {b.type}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
+                </div>
               </TabsContent>
+
+
 
               <TabsContent value="contract" className="space-y-3 mt-3">
                 <p className="text-xs text-muted-foreground">Можно использовать плейсхолдеры: <code>{"{{periodDays}}"}</code>, <code>{"{{startDateTime}}"}</code>, <code>{"{{endDateTime}}"}</code>, <code>{"{{amountWords}}"}</code>, <code>{"{{depositWords}}"}</code>, <code>{"{{batteryCount}}"}</code>, <code>{"{{customer}}"}</code> и др.</p>
@@ -991,6 +1033,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>([]);
   const [isHistorical, setIsHistorical] = useState(false);
+  const [historicalStillActive, setHistoricalStillActive] = useState(false);
   const [historicalStart, setHistoricalStart] = useState<string>(() => new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10));
   const [historicalEnd, setHistoricalEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const isCustomPassport = passportType !== "Паспорт РФ";
@@ -1174,19 +1217,21 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         notes: notes || null,
         documents: docs as any,
         document_overrides: overridesObj as any,
-        battery_ids: isHistorical ? [] : (selectedBatteryIds as any),
+        battery_ids: (isHistorical && !historicalStillActive) ? [] : (selectedBatteryIds as any),
       };
-      if (isHistorical) {
+      if (isHistorical && !historicalStillActive) {
         insertPayload.status = "returned";
         insertPayload.archived = true;
         insertPayload.returned_at = endDate.toISOString();
         insertPayload.deposit_returned = Number(deposit) || 0;
+      } else if (isHistorical && historicalStillActive) {
+        insertPayload.status = "active";
       }
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert(insertPayload).select("id").single();
       if (rErr) throw rErr;
 
-      if (isHistorical) {
+      if (isHistorical && !historicalStillActive) {
         toast.success("Старая аренда добавлена в архив");
         setBusy(false);
         onDone();
@@ -1220,10 +1265,16 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <span className="text-sm">Старая аренда (уже закончилась) — добавить задним числом в архив</span>
       </label>
       {isHistorical && (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
-          <div className="space-y-2"><Label>Дата окончания</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
-        </div>
+        <>
+          <label className="flex items-center gap-2 p-2 rounded-md border bg-muted/30 cursor-pointer">
+            <input type="checkbox" checked={historicalStillActive} onChange={(e) => setHistoricalStillActive(e.target.checked)} />
+            <span className="text-sm">Аренда ещё активна — клиент взял давно и продолжает арендовать (добавить в активные)</span>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата окончания" : "Дата окончания"}</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
+          </div>
+        </>
       )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} placeholder="например, 2026-001" /></div>
