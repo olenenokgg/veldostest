@@ -653,7 +653,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           battery_type: batteryType || "60V21Ah",
           battery_numbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
         },
-        periodDays: Number(periodDaysVal) || 0,
+        periodDays: effectivePeriodDays,
         startDate, endDate,
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
