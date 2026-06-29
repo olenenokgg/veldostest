@@ -28,6 +28,12 @@ const PAYMENT_SOURCES = [
   { value: "qr", label: "QR" },
   { value: "cash", label: "Наличные" },
 ];
+
+// Helper to format a Date for <input type="datetime-local"> (local TZ, no seconds)
+const toLocalInput = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
 function RentalsPage() {
