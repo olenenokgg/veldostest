@@ -157,12 +157,13 @@ function ActivityPage() {
                 <TableHead>Действие</TableHead>
                 <TableHead>Объект</TableHead>
                 <TableHead>ID записи</TableHead>
+                <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -185,6 +186,18 @@ function ActivityPage() {
                   <TableCell>{ENTITY_LABEL[l.entity] ?? l.entity}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {l.entity_id?.slice(0, 8) ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={reverting === l.id}
+                      onClick={() => revert(l)}
+                      title="Отменить это действие"
+                    >
+                      <Undo2 className="h-4 w-4 mr-1" />
+                      {reverting === l.id ? "..." : "Отменить"}
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
