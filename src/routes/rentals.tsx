@@ -707,6 +707,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         battery_ids: selectedBatteryIds as any,
         notes: notesEdit.trim() ? notesEdit.trim() : null,
         payment_source: paymentSourceEdit,
+        start_date: startDate.toISOString(),
+        end_date: endDate.toISOString(),
       }).eq("id", rental.id);
       if (error) throw error;
       toast.success("Договор и приложения перегенерированы");
