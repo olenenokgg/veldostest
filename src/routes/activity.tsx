@@ -51,8 +51,30 @@ const ACTION_LABEL: Record<string, string> = {
 
 function ActivityPage() {
   const { isOwner, loading } = useAuth();
+  const qc = useQueryClient();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
+  const [reverting, setReverting] = useState<string | null>(null);
+
+  const revert = async (log: any) => {
+    const label = `${ACTION_LABEL[log.action] ?? log.action} · ${ENTITY_LABEL[log.entity] ?? log.entity}`;
+    if (!confirm(`Откатить действие?\n\n${label}\n${new Date(log.created_at).toLocaleString("ru-RU")}`)) return;
+    setReverting(log.id);
+    const { error } = await (supabase as any).rpc("revert_audit", { p_log_id: log.id });
+    setReverting(null);
+    if (error) {
+      toast.error(error.message ?? "Не удалось откатить");
+      return;
+    }
+    toast.success("Действие отменено");
+    qc.invalidateQueries({ queryKey: ["all-audit"] });
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    qc.invalidateQueries({ queryKey: ["products"] });
+    qc.invalidateQueries({ queryKey: ["customers"] });
+    qc.invalidateQueries({ queryKey: ["bookings"] });
+  };
 
   const { data: logs } = useQuery({
     queryKey: ["all-audit"],
