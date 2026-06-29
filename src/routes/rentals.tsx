@@ -28,6 +28,12 @@ const PAYMENT_SOURCES = [
   { value: "qr", label: "QR" },
   { value: "cash", label: "Наличные" },
 ];
+
+// Helper to format a Date for <input type="datetime-local"> (local TZ, no seconds)
+const toLocalInput = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
 function RentalsPage() {
@@ -508,6 +514,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  const [returnAt, setReturnAt] = useState<string>(() => toLocalInput(new Date(rental.end_date ?? Date.now())));
   // document overrides
   const [contractOv, setContractOv] = useState<Record<string, string>>({});
   const [handoverOv, setHandoverOv] = useState<Record<string, string>>({});
@@ -621,7 +628,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     try {
       const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
       const startDate = new Date(date);
-      const endDate = new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
+      const endDate = returnAt ? new Date(returnAt) : new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
+      const effectivePeriodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
       const contractData = {
         contractNumber: contractNumber || "—",
         date: startDate,
@@ -645,7 +653,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           battery_type: batteryType || "60V21Ah",
           battery_numbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
         },
-        periodDays: Number(periodDaysVal) || 0,
+        periodDays: effectivePeriodDays,
         startDate, endDate,
         amount: Number(amount) || 0,
         deposit: Number(deposit) || 0,
@@ -699,6 +707,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         battery_ids: selectedBatteryIds as any,
         notes: notesEdit.trim() ? notesEdit.trim() : null,
         payment_source: paymentSourceEdit,
+        start_date: startDate.toISOString(),
+        end_date: endDate.toISOString(),
       }).eq("id", rental.id);
       if (error) throw error;
       toast.success("Договор и приложения перегенерированы");
@@ -745,6 +755,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                   <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
                   <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Дата и время возврата</Label><Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} /></div>
                 </div>
                 <div className="font-medium pt-2">Клиент</div>
                 <div className="grid grid-cols-2 gap-3">
@@ -1055,8 +1066,9 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>([]);
   const [isHistorical, setIsHistorical] = useState(false);
   const [historicalStillActive, setHistoricalStillActive] = useState(false);
-  const [historicalStart, setHistoricalStart] = useState<string>(() => new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10));
-  const [historicalEnd, setHistoricalEnd] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [historicalStart, setHistoricalStart] = useState<string>(() => toLocalInput(new Date(Date.now() - 7 * 86400_000)));
+  const [historicalEnd, setHistoricalEnd] = useState<string>(() => toLocalInput(new Date()));
+  const [returnAt, setReturnAt] = useState<string>("");
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
@@ -1185,7 +1197,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const startDate = isHistorical ? new Date(historicalStart) : new Date();
       const endDate = isHistorical
         ? new Date(historicalEnd)
-        : new Date(startDate.getTime() + periodDays(period) * 86400_000);
+        : (returnAt ? new Date(returnAt) : new Date(startDate.getTime() + periodDays(period) * 86400_000));
 
       if (isHistorical && endDate < startDate) {
         throw new Error("Дата окончания должна быть позже даты начала");
@@ -1292,8 +1304,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             <span className="text-sm">Аренда ещё активна — клиент взял давно и продолжает арендовать (добавить в активные)</span>
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
-            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата окончания" : "Дата окончания"}</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>Дата и время начала</Label><Input type="datetime-local" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата и время окончания" : "Дата и время окончания"}</Label><Input type="datetime-local" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
           </div>
         </>
       )}
@@ -1386,6 +1398,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
       </div>
+      {!isHistorical && (
+        <div className="space-y-2">
+          <Label>Дата и время возврата (необязательно — иначе считается по периоду)</Label>
+          <div className="flex gap-2">
+            <Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} />
+            {returnAt && <Button type="button" variant="outline" size="sm" onClick={() => setReturnAt("")}>Сбросить</Button>}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
         <div className="space-y-2">
