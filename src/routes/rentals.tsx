@@ -514,6 +514,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  const [returnAt, setReturnAt] = useState<string>(() => toLocalInput(new Date(rental.end_date ?? Date.now())));
   // document overrides
   const [contractOv, setContractOv] = useState<Record<string, string>>({});
   const [handoverOv, setHandoverOv] = useState<Record<string, string>>({});
