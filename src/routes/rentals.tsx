@@ -1192,7 +1192,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const startDate = isHistorical ? new Date(historicalStart) : new Date();
       const endDate = isHistorical
         ? new Date(historicalEnd)
-        : new Date(startDate.getTime() + periodDays(period) * 86400_000);
+        : (returnAt ? new Date(returnAt) : new Date(startDate.getTime() + periodDays(period) * 86400_000));
 
       if (isHistorical && endDate < startDate) {
         throw new Error("Дата окончания должна быть позже даты начала");
