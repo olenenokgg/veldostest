@@ -541,6 +541,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
+  const [notesEdit, setNotesEdit] = useState<string>(rental.notes ?? "");
+  const [paymentSourceEdit, setPaymentSourceEdit] = useState<string>(rental.payment_source ?? "cash");
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
