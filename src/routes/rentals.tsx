@@ -541,6 +541,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
+  const [notesEdit, setNotesEdit] = useState<string>(rental.notes ?? "");
+  const [paymentSourceEdit, setPaymentSourceEdit] = useState<string>(rental.payment_source ?? "cash");
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
@@ -695,6 +697,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         deposit: Number(deposit) || 0,
         document_overrides: overrides as any,
         battery_ids: selectedBatteryIds as any,
+        notes: notesEdit.trim() ? notesEdit.trim() : null,
+        payment_source: paymentSourceEdit,
       }).eq("id", rental.id);
       if (error) throw error;
       toast.success("Договор и приложения перегенерированы");
@@ -835,6 +839,23 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     })}
                   </div>
                   <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <Label>Способ оплаты</Label>
+                    <Select value={paymentSourceEdit} onValueChange={setPaymentSourceEdit}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {PAYMENT_SOURCES.map((s) => (
+                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Заметки</Label>
+                  <Textarea value={notesEdit} onChange={(e) => setNotesEdit(e.target.value)} rows={3} placeholder="Условия, особенности клиента..." />
                 </div>
               </TabsContent>
 

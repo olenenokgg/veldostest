@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { RedirectOnce } from "@/components/redirect-once";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Undo2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -48,8 +51,30 @@ const ACTION_LABEL: Record<string, string> = {
 
 function ActivityPage() {
   const { isOwner, loading } = useAuth();
+  const qc = useQueryClient();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
+  const [reverting, setReverting] = useState<string | null>(null);
+
+  const revert = async (log: any) => {
+    const label = `${ACTION_LABEL[log.action] ?? log.action} · ${ENTITY_LABEL[log.entity] ?? log.entity}`;
+    if (!confirm(`Откатить действие?\n\n${label}\n${new Date(log.created_at).toLocaleString("ru-RU")}`)) return;
+    setReverting(log.id);
+    const { error } = await (supabase as any).rpc("revert_audit", { p_log_id: log.id });
+    setReverting(null);
+    if (error) {
+      toast.error(error.message ?? "Не удалось откатить");
+      return;
+    }
+    toast.success("Действие отменено");
+    qc.invalidateQueries({ queryKey: ["all-audit"] });
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    qc.invalidateQueries({ queryKey: ["products"] });
+    qc.invalidateQueries({ queryKey: ["customers"] });
+    qc.invalidateQueries({ queryKey: ["bookings"] });
+  };
 
   const { data: logs } = useQuery({
     queryKey: ["all-audit"],
@@ -132,12 +157,13 @@ function ActivityPage() {
                 <TableHead>Действие</TableHead>
                 <TableHead>Объект</TableHead>
                 <TableHead>ID записи</TableHead>
+                <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -160,6 +186,18 @@ function ActivityPage() {
                   <TableCell>{ENTITY_LABEL[l.entity] ?? l.entity}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {l.entity_id?.slice(0, 8) ?? "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={reverting === l.id}
+                      onClick={() => revert(l)}
+                      title="Отменить это действие"
+                    >
+                      <Undo2 className="h-4 w-4 mr-1" />
+                      {reverting === l.id ? "..." : "Отменить"}
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
