@@ -1299,8 +1299,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             <span className="text-sm">Аренда ещё активна — клиент взял давно и продолжает арендовать (добавить в активные)</span>
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2"><Label>Дата начала</Label><Input type="date" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
-            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата окончания" : "Дата окончания"}</Label><Input type="date" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>Дата и время начала</Label><Input type="datetime-local" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата и время окончания" : "Дата и время окончания"}</Label><Input type="datetime-local" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
           </div>
         </>
       )}
