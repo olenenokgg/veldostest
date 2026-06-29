@@ -838,6 +838,7 @@ export type Database = {
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       prune_rate_limits: { Args: never; Returns: undefined }
+      revert_audit: { Args: { p_log_id: string }; Returns: undefined }
       user_has_location: {
         Args: { _location_id: string; _user_id: string }
         Returns: boolean
