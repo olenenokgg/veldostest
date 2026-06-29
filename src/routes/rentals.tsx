@@ -1393,6 +1393,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
       </div>
+      {!isHistorical && (
+        <div className="space-y-2">
+          <Label>Дата и время возврата (необязательно — иначе считается по периоду)</Label>
+          <div className="flex gap-2">
+            <Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} />
+            {returnAt && <Button type="button" variant="outline" size="sm" onClick={() => setReturnAt("")}>Сбросить</Button>}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во АКБ в комплекте</Label><Input type="number" min="0" value={batteryCount} onChange={(e) => setBatteryCount(e.target.value)} /></div>
         <div className="space-y-2">
