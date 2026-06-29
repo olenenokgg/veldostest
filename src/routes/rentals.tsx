@@ -755,6 +755,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                   <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
                   <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
+                  <div className="col-span-2"><Label>Дата и время возврата</Label><Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} /></div>
                 </div>
                 <div className="font-medium pt-2">Клиент</div>
                 <div className="grid grid-cols-2 gap-3">
