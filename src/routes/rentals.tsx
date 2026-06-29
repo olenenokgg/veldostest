@@ -628,7 +628,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     try {
       const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
       const startDate = new Date(date);
-      const endDate = new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
+      const endDate = returnAt ? new Date(returnAt) : new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
+      const effectivePeriodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
       const contractData = {
         contractNumber: contractNumber || "—",
         date: startDate,
