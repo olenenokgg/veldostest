@@ -840,6 +840,23 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   </div>
                   <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
                 </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <Label>Способ оплаты</Label>
+                    <Select value={paymentSourceEdit} onValueChange={setPaymentSourceEdit}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {PAYMENT_SOURCES.map((s) => (
+                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Заметки</Label>
+                  <Textarea value={notesEdit} onChange={(e) => setNotesEdit(e.target.value)} rows={3} placeholder="Условия, особенности клиента..." />
+                </div>
               </TabsContent>
 
 
