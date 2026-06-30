@@ -1135,13 +1135,19 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId, isHistorical],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").order("model");
+      // Для исторических аренд показываем все велосипеды; для обычных — только реально доступные.
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status");
       if (!isHistorical) q = q.eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
       const { data } = await q;
-      return data ?? [];
+      // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
+      return (data ?? []).slice().sort((a: any, b: any) => {
+        const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
+        if (m !== 0) return m;
+        return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
+      });
     },
   });
 
