@@ -147,6 +147,7 @@ function ReportsPage() {
       const rentalsRows = rentals.data ?? [];
       const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
+      const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
       // Deposits: only for completed (returned) rentals in period
       const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
