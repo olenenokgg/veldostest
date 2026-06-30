@@ -499,11 +499,14 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
             <div className="grid grid-cols-3 gap-2 mb-3">
               {docs.map((d) => {
                 const url = urls?.[d.path];
+                const isVideo = /\.(mp4|mov|webm|mkv|3gp)$/i.test(d.name);
                 return (
                   <div key={d.path} className="relative group border rounded overflow-hidden hover:border-primary transition">
                     <a href={url} target="_blank" rel="noreferrer" className="block">
                       {url && isImage(d.name) ? (
                         <img src={url} alt={d.name} className="w-full h-32 object-cover" />
+                      ) : url && isVideo ? (
+                        <video src={url} className="w-full h-32 object-cover bg-black" muted playsInline preload="metadata" />
                       ) : (
                         <div className="h-32 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
                           <FileText className="h-6 w-6 mb-1" />
@@ -524,7 +527,7 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
               })}
             </div>
             <DocsUpload value={[]} onChange={onUploadMore} folder={`rentals/${rental.id}`} />
-            <p className="text-xs text-muted-foreground mt-1">Можно загрузить свой PDF договора/акта — он добавится во вложения.</p>
+            <p className="text-xs text-muted-foreground mt-1">Можно загрузить PDF, фото и видео — они добавятся во вложения.</p>
           </div>
         </div>
         {editOpen && (
