@@ -1416,7 +1416,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
-        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
+        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..." /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена, отец, Иван" /></div>
+        <div></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
