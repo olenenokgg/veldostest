@@ -373,7 +373,7 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды (за вычетом комиссии Яндекс)", fmtMoney(data.rentalsNet + data.damageTotal)),
+                row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
