@@ -115,7 +115,7 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,payment_source,created_at,returned_at,status,bike_id,archived")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
