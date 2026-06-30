@@ -310,10 +310,11 @@ function RentalsPage() {
 function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
+  const [otherCharge, setOtherCharge] = useState("0");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
   }, [rental]);
 
   if (!rental) return null;
@@ -326,6 +327,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
       archived: true,
       deposit_returned: Number(depositReturned) || 0,
       damage_charge: Number(damage) || 0,
+      other_charge: Number(otherCharge) || 0,
     }).eq("id", rental.id);
     if (error) { setBusy(false); return toast.error(error.message); }
     await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
@@ -347,6 +349,11 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="space-y-2">
             <Label>Удержание за поломки, ₽</Label>
             <Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Прочие расходы, ₽ (если залога не хватило)</Label>
+            <Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Доплата сверх залога — попадёт в отчёт отдельной колонкой.</p>
           </div>
           <div className="text-xs text-muted-foreground">
             Удержано из залога: {fmtMoney((Number(rental.deposit) || 0) - (Number(depositReturned) || 0))}
