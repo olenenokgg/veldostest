@@ -215,11 +215,11 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsNet + damageTotal + repairsProfit;
+      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
-        rentalsTotal, damageTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
+        rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
         rentalsYandexCommission, rentalsQrCommission,
         repairsYandexCommission, repairsQrCommission,
