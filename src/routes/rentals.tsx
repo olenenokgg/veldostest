@@ -1254,9 +1254,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
       const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
       const startDate = isHistorical ? new Date(historicalStart) : new Date();
+      const freeDaysNum = Math.max(0, Number(freeDays) || 0);
       const endDate = isHistorical
         ? new Date(historicalEnd)
-        : (returnAt ? new Date(returnAt) : new Date(startDate.getTime() + periodDays(period) * 86400_000));
+        : (returnAt
+            ? new Date(returnAt)
+            : new Date(startDate.getTime() + (periodDays(period) + freeDaysNum) * 86400_000));
 
       if (isHistorical && endDate < startDate) {
         throw new Error("Дата окончания должна быть позже даты начала");
