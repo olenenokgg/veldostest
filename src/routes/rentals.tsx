@@ -1235,6 +1235,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         registration_address: regAddress || null,
         actual_address: actualAddress || null,
         additional_phone: normalizePhone(additionalPhone),
+        additional_phone_owner: additionalPhoneOwner.trim() || null,
         city_id: cityId,
       };
       let customerId: string | null = null;
