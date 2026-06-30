@@ -53,7 +53,7 @@ function RentalsPage() {
     queryFn: async () => {
       let q = supabase
         .from("rentals")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone,additional_phone_owner)")
         .order("created_at", { ascending: false });
       if (locationId) {
         q = q.eq("bike.location_id", locationId);
@@ -68,6 +68,19 @@ function RentalsPage() {
     },
   });
 
+  // Натуральная сортировка по № договора (по убыванию), пустые — в конец.
+  const naturalCmp = (a: string, b: string) =>
+    a.localeCompare(b, "ru", { numeric: true, sensitivity: "base" });
+  const sortByContract = (rows: any[]) =>
+    [...rows].sort((a, b) => {
+      const av = (a.contract_number ?? "").toString();
+      const bv = (b.contract_number ?? "").toString();
+      if (!av && !bv) return 0;
+      if (!av) return 1;
+      if (!bv) return -1;
+      return naturalCmp(bv, av); // desc
+    });
+
   const filterBySearch = (r: any) => {
     if (!searchQ.trim()) return true;
     const s = searchQ.trim().toLowerCase();
@@ -80,9 +93,11 @@ function RentalsPage() {
     );
   };
   const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
-  const baseList = (rentals ?? []).filter((r: any) =>
-    tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
-  ).filter(filterBySearch);
+  const baseList = sortByContract(
+    (rentals ?? []).filter((r: any) =>
+      tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+    ).filter(filterBySearch)
+  );
   const list = baseList;
 
   const confirmPending = async (r: any) => {
