@@ -1,19 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney, fmtDateTime, periodLabel, maskPhone } from "@/lib/format";
-import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart } from "lucide-react";
+import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart, Clock, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({ component: () => <AppShell><Dashboard /></AppShell> });
 
 function Dashboard() {
   const { isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
+  const qc = useQueryClient();
+  const [extending, setExtending] = useState<any | null>(null);
+  const [returning, setReturning] = useState<any | null>(null);
 
   // Scope: selected location → that one; else selected city → all its locations; else → all visible locations
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
@@ -45,7 +55,7 @@ function Dashboard() {
       // Pull all rentals for last 30 days, sales for 30 days, repairs completed in 30 days, then filter client-side by scope
       const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ] = await Promise.all([
         supabase.from("rentals")
-          .select("amount_paid,deposit_returned,damage_charge,payment_source,created_at,bike:bikes(location_id)")
+          .select("amount_paid,deposit_returned,damage_charge,other_charge,payment_source,created_at,bike:bikes(location_id)")
           .gte("created_at", start30),
         supabase.from("product_sales")
           .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
@@ -57,7 +67,7 @@ function Dashboard() {
           .select("id,bike:bikes(location_id)").eq("status", "active"),
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
-          .select("id,end_date,period,bike:bikes(model,location_id),customer:customers(full_name,phone)")
+          .select("id,bike_id,end_date,period,deposit,amount_paid,notes,bike:bikes(model,location_id),customer:customers(full_name,phone)")
           .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(40),
       ]);
 
@@ -75,6 +85,7 @@ function Dashboard() {
       const rentals7 = sumBy(rentals, "amount_paid", start7);
       const rentals30 = sumBy(rentals, "amount_paid");
       const damages30 = rentals.reduce((s, r) => s + Number(r.damage_charge ?? 0), 0);
+      const other30 = rentals.reduce((s, r) => s + Number(r.other_charge ?? 0), 0);
 
       const sales30 = sales.reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
       const salesProfit = sales.reduce((s: number, r: any) => {
@@ -113,8 +124,8 @@ function Dashboard() {
       const rentalsNet30 = rentals30 - rentalsCommission;
       const repairsProfit = repairsProfitRaw - repairsCommission;
 
-      const turnover30 = rentals30 + sales30 + repairsRevenue + damages30;
-      const totalProfit30 = rentalsNet30 + damages30 + salesProfit + repairsProfit;
+      const turnover30 = rentals30 + sales30 + repairsRevenue + damages30 + other30;
+      const totalProfit30 = rentalsNet30 + damages30 + other30 + salesProfit + repairsProfit;
 
       return {
         rentalsToday, rentals7, rentals30, damages30,
@@ -128,6 +139,12 @@ function Dashboard() {
   });
 
   const noScope = scopeIds.length === 0;
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    qc.invalidateQueries({ queryKey: ["rentals"] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
+  };
 
   return (
     <div className="space-y-6">
@@ -175,14 +192,24 @@ function Dashboard() {
                 const end = new Date(r.end_date);
                 const overdue = end < new Date();
                 return (
-                  <div key={r.id} className="flex items-start justify-between gap-3 border-b last:border-0 pb-3 last:pb-0">
-                    <div>
-                      <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                  <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                        </div>
                       </div>
+                      <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
                     </div>
-                    <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
+                        <Clock className="h-3.5 w-3.5 mr-1" /> Продлить
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                        <Check className="h-3.5 w-3.5 mr-1" /> Завершить
+                      </Button>
+                    </div>
                   </div>
                 );
               })}
@@ -217,6 +244,9 @@ function Dashboard() {
           </CardContent>
         </Card>
       )}
+
+      <QuickExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); refresh(); }} />
+      <QuickReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); refresh(); }} />
     </div>
   );
 }
@@ -233,5 +263,94 @@ function StatCard({ label, value, icon: Icon, hint }: { label: string; value: st
         {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
       </CardContent>
     </Card>
+  );
+}
+
+function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
+  const [days, setDays] = useState("7");
+  const [extra, setExtra] = useState("0");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setNote(""); } }, [rental]);
+  if (!rental) return null;
+
+  const submit = async () => {
+    setBusy(true);
+    const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    let mergedNotes = rental.notes ?? "";
+    if (note.trim()) {
+      const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      const line = `[Продление ${stamp}, +${Number(days) || 0} дн.] ${note.trim()}`;
+      mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
+    }
+    const { error } = await supabase.from("rentals").update({
+      end_date: newEnd,
+      amount_paid: Number(rental.amount_paid || 0) + (Number(extra) || 0),
+      notes: mergedNotes || null,
+    }).eq("id", rental.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Продлено на ${days} дн.`);
+    onDone();
+  };
+
+  return (
+    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Продление аренды</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
+          <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, причина продления…" /></div>
+          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
+  const [depositReturned, setDepositReturned] = useState("");
+  const [damage, setDamage] = useState("0");
+  const [otherCharge, setOtherCharge] = useState("0");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
+  }, [rental]);
+  if (!rental) return null;
+
+  const submit = async () => {
+    setBusy(true);
+    const { error } = await supabase.from("rentals").update({
+      status: "returned",
+      returned_at: new Date().toISOString(),
+      archived: true,
+      deposit_returned: Number(depositReturned) || 0,
+      damage_charge: Number(damage) || 0,
+      other_charge: Number(otherCharge) || 0,
+    }).eq("id", rental.id);
+    if (error) { setBusy(false); return toast.error(error.message); }
+    await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+    setBusy(false);
+    toast.success("Возврат оформлен");
+    onDone();
+  };
+
+  return (
+    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Оформить возврат</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="text-sm text-muted-foreground">Залог по договору: <b>{fmtMoney(rental.deposit)}</b></div>
+          <div className="space-y-2"><Label>Сколько возвращаем клиенту, ₽</Label><Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Удержание за поломки, ₽</Label><Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Прочие расходы, ₽ (если залога не хватило)</Label><Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} /></div>
+          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
