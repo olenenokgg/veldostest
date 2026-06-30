@@ -368,16 +368,26 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [days, setDays] = useState("7");
   const [extra, setExtra] = useState("0");
+  const [extendNote, setExtendNote] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); } }, [rental]);
 
   if (!rental) return null;
 
   const submit = async () => {
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    let mergedNotes = rental.notes ?? "";
+    if (extendNote.trim()) {
+      const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      const line = `[Продление ${stamp}, +${Number(days) || 0} дн.] ${extendNote.trim()}`;
+      mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
+    }
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid) + (Number(extra) || 0),
+      notes: mergedNotes || null,
     }).eq("id", rental.id);
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -393,6 +403,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
           <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={extendNote} onChange={(e) => setExtendNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, договорённость, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
         </div>
       </DialogContent>
