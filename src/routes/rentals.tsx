@@ -831,7 +831,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
-                  <div className="col-span-2"><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+                  <div><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+                  <div><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена / отец" /></div>
                 </div>
                 <div className="font-medium pt-2">Велосипед</div>
                 <div className="grid grid-cols-2 gap-3">
