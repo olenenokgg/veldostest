@@ -631,6 +631,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setActualAddress(cu.actual_address ?? "");
       setPhone(cu.phone ?? "");
       setAdditionalPhone(cu.additional_phone ?? "");
+      setAdditionalPhoneOwner(cu.additional_phone_owner ?? "");
       const bk = b.data ?? {};
       setModel(bk.model ?? "");
       setSerialNumber(bk.serial_number ?? "");
