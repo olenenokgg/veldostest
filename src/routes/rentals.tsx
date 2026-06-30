@@ -460,7 +460,10 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
             <Info label="Телефон" value={isOwner ? (rental.customer?.phone ?? "—") : maskPhone(rental.customer?.phone)} />
             {rental.customer?.additional_phone && (
-              <Info label="Доп. телефон" value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)} />
+              <Info
+                label={`Доп. телефон${rental.customer?.additional_phone_owner ? ` · ${rental.customer.additional_phone_owner}` : ""}`}
+                value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)}
+              />
             )}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
             <Info label="Период" value={periodLabel(rental.period)} />
@@ -474,6 +477,9 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
               <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />
               <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
               <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />
+              {Number(rental.other_charge) > 0 && (
+                <Info label="Прочие расходы" value={fmtMoney(rental.other_charge)} />
+              )}
             </>}
           </div>
           {rental.notes && (
