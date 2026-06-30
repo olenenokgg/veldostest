@@ -710,3 +710,126 @@ function buildDamagePricingDoc(d: ContractData, brand: BikeBrand, overrides?: Do
 export async function buildDamagePricingPdfBlob(d: ContractData, brand: BikeBrand, overrides?: DocumentOverrides): Promise<Blob> {
   return toBlob(buildDamagePricingDoc(d, brand, overrides));
 }
+
+// ===================== Приложение №3: Акт возврата =====================
+
+export type ReturnActData = {
+  returnDate: Date;
+  depositReturned: number;
+  damageCharge: number;
+  otherCharge: number;
+  damageItems?: Array<{ label: string; penalty?: string; cost: number | string }>;
+  accessoriesText?: string;
+  paymentDays?: number;
+  notes?: string | null;
+};
+
+function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: DocumentOverrides): any {
+  const d = applyBikeOverrides(dRaw, overrides);
+  const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
+  const customerText = customerDescriptorText(d) || d.customer.full_name;
+  const battCount = d.bike.battery_count || 0;
+  const accessories = ret.accessoriesText
+    || `зарядное устройство${battCount ? `, ${battCount} аккумулятор${battCount === 1 ? "" : battCount < 5 ? "а" : "ов"}` : ""}.`;
+
+  const damageRows: any[] = [];
+  if (ret.damageItems && ret.damageItems.length > 0) {
+    ret.damageItems.forEach((it) =>
+      damageRows.push([
+        { text: it.label },
+        { text: it.penalty || "" },
+        { text: typeof it.cost === "number" ? `${it.cost.toLocaleString("ru-RU")} руб.` : String(it.cost), alignment: "right" },
+      ]),
+    );
+  } else {
+    if (ret.damageCharge > 0) {
+      damageRows.push([
+        { text: "Удержание за повреждения / нарушение условий аренды." },
+        { text: "Согласно п. 6 Договора и Приложению №2." },
+        { text: `${ret.damageCharge.toLocaleString("ru-RU")} руб.`, alignment: "right" },
+      ]);
+    }
+    if (ret.otherCharge > 0) {
+      damageRows.push([
+        { text: "Прочие расходы (доплата сверх залога)." },
+        { text: "" },
+        { text: `${ret.otherCharge.toLocaleString("ru-RU")} руб.`, alignment: "right" },
+      ]);
+    }
+  }
+  const total = ret.damageItems
+    ? ret.damageItems.reduce((s, it) => s + (typeof it.cost === "number" ? it.cost : 0), 0)
+    : ret.damageCharge + ret.otherCharge;
+  damageRows.push([
+    { text: "Итого", bold: true },
+    { text: "" },
+    { text: `${total.toLocaleString("ru-RU")} руб.`, bold: true, alignment: "right" },
+  ]);
+
+  const hasIssues = damageRows.length > 1;
+
+  return {
+    pageSize: "A4",
+    pageMargins: [40, 36, 40, 36],
+    defaultStyle: { font: "Roboto", fontSize: 9, lineHeight: 1.25 },
+    content: [
+      {
+        text: `Приложение №3\nк Договору аренды электрического велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`,
+        alignment: "right", fontSize: 8, margin: [0, 0, 0, 10],
+      },
+      { text: "Акт возврата Велосипеда", bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
+      {
+        columns: [
+          { text: `г. ${d.city || "Москва"}`, alignment: "left" },
+          { text: fmtDateRu(ret.returnDate), alignment: "right" },
+        ],
+        margin: [0, 0, 0, 8],
+      },
+      renderIntro(DEFAULT_HANDOVER_INTRO, customerText, tokens(d)),
+      {
+        text: `1. В целях исполнения Договора аренды электрического Велосипеда № ${d.contractNumber || "—"} от ${fmtDateRu(d.date)} г. Арендатор возвратил, а Арендодатель принял следующий электрический Велосипед (далее — Велосипед):`,
+        margin: [0, 0, 0, 4],
+      },
+      bikeTable(d, true),
+      {
+        text: hasIssues
+          ? "2. Велосипед возвращается со следующими повреждениями / нарушениями условий аренды, зафиксированными Сторонами:"
+          : "2. Велосипед возвращается Арендатором и принимается Арендодателем в технически исправном состоянии, в соответствующей комплектации, имеет чистый внешний вид.",
+        margin: [0, 6, 0, 4],
+      },
+      hasIssues
+        ? {
+            table: {
+              widths: ["38%", "37%", "25%"],
+              headerRows: 1,
+              body: [
+                [
+                  { text: "Повреждения и недостатки", bold: true, fillColor: "#f0f0f0" },
+                  { text: "Штрафные санкции", bold: true, fillColor: "#f0f0f0" },
+                  { text: "Стоимость устранения", bold: true, alignment: "right", fillColor: "#f0f0f0" },
+                ],
+                ...damageRows,
+              ],
+            },
+            margin: [0, 0, 0, 6],
+          }
+        : { text: "", margin: [0, 0, 0, 0] },
+      { text: `3. Вместе с Велосипедом возвращаются следующие принадлежности: ${accessories}`, margin: [0, 4, 0, 4] },
+      {
+        text: hasIssues
+          ? `4. Арендатор признаёт итоговую сумму денежных обязательств, указанных в п. 2 Акта (${total.toLocaleString("ru-RU")} руб.), и обязуется погасить её в течение ${ret.paymentDays ?? 3} календарных дней с момента подписания Акта. Возврат залога Арендатору: ${ret.depositReturned.toLocaleString("ru-RU")} руб.`
+          : `4. Арендодатель возвращает Арендатору обеспечительный платёж (залог) в размере ${ret.depositReturned.toLocaleString("ru-RU")} руб. Стороны взаимных претензий не имеют.`,
+        margin: [0, 4, 0, 4],
+      },
+      ret.notes
+        ? { text: `Примечания: ${ret.notes}`, italics: true, margin: [0, 2, 0, 4] }
+        : { text: "" },
+      { text: "5. Настоящий Акт составлен в 2 (двух) экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон.", margin: [0, 4, 0, 8] },
+      signaturesBlock(d, lessor, true),
+    ],
+  };
+}
+
+export async function buildReturnActPdfBlob(d: ContractData, ret: ReturnActData, overrides?: DocumentOverrides): Promise<Blob> {
+  return toBlob(buildReturnActDoc(d, ret, overrides));
+}

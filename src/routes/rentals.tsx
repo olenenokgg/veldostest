@@ -321,20 +321,103 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 
   const submit = async () => {
     setBusy(true);
-    const { error } = await supabase.from("rentals").update({
-      status: "returned",
-      returned_at: new Date().toISOString(),
-      archived: true,
-      deposit_returned: Number(depositReturned) || 0,
-      damage_charge: Number(damage) || 0,
-      other_charge: Number(otherCharge) || 0,
-    }).eq("id", rental.id);
-    if (error) { setBusy(false); return toast.error(error.message); }
-    await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
-    setBusy(false);
-    toast.success("Возврат оформлен, перенесено в архив");
-    onDone();
+    try {
+      const returnedAt = new Date();
+      const damageNum = Number(damage) || 0;
+      const otherNum = Number(otherCharge) || 0;
+      const depositRetNum = Number(depositReturned) || 0;
+
+      // Generate Return Act PDF and append to documents
+      try {
+        const { data: full } = await supabase
+          .from("rentals")
+          .select("*, bike:bikes(*), customer:customers(*)")
+          .eq("id", rental.id).maybeSingle();
+        if (full) {
+          const battIds: string[] = Array.isArray((full as any).battery_ids) ? (full as any).battery_ids : [];
+          let battNumbers: string[] = [];
+          if (battIds.length) {
+            const { data: batts } = await supabase.from("batteries").select("id,number").in("id", battIds);
+            battNumbers = (batts ?? []).map((b: any) => b.number).filter(Boolean);
+          }
+          const ov = ((full as any).document_overrides ?? {}) as any;
+          const { buildReturnActPdfBlob } = await import("@/lib/contract-pdf");
+          const startDate = (full as any).start_date ? new Date((full as any).start_date) : new Date((full as any).created_at);
+          const endDate = (full as any).end_date ? new Date((full as any).end_date) : returnedAt;
+          const periodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
+          const contractData = {
+            contractNumber: (full as any).contract_number || "—",
+            date: startDate,
+            city: "Москва",
+            customer: {
+              full_name: full.customer?.full_name || "—",
+              birth_date: full.customer?.birth_date ?? null,
+              passport_type: full.customer?.passport_type ?? "Паспорт РФ",
+              passport_series_number: full.customer?.passport_series_number ?? null,
+              passport_issued_by: full.customer?.passport_issued_by ?? null,
+              passport_issued_date: full.customer?.passport_issued_date ?? null,
+              registration_address: full.customer?.registration_address ?? null,
+              actual_address: full.customer?.actual_address ?? null,
+              phone: full.customer?.phone ?? null,
+              additional_phone: full.customer?.additional_phone ?? null,
+            },
+            bike: {
+              model: full.bike?.model || "—",
+              serial_number: full.bike?.serial_number ?? null,
+              frame_number: full.bike?.frame_number ?? null,
+              motor_number: full.bike?.motor_number ?? null,
+              color: full.bike?.color ?? null,
+              estimated_value: full.bike?.estimated_value ?? null,
+              battery_count: ov.bikeBatteryCount ?? battNumbers.length ?? 0,
+              battery_type: ov.bikeBatteryType ?? "60V21Ah",
+              battery_numbers: ov.bikeBatteryNumbers ?? battNumbers,
+            },
+            periodDays,
+            startDate, endDate,
+            amount: Number((full as any).amount_paid ?? 0),
+            deposit: Number((full as any).deposit ?? 0),
+          };
+          const actBlob = await buildReturnActPdfBlob(contractData, {
+            returnDate: returnedAt,
+            depositReturned: depositRetNum,
+            damageCharge: damageNum,
+            otherCharge: otherNum,
+            notes: (full as any).notes ?? null,
+          }, ov);
+          const stamp = Date.now();
+          const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
+          const actPath = `rentals/${rental.id}/return-act-${stamp}.pdf`;
+          const up = await supabase.storage.from("rental-docs").upload(actPath, actBlob, { contentType: "application/pdf", upsert: true });
+          if (!up.error) {
+            const docs = Array.isArray((full as any).documents) ? (full as any).documents : [];
+            const filtered = docs.filter((d: any) => !/\/return-act-\d+\.pdf$/.test(d.path));
+            const nextDocs = [...filtered, { name: `Акт_возврата_${safeNumber}.pdf`, path: actPath }];
+            await supabase.from("rentals").update({ documents: nextDocs as any }).eq("id", rental.id);
+          }
+        }
+      } catch (err) {
+        console.error("return act pdf failed", err);
+      }
+
+      const { error } = await supabase.from("rentals").update({
+        status: "returned",
+        returned_at: returnedAt.toISOString(),
+        archived: true,
+        deposit_returned: depositRetNum,
+        damage_charge: damageNum,
+        other_charge: otherNum,
+      }).eq("id", rental.id);
+      if (error) { setBusy(false); return toast.error(error.message); }
+      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      setBusy(false);
+      toast.success("Возврат оформлен, акт сохранён в документы");
+      onDone();
+    } catch (e: any) {
+      setBusy(false);
+      toast.error(e.message ?? "Ошибка");
+    }
   };
+
 
   return (
     <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
