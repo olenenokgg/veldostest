@@ -502,7 +502,8 @@ function ReportsPage() {
             <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} bold />
+            <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
