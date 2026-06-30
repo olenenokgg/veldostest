@@ -4,7 +4,7 @@
 // before bytes hit the network. Never trust them as the only defense.
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
-export const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DOC_BYTES = 200 * 1024 * 1024; // 200 MB (для видео-вложений к договору)
 
 export const ALLOWED_IMAGE_MIME = new Set<string>([
   "image/jpeg",
@@ -19,6 +19,11 @@ export const ALLOWED_DOC_MIME = new Set<string>([
   "image/webp",
   "image/gif",
   "application/pdf",
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "video/x-matroska",
+  "video/3gpp",
 ]);
 
 // Always-blocked extensions regardless of declared MIME. Defense against a
