@@ -738,9 +738,13 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
-      // also persist passport_type on the customer
+      // also persist customer contact updates
       if (rental.customer_id) {
-        await supabase.from("customers").update({ passport_type: passportType || "Паспорт РФ" }).eq("id", rental.customer_id);
+        await supabase.from("customers").update({
+          passport_type: passportType || "Паспорт РФ",
+          additional_phone: normalizePhone(additionalPhone),
+          additional_phone_owner: additionalPhoneOwner.trim() || null,
+        }).eq("id", rental.customer_id);
       }
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
