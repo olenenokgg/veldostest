@@ -579,6 +579,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [actualAddress, setActualAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [additionalPhone, setAdditionalPhone] = useState("");
+  const [additionalPhoneOwner, setAdditionalPhoneOwner] = useState("");
   // bike
   const [model, setModel] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
