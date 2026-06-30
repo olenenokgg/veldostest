@@ -232,6 +232,7 @@ export type Database = {
         Row: {
           actual_address: string | null
           additional_phone: string | null
+          additional_phone_owner: string | null
           birth_date: string | null
           city_id: string | null
           created_at: string
@@ -248,6 +249,7 @@ export type Database = {
         Insert: {
           actual_address?: string | null
           additional_phone?: string | null
+          additional_phone_owner?: string | null
           birth_date?: string | null
           city_id?: string | null
           created_at?: string
@@ -264,6 +266,7 @@ export type Database = {
         Update: {
           actual_address?: string | null
           additional_phone?: string | null
+          additional_phone_owner?: string | null
           birth_date?: string | null
           city_id?: string | null
           created_at?: string
@@ -505,6 +508,7 @@ export type Database = {
           end_date: string
           id: string
           notes: string | null
+          other_charge: number
           payment_source: string | null
           period: Database["public"]["Enums"]["rental_period"]
           returned_at: string | null
@@ -529,6 +533,7 @@ export type Database = {
           end_date: string
           id?: string
           notes?: string | null
+          other_charge?: number
           payment_source?: string | null
           period: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
@@ -553,6 +558,7 @@ export type Database = {
           end_date?: string
           id?: string
           notes?: string | null
+          other_charge?: number
           payment_source?: string | null
           period?: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null

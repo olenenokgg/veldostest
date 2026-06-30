@@ -53,7 +53,7 @@ function RentalsPage() {
     queryFn: async () => {
       let q = supabase
         .from("rentals")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone,additional_phone_owner)")
         .order("created_at", { ascending: false });
       if (locationId) {
         q = q.eq("bike.location_id", locationId);
@@ -68,6 +68,19 @@ function RentalsPage() {
     },
   });
 
+  // Натуральная сортировка по № договора (по убыванию), пустые — в конец.
+  const naturalCmp = (a: string, b: string) =>
+    a.localeCompare(b, "ru", { numeric: true, sensitivity: "base" });
+  const sortByContract = (rows: any[]) =>
+    [...rows].sort((a, b) => {
+      const av = (a.contract_number ?? "").toString();
+      const bv = (b.contract_number ?? "").toString();
+      if (!av && !bv) return 0;
+      if (!av) return 1;
+      if (!bv) return -1;
+      return naturalCmp(bv, av); // desc
+    });
+
   const filterBySearch = (r: any) => {
     if (!searchQ.trim()) return true;
     const s = searchQ.trim().toLowerCase();
@@ -80,9 +93,11 @@ function RentalsPage() {
     );
   };
   const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
-  const baseList = (rentals ?? []).filter((r: any) =>
-    tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
-  ).filter(filterBySearch);
+  const baseList = sortByContract(
+    (rentals ?? []).filter((r: any) =>
+      tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+    ).filter(filterBySearch)
+  );
   const list = baseList;
 
   const confirmPending = async (r: any) => {
@@ -295,10 +310,11 @@ function RentalsPage() {
 function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
+  const [otherCharge, setOtherCharge] = useState("0");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
   }, [rental]);
 
   if (!rental) return null;
@@ -311,6 +327,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
       archived: true,
       deposit_returned: Number(depositReturned) || 0,
       damage_charge: Number(damage) || 0,
+      other_charge: Number(otherCharge) || 0,
     }).eq("id", rental.id);
     if (error) { setBusy(false); return toast.error(error.message); }
     await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
@@ -333,6 +350,11 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
             <Label>Удержание за поломки, ₽</Label>
             <Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} />
           </div>
+          <div className="space-y-2">
+            <Label>Прочие расходы, ₽ (если залога не хватило)</Label>
+            <Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Доплата сверх залога — попадёт в отчёт отдельной колонкой.</p>
+          </div>
           <div className="text-xs text-muted-foreground">
             Удержано из залога: {fmtMoney((Number(rental.deposit) || 0) - (Number(depositReturned) || 0))}
           </div>
@@ -346,16 +368,26 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [days, setDays] = useState("7");
   const [extra, setExtra] = useState("0");
+  const [extendNote, setExtendNote] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); } }, [rental]);
 
   if (!rental) return null;
 
   const submit = async () => {
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    let mergedNotes = rental.notes ?? "";
+    if (extendNote.trim()) {
+      const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      const line = `[Продление ${stamp}, +${Number(days) || 0} дн.] ${extendNote.trim()}`;
+      mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
+    }
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid) + (Number(extra) || 0),
+      notes: mergedNotes || null,
     }).eq("id", rental.id);
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -371,6 +403,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
           <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={extendNote} onChange={(e) => setExtendNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, договорённость, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
         </div>
       </DialogContent>
@@ -427,7 +460,10 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
             <Info label="Телефон" value={isOwner ? (rental.customer?.phone ?? "—") : maskPhone(rental.customer?.phone)} />
             {rental.customer?.additional_phone && (
-              <Info label="Доп. телефон" value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)} />
+              <Info
+                label={`Доп. телефон${rental.customer?.additional_phone_owner ? ` · ${rental.customer.additional_phone_owner}` : ""}`}
+                value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)}
+              />
             )}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
             <Info label="Период" value={periodLabel(rental.period)} />
@@ -441,6 +477,9 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
               <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />
               <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
               <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />
+              {Number(rental.other_charge) > 0 && (
+                <Info label="Прочие расходы" value={fmtMoney(rental.other_charge)} />
+              )}
             </>}
           </div>
           {rental.notes && (
@@ -460,11 +499,14 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
             <div className="grid grid-cols-3 gap-2 mb-3">
               {docs.map((d) => {
                 const url = urls?.[d.path];
+                const isVideo = /\.(mp4|mov|webm|mkv|3gp)$/i.test(d.name);
                 return (
                   <div key={d.path} className="relative group border rounded overflow-hidden hover:border-primary transition">
                     <a href={url} target="_blank" rel="noreferrer" className="block">
                       {url && isImage(d.name) ? (
                         <img src={url} alt={d.name} className="w-full h-32 object-cover" />
+                      ) : url && isVideo ? (
+                        <video src={url} className="w-full h-32 object-cover bg-black" muted playsInline preload="metadata" />
                       ) : (
                         <div className="h-32 flex flex-col items-center justify-center bg-muted text-xs p-2 text-center">
                           <FileText className="h-6 w-6 mb-1" />
@@ -485,7 +527,7 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
               })}
             </div>
             <DocsUpload value={[]} onChange={onUploadMore} folder={`rentals/${rental.id}`} />
-            <p className="text-xs text-muted-foreground mt-1">Можно загрузить свой PDF договора/акта — он добавится во вложения.</p>
+            <p className="text-xs text-muted-foreground mt-1">Можно загрузить PDF, фото и видео — они добавятся во вложения.</p>
           </div>
         </div>
         {editOpen && (
@@ -537,6 +579,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [actualAddress, setActualAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [additionalPhone, setAdditionalPhone] = useState("");
+  const [additionalPhoneOwner, setAdditionalPhoneOwner] = useState("");
   // bike
   const [model, setModel] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
@@ -588,6 +631,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setActualAddress(cu.actual_address ?? "");
       setPhone(cu.phone ?? "");
       setAdditionalPhone(cu.additional_phone ?? "");
+      setAdditionalPhoneOwner(cu.additional_phone_owner ?? "");
       const bk = b.data ?? {};
       setModel(bk.model ?? "");
       setSerialNumber(bk.serial_number ?? "");
@@ -694,9 +738,13 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
-      // also persist passport_type on the customer
+      // also persist customer contact updates
       if (rental.customer_id) {
-        await supabase.from("customers").update({ passport_type: passportType || "Паспорт РФ" }).eq("id", rental.customer_id);
+        await supabase.from("customers").update({
+          passport_type: passportType || "Паспорт РФ",
+          additional_phone: normalizePhone(additionalPhone),
+          additional_phone_owner: additionalPhoneOwner.trim() || null,
+        }).eq("id", rental.customer_id);
       }
       const { error } = await supabase.from("rentals").update({
         documents: finalDocs as any,
@@ -783,7 +831,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Телефон</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Фактический адрес</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} /></div>
-                  <div className="col-span-2"><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+                  <div><Label>Дополнительный телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} /></div>
+                  <div><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена / отец" /></div>
                 </div>
                 <div className="font-medium pt-2">Велосипед</div>
                 <div className="grid grid-cols-2 gap-3">
@@ -1051,6 +1100,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [regAddress, setRegAddress] = useState("");
   const [actualAddress, setActualAddress] = useState("");
   const [additionalPhone, setAdditionalPhone] = useState("");
+  const [additionalPhoneOwner, setAdditionalPhoneOwner] = useState("");
+  const [freeDays, setFreeDays] = useState("0");
   const [contractNumber, setContractNumber] = useState("");
   const [paymentSource, setPaymentSource] = useState("cash");
   const [bikeId, setBikeId] = useState("");
@@ -1084,19 +1135,25 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const { data: bikes } = useQuery({
     queryKey: ["bikes-available", locationId ?? cityId, isHistorical],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").order("model");
+      // Для исторических аренд показываем все велосипеды; для обычных — только реально доступные.
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status");
       if (!isHistorical) q = q.eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
       const { data } = await q;
-      return data ?? [];
+      // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
+      return (data ?? []).slice().sort((a: any, b: any) => {
+        const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
+        if (m !== 0) return m;
+        return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
+      });
     },
   });
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner").order("full_name")).data ?? [],
   });
 
   // авто-подставка существующего клиента по телефону
@@ -1113,6 +1170,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (!regAddress && found.registration_address) setRegAddress(found.registration_address);
       if (!actualAddress && found.actual_address) setActualAddress(found.actual_address);
       if (!additionalPhone && found.additional_phone) setAdditionalPhone(found.additional_phone);
+      if (!additionalPhoneOwner && found.additional_phone_owner) setAdditionalPhoneOwner(found.additional_phone_owner);
     }
   }, [customerPhone, customers]);
 
@@ -1177,6 +1235,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         registration_address: regAddress || null,
         actual_address: actualAddress || null,
         additional_phone: normalizePhone(additionalPhone),
+        additional_phone_owner: additionalPhoneOwner.trim() || null,
         city_id: cityId,
       };
       let customerId: string | null = null;
@@ -1195,9 +1254,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
       const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
       const startDate = isHistorical ? new Date(historicalStart) : new Date();
+      const freeDaysNum = Math.max(0, Number(freeDays) || 0);
       const endDate = isHistorical
         ? new Date(historicalEnd)
-        : (returnAt ? new Date(returnAt) : new Date(startDate.getTime() + periodDays(period) * 86400_000));
+        : (returnAt
+            ? new Date(returnAt)
+            : new Date(startDate.getTime() + (periodDays(period) + freeDaysNum) * 86400_000));
 
       if (isHistorical && endDate < startDate) {
         throw new Error("Дата окончания должна быть позже даты начала");
@@ -1354,7 +1416,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
-        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..., имя контакта" /></div>
+        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..." /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена, отец, Иван" /></div>
+        <div></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
@@ -1399,11 +1465,18 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
       </div>
       {!isHistorical && (
-        <div className="space-y-2">
-          <Label>Дата и время возврата (необязательно — иначе считается по периоду)</Label>
-          <div className="flex gap-2">
-            <Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} />
-            {returnAt && <Button type="button" variant="outline" size="sm" onClick={() => setReturnAt("")}>Сбросить</Button>}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label>Бесплатные дни (бонус клиенту)</Label>
+            <Input type="number" min="0" value={freeDays} onChange={(e) => setFreeDays(e.target.value)} placeholder="0" />
+            <p className="text-xs text-muted-foreground">Сдвинут дату возврата на N дней вперёд (если ниже не указана точная дата).</p>
+          </div>
+          <div className="space-y-2">
+            <Label>Дата и время возврата (точное, перекрывает период и бонус)</Label>
+            <div className="flex gap-2">
+              <Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} />
+              {returnAt && <Button type="button" variant="outline" size="sm" onClick={() => setReturnAt("")}>Сбросить</Button>}
+            </div>
           </div>
         </div>
       )}

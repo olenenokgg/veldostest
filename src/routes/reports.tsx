@@ -92,7 +92,7 @@ function ReportsPage() {
         if (locFilter.length === 0) {
           return {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
-            rentalsTotal: 0, damageTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
+            rentalsTotal: 0, damageTotal: 0, otherChargeTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, qrCommission: 0,
             rentalsYandexCommission: 0, rentalsQrCommission: 0,
             repairsYandexCommission: 0, repairsQrCommission: 0,
@@ -115,7 +115,7 @@ function ReportsPage() {
         .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,payment_source,created_at,returned_at,status,bike_id,archived")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
@@ -147,6 +147,7 @@ function ReportsPage() {
       const rentalsRows = rentals.data ?? [];
       const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
+      const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
       // Deposits: only for completed (returned) rentals in period
       const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
@@ -214,11 +215,11 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsNet + damageTotal + repairsProfit;
+      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
-        rentalsTotal, damageTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
+        rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
         rentalsYandexCommission, rentalsQrCommission,
         repairsYandexCommission, repairsQrCommission,
@@ -287,7 +288,8 @@ function ReportsPage() {
                 row("Комиссия QR (7%)", "− " + fmtMoney(data.rentalsQrCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
-                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal), true),
+                row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
+                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -371,7 +373,7 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды (за вычетом комиссии Яндекс)", fmtMoney(data.rentalsNet + data.damageTotal)),
+                row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
@@ -500,7 +502,8 @@ function ReportsPage() {
             <Line label="Комиссия QR (7%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} bold />
+            <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
@@ -543,7 +546,7 @@ function ReportsPage() {
           </BlockCard>
 
           <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />

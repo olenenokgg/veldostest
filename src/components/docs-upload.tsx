@@ -108,9 +108,9 @@ export function DocsUpload({
         ))}
       </div>
       <label className="inline-block">
-        <input type="file" multiple className="hidden" onChange={upload} accept="image/*,.pdf" />
+        <input type="file" multiple className="hidden" onChange={upload} accept="image/*,.pdf,video/*" />
         <Button type="button" size="sm" variant="outline" disabled={busy} asChild>
-          <span><Upload className="h-3.5 w-3.5 mr-1" /> {busy ? "Загрузка..." : "Загрузить файлы"}</span>
+          <span><Upload className="h-3.5 w-3.5 mr-1" /> {busy ? "Загрузка..." : "Загрузить файлы/видео"}</span>
         </Button>
       </label>
     </div>
