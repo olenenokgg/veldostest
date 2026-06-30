@@ -1170,6 +1170,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (!regAddress && found.registration_address) setRegAddress(found.registration_address);
       if (!actualAddress && found.actual_address) setActualAddress(found.actual_address);
       if (!additionalPhone && found.additional_phone) setAdditionalPhone(found.additional_phone);
+      if (!additionalPhoneOwner && found.additional_phone_owner) setAdditionalPhoneOwner(found.additional_phone_owner);
     }
   }, [customerPhone, customers]);
 
