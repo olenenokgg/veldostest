@@ -546,7 +546,7 @@ function ReportsPage() {
           </BlockCard>
 
           <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
