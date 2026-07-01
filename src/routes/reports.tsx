@@ -104,12 +104,14 @@ function ReportsPage() {
             bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
           };
         }
-        const [{ data: bs }, { data: ps }] = await Promise.all([
+        const [{ data: bs }, { data: ps }, { data: sbs }] = await Promise.all([
           supabase.from("bikes").select("id").in("location_id", locFilter),
           (supabase.from("products") as any).select("id").in("location_id", locFilter),
+          (supabase.from("sale_bikes") as any).select("id").in("location_id", locFilter),
         ]);
         bikeIds = (bs ?? []).map((x: any) => x.id);
         productIds = (ps ?? []).map((x: any) => x.id);
+        var saleBikeIds: string[] | null = (sbs ?? []).map((x: any) => x.id);
       }
 
       const salesQ = supabase.from("product_sales")
