@@ -88,6 +88,7 @@ function ReportsPage() {
       const locFilter = scopeLocationIds; // null = no scope (all)
       let bikeIds: string[] | null = null;
       let productIds: string[] | null = null;
+      let saleBikeIds: string[] | null = null;
       if (locFilter !== null) {
         if (locFilter.length === 0) {
           return {
@@ -111,7 +112,7 @@ function ReportsPage() {
         ]);
         bikeIds = (bs ?? []).map((x: any) => x.id);
         productIds = (ps ?? []).map((x: any) => x.id);
-        var saleBikeIds: string[] | null = (sbs ?? []).map((x: any) => x.id);
+        saleBikeIds = (sbs ?? []).map((x: any) => x.id);
       }
 
       const salesQ = supabase.from("product_sales")
@@ -125,6 +126,9 @@ function ReportsPage() {
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
+      const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
+        .select("id,quantity,unit_price,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
+        .gte("created_at", fromIso).lte("created_at", toIso);
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -134,12 +138,15 @@ function ReportsPage() {
         rentalsQ.in("bike_id", bikeIds);
         repairsQ.in("bike_id", bikeIds);
       }
+      if (saleBikeIds !== null) {
+        bikeSalesQ.in("sale_bike_id", saleBikeIds);
+      }
 
       // Active deposit (separate, no period filter)
       const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, repairs, products, activeDep] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ]);
+      const [sales, rentals, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
