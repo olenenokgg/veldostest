@@ -197,32 +197,63 @@ function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-3">
               {(stats?.upcoming ?? []).length === 0 && <p className="text-sm text-muted-foreground">Активных аренд нет</p>}
-              {(stats?.upcoming ?? []).map((r: any) => {
-                const end = new Date(r.end_date);
-                const overdue = end < new Date();
+              {(() => {
+                const all = stats?.upcoming ?? [];
+                const totalPages = Math.max(1, Math.ceil(all.length / UPCOMING_PAGE_SIZE));
+                const page = Math.min(upcomingPage, totalPages);
+                const pageItems = all.slice((page - 1) * UPCOMING_PAGE_SIZE, page * UPCOMING_PAGE_SIZE);
                 return (
-                  <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                  <>
+                    {pageItems.map((r: any) => {
+                      const end = new Date(r.end_date);
+                      const overdue = end < new Date();
+                      return (
+                        <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                              </div>
+                              <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
+                            </div>
+                            <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
+                              <Clock className="h-3.5 w-3.5 mr-1" /> Продлить
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                              <Check className="h-3.5 w-3.5 mr-1" /> Завершить
+                            </Button>
+                          </div>
                         </div>
-                        <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
+                      );
+                    })}
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between pt-2">
+                        <div className="text-xs text-muted-foreground">
+                          Всего: {all.length} · Стр. {page} из {totalPages}
+                        </div>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setUpcomingPage(page - 1)}>‹</Button>
+                          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                            <Button
+                              key={n}
+                              size="sm"
+                              variant={n === page ? "default" : "outline"}
+                              onClick={() => setUpcomingPage(n)}
+                            >
+                              {n}
+                            </Button>
+                          ))}
+                          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setUpcomingPage(page + 1)}>›</Button>
+                        </div>
                       </div>
-                      <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
-                        <Clock className="h-3.5 w-3.5 mr-1" /> Продлить
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
-                        <Check className="h-3.5 w-3.5 mr-1" /> Завершить
-                      </Button>
-                    </div>
-                  </div>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </CardContent>
           </Card>
 
