@@ -16,6 +16,13 @@ import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
 import { toast } from "sonner";
 
+const PAYMENT_SOURCES = [
+  { value: "yandex_pro", label: "Яндекс.Про" },
+  { value: "qr", label: "QR" },
+  { value: "cash", label: "Наличные" },
+];
+const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
+
 export const Route = createFileRoute("/")({ component: () => <AppShell><Dashboard /></AppShell> });
 
 function Dashboard() {
