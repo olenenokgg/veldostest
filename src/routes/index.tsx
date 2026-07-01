@@ -83,7 +83,7 @@ function Dashboard() {
       const repairs = (repairs30q.data ?? []).filter((r: any) => inScope(r.location_id ?? r.bike?.location_id));
       const activeRentals = (activeRentalsQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
       const lowStock = (lowStockQ.data ?? []).filter((p: any) => inScope(p.location_id));
-      const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id)).slice(0, 8);
+      const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
 
       const sumBy = (rows: any[], key: string, since?: string) =>
         rows.filter((r) => !since || r.created_at >= since).reduce((s, r) => s + Number(r[key] ?? 0), 0);
