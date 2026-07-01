@@ -75,7 +75,7 @@ function Dashboard() {
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
           .select("id,bike_id,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes(model,location_id),customer:customers(full_name,phone)")
-          .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(40),
+          .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(1000),
       ]);
 
       const rentals = (rentals30q.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
