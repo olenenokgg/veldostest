@@ -566,6 +566,25 @@ function ReportsPage() {
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
           </BlockCard>
 
+          <BlockCard title="Продажа велосипедов" accent="primary">
+            <Line label="Продано велосипедов" value={String(data.bikeSaleItems)} />
+            <Line label="Количество продаж" value={String(data.bikeSaleCount)} />
+            <Line label="Выручка" value={fmtMoney(data.bikeSaleTotal)} />
+            <Line label="Себестоимость" value={fmtMoney(data.bikeSaleCost)} muted />
+            <Line label="Прибыль" value={fmtMoney(data.bikeSaleProfit)} bold />
+            {data.perBikeSale.length > 0 && (
+              <div className="pt-2 text-xs text-muted-foreground space-y-1 border-t mt-2">
+                {data.perBikeSale.map((b: any) => (
+                  <div key={b.name} className="flex justify-between">
+                    <span>{b.name} · {b.qty} шт.</span>
+                    <span>{fmtMoney(b.revenue)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </BlockCard>
+
+
           <BlockCard title="Склад">
             <Line label="Новых товаров за период" value={String(data.intakeCount)} />
             <Line label="Поступление (себест.)" value={fmtMoney(data.intakeCost)} />
