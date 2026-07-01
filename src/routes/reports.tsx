@@ -225,7 +225,22 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit;
+      // Bike sales aggregates
+      const bikeSaleRows = (bikeSales.data ?? []) as any[];
+      const bikeSaleItems = bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+      const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
+      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0), 0);
+      const bikeSaleProfit = bikeSaleTotal - bikeSaleCost;
+      const perBikeSaleMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
+      for (const r of bikeSaleRows) {
+        const name = r.sale_bike?.name ?? "—";
+        if (!perBikeSaleMap[name]) perBikeSaleMap[name] = { name, qty: 0, revenue: 0, cost: 0 };
+        perBikeSaleMap[name].qty += Number(r.quantity || 0);
+        perBikeSaleMap[name].revenue += Number(r.total || 0);
+        perBikeSaleMap[name].cost += Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0);
+      }
+
+      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
@@ -242,6 +257,9 @@ function ReportsPage() {
         salesCount: salesRows.length,
         rentalsCount: rentalsRows.length,
         repairsCount: repairsRows.length,
+        bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
+        bikeSaleCount: bikeSaleRows.length,
+        perBikeSale: Object.values(perBikeSaleMap),
       };
     },
     enabled: isOwner,
