@@ -367,6 +367,8 @@ function ReportsPage() {
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
           },
+
+          {
             table: {
               widths: ["*", "auto"],
               body: [
