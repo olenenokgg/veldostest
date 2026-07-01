@@ -31,6 +31,8 @@ function Dashboard() {
   const qc = useQueryClient();
   const [extending, setExtending] = useState<any | null>(null);
   const [returning, setReturning] = useState<any | null>(null);
+  const [upcomingPage, setUpcomingPage] = useState(1);
+  const UPCOMING_PAGE_SIZE = 10;
 
   // Scope: selected location → that one; else selected city → all its locations; else → all visible locations
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
