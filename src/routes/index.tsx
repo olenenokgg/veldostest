@@ -206,6 +206,7 @@ function Dashboard() {
                         <div className="text-xs text-muted-foreground">
                           {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
                         </div>
+                        <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
                       </div>
                       <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
                     </div>
