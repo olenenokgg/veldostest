@@ -101,6 +101,7 @@ function ReportsPage() {
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
             totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
+            bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
           };
         }
         const [{ data: bs }, { data: ps }] = await Promise.all([
