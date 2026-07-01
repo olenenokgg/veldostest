@@ -450,6 +450,30 @@ function ReportsPage() {
               }
             : { text: "За выбранный период продаж не было.", italics: true, color: "#888", fontSize: 10 },
 
+          { text: "Продажа велосипедов", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
+          data.perBikeSale.length
+            ? {
+                table: {
+                  widths: ["*", "auto", "auto", "auto", "auto"],
+                  body: [
+                    [
+                      { text: "Велосипед", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Кол-во", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Выручка", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Себестоимость", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Прибыль", bold: true, fillColor: "#f0f0f0" },
+                    ],
+                    ...data.perBikeSale.map((p: any) => [
+                      p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
+                    ]),
+                  ],
+                },
+                layout: "lightHorizontalLines",
+                fontSize: 9,
+              }
+            : { text: "За выбранный период велосипеды не продавались.", italics: true, color: "#888", fontSize: 10 },
+
+
           { text: "Остатки на складе", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
           {
             table: {
