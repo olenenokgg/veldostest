@@ -352,7 +352,21 @@ function ReportsPage() {
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
           },
 
+
           {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Продажа велосипедов"), {}],
+                row("Продано велосипедов", String(data.bikeSaleItems)),
+                row("Количество продаж", String(data.bikeSaleCount)),
+                row("Выручка", fmtMoney(data.bikeSaleTotal)),
+                row("Себестоимость", fmtMoney(data.bikeSaleCost)),
+                row("Прибыль", fmtMoney(data.bikeSaleProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
             table: {
               widths: ["*", "auto"],
               body: [
