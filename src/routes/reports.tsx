@@ -419,6 +419,7 @@ function ReportsPage() {
                 [sectionHeader("Итого"), {}],
                 row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
+                row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
               ],
