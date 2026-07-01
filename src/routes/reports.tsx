@@ -88,6 +88,7 @@ function ReportsPage() {
       const locFilter = scopeLocationIds; // null = no scope (all)
       let bikeIds: string[] | null = null;
       let productIds: string[] | null = null;
+      let saleBikeIds: string[] | null = null;
       if (locFilter !== null) {
         if (locFilter.length === 0) {
           return {
@@ -101,14 +102,17 @@ function ReportsPage() {
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
             totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
+            bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
           };
         }
-        const [{ data: bs }, { data: ps }] = await Promise.all([
+        const [{ data: bs }, { data: ps }, { data: sbs }] = await Promise.all([
           supabase.from("bikes").select("id").in("location_id", locFilter),
           (supabase.from("products") as any).select("id").in("location_id", locFilter),
+          (supabase.from("sale_bikes") as any).select("id").in("location_id", locFilter),
         ]);
         bikeIds = (bs ?? []).map((x: any) => x.id);
         productIds = (ps ?? []).map((x: any) => x.id);
+        saleBikeIds = (sbs ?? []).map((x: any) => x.id);
       }
 
       const salesQ = supabase.from("product_sales")
@@ -122,6 +126,9 @@ function ReportsPage() {
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
+      const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
+        .select("id,quantity,unit_price,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
+        .gte("created_at", fromIso).lte("created_at", toIso);
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -131,12 +138,15 @@ function ReportsPage() {
         rentalsQ.in("bike_id", bikeIds);
         repairsQ.in("bike_id", bikeIds);
       }
+      if (saleBikeIds !== null) {
+        bikeSalesQ.in("sale_bike_id", saleBikeIds);
+      }
 
       // Active deposit (separate, no period filter)
       const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, repairs, products, activeDep] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ]);
+      const [sales, rentals, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
@@ -215,7 +225,22 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit;
+      // Bike sales aggregates
+      const bikeSaleRows = (bikeSales.data ?? []) as any[];
+      const bikeSaleItems = bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
+      const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
+      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0), 0);
+      const bikeSaleProfit = bikeSaleTotal - bikeSaleCost;
+      const perBikeSaleMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
+      for (const r of bikeSaleRows) {
+        const name = r.sale_bike?.name ?? "—";
+        if (!perBikeSaleMap[name]) perBikeSaleMap[name] = { name, qty: 0, revenue: 0, cost: 0 };
+        perBikeSaleMap[name].qty += Number(r.quantity || 0);
+        perBikeSaleMap[name].revenue += Number(r.total || 0);
+        perBikeSaleMap[name].cost += Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0);
+      }
+
+      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
@@ -232,6 +257,9 @@ function ReportsPage() {
         salesCount: salesRows.length,
         rentalsCount: rentalsRows.length,
         repairsCount: repairsRows.length,
+        bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
+        bikeSaleCount: bikeSaleRows.length,
+        perBikeSale: Object.values(perBikeSaleMap),
       };
     },
     enabled: isOwner,
@@ -324,6 +352,22 @@ function ReportsPage() {
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
           },
 
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
+                [sectionHeader("Продажа велосипедов"), {}],
+                row("Продано велосипедов", String(data.bikeSaleItems)),
+                row("Количество продаж", String(data.bikeSaleCount)),
+                row("Выручка", fmtMoney(data.bikeSaleTotal)),
+                row("Себестоимость", fmtMoney(data.bikeSaleCost)),
+                row("Прибыль", fmtMoney(data.bikeSaleProfit), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
           {
             table: {
               widths: ["*", "auto"],
@@ -375,6 +419,7 @@ function ReportsPage() {
                 [sectionHeader("Итого"), {}],
                 row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
+                row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
               ],
@@ -404,6 +449,30 @@ function ReportsPage() {
                 fontSize: 9,
               }
             : { text: "За выбранный период продаж не было.", italics: true, color: "#888", fontSize: 10 },
+
+          { text: "Продажа велосипедов", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
+          data.perBikeSale.length
+            ? {
+                table: {
+                  widths: ["*", "auto", "auto", "auto", "auto"],
+                  body: [
+                    [
+                      { text: "Велосипед", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Кол-во", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Выручка", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Себестоимость", bold: true, fillColor: "#f0f0f0" },
+                      { text: "Прибыль", bold: true, fillColor: "#f0f0f0" },
+                    ],
+                    ...data.perBikeSale.map((p: any) => [
+                      p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
+                    ]),
+                  ],
+                },
+                layout: "lightHorizontalLines",
+                fontSize: 9,
+              }
+            : { text: "За выбранный период велосипеды не продавались.", italics: true, color: "#888", fontSize: 10 },
+
 
           { text: "Остатки на складе", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
           {
@@ -522,6 +591,25 @@ function ReportsPage() {
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
           </BlockCard>
 
+          <BlockCard title="Продажа велосипедов" accent="primary">
+            <Line label="Продано велосипедов" value={String(data.bikeSaleItems)} />
+            <Line label="Количество продаж" value={String(data.bikeSaleCount)} />
+            <Line label="Выручка" value={fmtMoney(data.bikeSaleTotal)} />
+            <Line label="Себестоимость" value={fmtMoney(data.bikeSaleCost)} muted />
+            <Line label="Прибыль" value={fmtMoney(data.bikeSaleProfit)} bold />
+            {data.perBikeSale.length > 0 && (
+              <div className="pt-2 text-xs text-muted-foreground space-y-1 border-t mt-2">
+                {data.perBikeSale.map((b: any) => (
+                  <div key={b.name} className="flex justify-between">
+                    <span>{b.name} · {b.qty} шт.</span>
+                    <span>{fmtMoney(b.revenue)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </BlockCard>
+
+
           <BlockCard title="Склад">
             <Line label="Новых товаров за период" value={String(data.intakeCount)} />
             <Line label="Поступление (себест.)" value={fmtMoney(data.intakeCost)} />
@@ -548,6 +636,7 @@ function ReportsPage() {
           <BlockCard title="Итого" accent="success">
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
+            <Line label="Прибыль с продажи велосипедов" value={fmtMoney(data.bikeSaleProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
           </BlockCard>

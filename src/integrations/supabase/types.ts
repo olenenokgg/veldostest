@@ -723,6 +723,97 @@ export type Database = {
           },
         ]
       }
+      sale_bike_sales: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          quantity: number
+          sale_bike_id: string
+          total: number
+          unit_price: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          quantity: number
+          sale_bike_id: string
+          total?: number
+          unit_price?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          quantity?: number
+          sale_bike_id?: string
+          total?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_bike_sales_sale_bike_id_fkey"
+            columns: ["sale_bike_id"]
+            isOneToOne: false
+            referencedRelation: "sale_bikes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_bikes: {
+        Row: {
+          cost: number
+          created_at: string
+          id: string
+          image_url: string | null
+          images: Json
+          location_id: string | null
+          name: string
+          price: number
+          sku: string | null
+          sort_order: number
+          stock: number
+          updated_at: string
+        }
+        Insert: {
+          cost?: number
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          images?: Json
+          location_id?: string | null
+          name: string
+          price?: number
+          sku?: string | null
+          sort_order?: number
+          stock?: number
+          updated_at?: string
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          images?: Json
+          location_id?: string | null
+          name?: string
+          price?: number
+          sku?: string | null
+          sort_order?: number
+          stock?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_bikes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_locations: {
         Row: {
           created_at: string
