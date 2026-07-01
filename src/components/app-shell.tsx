@@ -17,6 +17,7 @@ import {
   FileText,
   MapPin,
   BatteryCharging,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
