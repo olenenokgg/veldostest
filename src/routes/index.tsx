@@ -31,6 +31,8 @@ function Dashboard() {
   const qc = useQueryClient();
   const [extending, setExtending] = useState<any | null>(null);
   const [returning, setReturning] = useState<any | null>(null);
+  const [upcomingPage, setUpcomingPage] = useState(1);
+  const UPCOMING_PAGE_SIZE = 10;
 
   // Scope: selected location → that one; else selected city → all its locations; else → all visible locations
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
@@ -75,7 +77,7 @@ function Dashboard() {
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
           .select("id,bike_id,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes(model,location_id),customer:customers(full_name,phone)")
-          .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(40),
+          .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(1000),
       ]);
 
       const rentals = (rentals30q.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
@@ -83,7 +85,7 @@ function Dashboard() {
       const repairs = (repairs30q.data ?? []).filter((r: any) => inScope(r.location_id ?? r.bike?.location_id));
       const activeRentals = (activeRentalsQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
       const lowStock = (lowStockQ.data ?? []).filter((p: any) => inScope(p.location_id));
-      const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id)).slice(0, 8);
+      const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
 
       const sumBy = (rows: any[], key: string, since?: string) =>
         rows.filter((r) => !since || r.created_at >= since).reduce((s, r) => s + Number(r[key] ?? 0), 0);
@@ -195,32 +197,63 @@ function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-3">
               {(stats?.upcoming ?? []).length === 0 && <p className="text-sm text-muted-foreground">Активных аренд нет</p>}
-              {(stats?.upcoming ?? []).map((r: any) => {
-                const end = new Date(r.end_date);
-                const overdue = end < new Date();
+              {(() => {
+                const all = stats?.upcoming ?? [];
+                const totalPages = Math.max(1, Math.ceil(all.length / UPCOMING_PAGE_SIZE));
+                const page = Math.min(upcomingPage, totalPages);
+                const pageItems = all.slice((page - 1) * UPCOMING_PAGE_SIZE, page * UPCOMING_PAGE_SIZE);
                 return (
-                  <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                  <>
+                    {pageItems.map((r: any) => {
+                      const end = new Date(r.end_date);
+                      const overdue = end < new Date();
+                      return (
+                        <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                              </div>
+                              <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
+                            </div>
+                            <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
+                              <Clock className="h-3.5 w-3.5 mr-1" /> Продлить
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
+                              <Check className="h-3.5 w-3.5 mr-1" /> Завершить
+                            </Button>
+                          </div>
                         </div>
-                        <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
+                      );
+                    })}
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between pt-2">
+                        <div className="text-xs text-muted-foreground">
+                          Всего: {all.length} · Стр. {page} из {totalPages}
+                        </div>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setUpcomingPage(page - 1)}>‹</Button>
+                          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                            <Button
+                              key={n}
+                              size="sm"
+                              variant={n === page ? "default" : "outline"}
+                              onClick={() => setUpcomingPage(n)}
+                            >
+                              {n}
+                            </Button>
+                          ))}
+                          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setUpcomingPage(page + 1)}>›</Button>
+                        </div>
                       </div>
-                      <Badge variant={overdue ? "destructive" : "secondary"}>{fmtDateTime(r.end_date)}</Badge>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setExtending(r)}>
-                        <Clock className="h-3.5 w-3.5 mr-1" /> Продлить
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setReturning(r)}>
-                        <Check className="h-3.5 w-3.5 mr-1" /> Завершить
-                      </Button>
-                    </div>
-                  </div>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </CardContent>
           </Card>
 
