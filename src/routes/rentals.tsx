@@ -821,10 +821,18 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
-      // also persist customer contact updates
+      // also persist customer field updates
       if (rental.customer_id) {
         await supabase.from("customers").update({
+          full_name: fullName,
+          phone: normalizePhone(phone),
+          birth_date: birthDate || null,
           passport_type: passportType || "Паспорт РФ",
+          passport_series_number: passportSn || null,
+          passport_issued_by: passportIssuedBy || null,
+          passport_issued_date: passportIssuedDate || null,
+          registration_address: regAddress || null,
+          actual_address: actualAddress || null,
           additional_phone: normalizePhone(additionalPhone),
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
