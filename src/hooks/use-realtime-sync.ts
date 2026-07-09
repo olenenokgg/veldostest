@@ -41,6 +41,9 @@ export function useRealtimeSync() {
       .on("postgres_changes", { event: "*", schema: "public", table: "product_sales" }, () => {
         invalidate(["sales", "products", "shop", "dashboard-stats", "report"]);
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "product_receipts" }, () => {
+        invalidate(["product-receipts", "products", "products-receiving", "shop"]);
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs" }, () => {
         invalidate([
           "repairs", "dashboard-stats", "report", "bike-profit",
