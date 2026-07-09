@@ -409,6 +409,13 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
       }).eq("id", rental.id);
       if (error) { setBusy(false); return toast.error(error.message); }
       await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      {
+        const { data: rr } = await supabase.from("rentals").select("battery_ids").eq("id", rental.id).maybeSingle();
+        const battIds: string[] = Array.isArray((rr as any)?.battery_ids) ? (rr as any).battery_ids : [];
+        if (battIds.length) {
+          await (supabase as any).from("batteries").update({ status: "available" }).in("id", battIds);
+        }
+      }
       setBusy(false);
       toast.success("Возврат оформлен, акт сохранён в документы");
       onDone();
@@ -821,10 +828,18 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       }
       const kept = docs.filter((d) => !/\/(contract|handover|pricing)-\d+\.pdf$/.test(d.path));
       const finalDocs = [...kept, ...newDocs];
-      // also persist customer contact updates
+      // also persist customer field updates
       if (rental.customer_id) {
         await supabase.from("customers").update({
+          full_name: fullName,
+          phone: normalizePhone(phone),
+          birth_date: birthDate || null,
           passport_type: passportType || "Паспорт РФ",
+          passport_series_number: passportSn || null,
+          passport_issued_by: passportIssuedBy || null,
+          passport_issued_date: passportIssuedDate || null,
+          registration_address: regAddress || null,
+          actual_address: actualAddress || null,
           additional_phone: normalizePhone(additionalPhone),
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
