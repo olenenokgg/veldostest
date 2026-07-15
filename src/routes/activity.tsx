@@ -61,6 +61,7 @@ function ActivityPage() {
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
   const [reverting, setReverting] = useState<string | null>(null);
+  const [detailsLog, setDetailsLog] = useState<any | null>(null);
 
   const revert = async (log: any) => {
     const label = `${ACTION_LABEL[log.action] ?? log.action} · ${ENTITY_LABEL[log.entity] ?? log.entity}`;
