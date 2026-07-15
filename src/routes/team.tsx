@@ -108,6 +108,7 @@ function TeamPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Имя</TableHead>
+                <TableHead>Email</TableHead>
                 <TableHead>Роль</TableHead>
                 <TableHead>Изменить роль</TableHead>
                 <TableHead>Пункты доступа</TableHead>
@@ -118,6 +119,9 @@ function TeamPage() {
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
                   <TableCell className="font-medium">{m.full_name ?? m.id.slice(0, 8)}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {(emails as Record<string, string>)[m.id] ?? "—"}
+                  </TableCell>
                   <TableCell>
                     {m.roles.map((r: string) => (
                       <Badge key={r} className="mr-1">
