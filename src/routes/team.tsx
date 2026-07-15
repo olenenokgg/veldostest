@@ -34,6 +34,8 @@ import {
 import { Plus, Trash2, MapPin } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { getStaffEmails } from "@/lib/staff.functions";
 
 export const Route = createFileRoute("/team")({
   component: () => (
@@ -52,6 +54,13 @@ const ROLE_LABEL: Record<string, string> = {
 function TeamPage() {
   const { isOwner, loading } = useAuth();
   const qc = useQueryClient();
+  const fetchEmails = useServerFn(getStaffEmails);
+
+  const { data: emails = {} } = useQuery({
+    queryKey: ["staff-emails"],
+    queryFn: () => fetchEmails(),
+    enabled: !!isOwner,
+  });
 
   const { data: members } = useQuery({
     queryKey: ["team"],
@@ -99,6 +108,7 @@ function TeamPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Имя</TableHead>
+                <TableHead>Email</TableHead>
                 <TableHead>Роль</TableHead>
                 <TableHead>Изменить роль</TableHead>
                 <TableHead>Пункты доступа</TableHead>
@@ -109,6 +119,9 @@ function TeamPage() {
               {(members ?? []).map((m: any) => (
                 <TableRow key={m.id}>
                   <TableCell className="font-medium">{m.full_name ?? m.id.slice(0, 8)}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {(emails as Record<string, string>)[m.id] ?? "—"}
+                  </TableCell>
                   <TableCell>
                     {m.roles.map((r: string) => (
                       <Badge key={r} className="mr-1">
@@ -154,7 +167,7 @@ function TeamPage() {
               ))}
               {(members ?? []).length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                     Сотрудников нет
                   </TableCell>
                 </TableRow>

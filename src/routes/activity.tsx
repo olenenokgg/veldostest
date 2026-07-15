@@ -8,7 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Undo2 } from "lucide-react";
+import { Undo2, Eye } from "lucide-react";
 import { toast } from "sonner";
 import {
   Table,
@@ -25,6 +25,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/activity")({
   component: () => (
@@ -55,6 +61,7 @@ function ActivityPage() {
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
   const [reverting, setReverting] = useState<string | null>(null);
+  const [detailsLog, setDetailsLog] = useState<any | null>(null);
 
   const revert = async (log: any) => {
     const label = `${ACTION_LABEL[log.action] ?? log.action} · ${ENTITY_LABEL[log.entity] ?? log.entity}`;
@@ -157,13 +164,14 @@ function ActivityPage() {
                 <TableHead>Действие</TableHead>
                 <TableHead>Объект</TableHead>
                 <TableHead>ID записи</TableHead>
+                <TableHead>Подробности</TableHead>
                 <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -187,6 +195,19 @@ function ActivityPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {l.entity_id?.slice(0, 8) ?? "—"}
                   </TableCell>
+                  <TableCell>
+                    <div className="max-w-sm text-xs text-muted-foreground truncate">
+                      {summarizeLog(l)}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 mt-1"
+                      onClick={() => setDetailsLog(l)}
+                    >
+                      <Eye className="h-3.5 w-3.5 mr-1" /> Открыть
+                    </Button>
+                  </TableCell>
                   <TableCell className="text-right">
                     <Button
                       size="sm"
@@ -205,6 +226,167 @@ function ActivityPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={!!detailsLog} onOpenChange={(v) => !v && setDetailsLog(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {detailsLog
+                ? `${ACTION_LABEL[detailsLog.action] ?? detailsLog.action} · ${ENTITY_LABEL[detailsLog.entity] ?? detailsLog.entity}`
+                : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {detailsLog && <LogDetails log={detailsLog} />}
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  full_name: "Имя",
+  phone: "Телефон",
+  email: "Email",
+  status: "Статус",
+  model: "Модель",
+  color: "Цвет",
+  serial_number: "Серийный номер",
+  price_week_1: "Цена (1 нед.)",
+  price_week_2: "Цена (2 нед.)",
+  price_month_1: "Цена (месяц)",
+  stock: "Остаток",
+  name: "Название",
+  amount_paid: "Оплачено",
+  deposit: "Залог",
+  damage_charge: "Ущерб",
+  deposit_returned: "Залог возвращён",
+  returned_at: "Дата возврата",
+  starts_at: "Начало",
+  ends_at: "Окончание",
+  period: "Период",
+  contract_number: "№ договора",
+  bike_id: "Велосипед",
+  battery_ids: "АКБ",
+  customer_id: "Клиент",
+  location_id: "Пункт",
+  description: "Описание",
+  parts_cost: "Запчасти",
+  labor_cost: "Работа",
+  master_id: "Мастер",
+  master_note: "Заметка мастера",
+  role: "Роль",
+  user_id: "Пользователь",
+  archived: "В архиве",
+  quantity: "Количество",
+  price: "Цена",
+  repair_note: "Заметка о ремонте",
+  paid_at: "Дата оплаты",
+  discount: "Скидка",
+};
+
+function fieldLabel(k: string) {
+  return FIELD_LABEL[k] ?? k;
+}
+
+function fmtValue(v: any): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Да" : "Нет";
+  if (Array.isArray(v)) return v.length ? `[${v.length}]` : "—";
+  if (typeof v === "object") return JSON.stringify(v);
+  const s = String(v);
+  // ISO date detection
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) return d.toLocaleString("ru-RU");
+  }
+  return s.length > 120 ? s.slice(0, 120) + "…" : s;
+}
+
+const HIDDEN_KEYS = new Set([
+  "id",
+  "created_at",
+  "updated_at",
+  "documents",
+  "document_overrides",
+]);
+
+function summarizeLog(l: any): string {
+  const d = l.details ?? {};
+  if (l.action === "UPDATE" && d.old && d.new) {
+    const changes: string[] = [];
+    for (const k of Object.keys(d.new)) {
+      if (HIDDEN_KEYS.has(k)) continue;
+      if (JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])) {
+        changes.push(fieldLabel(k));
+      }
+      if (changes.length >= 4) break;
+    }
+    return changes.length ? `Изменено: ${changes.join(", ")}` : "Без изменений полей";
+  }
+  const row = d.new ?? d.old ?? d;
+  if (row && typeof row === "object") {
+    const name =
+      row.full_name ?? row.model ?? row.name ?? row.description ?? row.contract_number;
+    if (name) return String(name);
+  }
+  return "";
+}
+
+function LogDetails({ log }: { log: any }) {
+  const d = log.details ?? {};
+  const old = d.old ?? null;
+  const nw = d.new ?? null;
+
+  if (log.action === "UPDATE" && old && nw) {
+    const keys = Object.keys(nw).filter(
+      (k) => !HIDDEN_KEYS.has(k) && JSON.stringify(old[k]) !== JSON.stringify(nw[k]),
+    );
+    if (keys.length === 0)
+      return <div className="text-sm text-muted-foreground">Изменений в полях не обнаружено.</div>;
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Поле</TableHead>
+            <TableHead>Было</TableHead>
+            <TableHead>Стало</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {keys.map((k) => (
+            <TableRow key={k}>
+              <TableCell className="font-medium">{fieldLabel(k)}</TableCell>
+              <TableCell className="text-muted-foreground text-sm break-words">
+                {fmtValue(old[k])}
+              </TableCell>
+              <TableCell className="text-sm break-words">{fmtValue(nw[k])}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  }
+
+  const row = nw ?? old ?? d;
+  if (!row || typeof row !== "object")
+    return <div className="text-sm text-muted-foreground">Нет данных.</div>;
+  const keys = Object.keys(row).filter((k) => !HIDDEN_KEYS.has(k));
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Поле</TableHead>
+          <TableHead>Значение</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {keys.map((k) => (
+          <TableRow key={k}>
+            <TableCell className="font-medium">{fieldLabel(k)}</TableCell>
+            <TableCell className="text-sm break-words">{fmtValue(row[k])}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
