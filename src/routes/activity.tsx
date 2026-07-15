@@ -87,30 +87,53 @@ function ActivityPage() {
     queryKey: ["all-audit"],
     enabled: !!isOwner,
     queryFn: async () => {
-      const [{ data: l }, { data: profs }] = await Promise.all([
-        supabase
-          .from("audit_logs")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(500),
+      const [
+        { data: l },
+        { data: profs },
+        { data: bikes },
+        { data: customers },
+        { data: rentals },
+        { data: repairs },
+        { data: products },
+      ] = await Promise.all([
+        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500),
         supabase.from("profiles").select("id,full_name"),
+        supabase.from("bikes").select("id,model,serial_number,color"),
+        supabase.from("customers").select("id,full_name,phone"),
+        supabase.from("rentals").select("id,contract_number,customer_id,bike_id"),
+        supabase.from("repairs").select("id,bike_id,bike_label,description"),
+        supabase.from("products").select("id,name"),
       ]);
-      const map = new Map((profs ?? []).map((p) => [p.id, p.full_name as string | null]));
-      return (l ?? []).map((x: any) => ({ ...x, user_name: map.get(x.user_id) ?? null }));
+      const profMap = new Map((profs ?? []).map((p) => [p.id, p.full_name as string | null]));
+      const lookups = {
+        profiles: profMap,
+        bikes: new Map((bikes ?? []).map((b: any) => [b.id, `${b.model}${b.serial_number ? " · " + b.serial_number : ""}`])),
+        customers: new Map((customers ?? []).map((c: any) => [c.id, c.full_name as string])),
+        rentals: new Map((rentals ?? []).map((r: any) => [r.id, r])),
+        repairs: new Map((repairs ?? []).map((r: any) => [r.id, r])),
+        products: new Map((products ?? []).map((p: any) => [p.id, p.name as string])),
+      };
+      return {
+        rows: (l ?? []).map((x: any) => ({ ...x, user_name: profMap.get(x.user_id) ?? null })),
+        lookups,
+      };
     },
   });
 
+  const rows = logs?.rows ?? [];
+  const lookups = logs?.lookups;
+
   const users = useMemo(() => {
     const m = new Map<string, string>();
-    (logs ?? []).forEach((l: any) => {
+    rows.forEach((l: any) => {
       if (l.user_id) m.set(l.user_id, l.user_name ?? l.user_id.slice(0, 8));
     });
     return Array.from(m.entries());
-  }, [logs]);
+  }, [rows]);
 
   if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
-  const filtered = (logs ?? []).filter(
+  const filtered = rows.filter(
     (l: any) =>
       (userFilter === "all" || l.user_id === userFilter) &&
       (entityFilter === "all" || l.entity === entityFilter),
@@ -162,16 +185,15 @@ function ActivityPage() {
                 <TableHead>Дата</TableHead>
                 <TableHead>Пользователь</TableHead>
                 <TableHead>Действие</TableHead>
-                <TableHead>Объект</TableHead>
-                <TableHead>ID записи</TableHead>
-                <TableHead>Подробности</TableHead>
+                <TableHead>Запись</TableHead>
+                <TableHead>Что произошло</TableHead>
                 <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -191,21 +213,19 @@ function ActivityPage() {
                   <TableCell>
                     <Badge variant="outline">{ACTION_LABEL[l.action] ?? l.action}</Badge>
                   </TableCell>
-                  <TableCell>{ENTITY_LABEL[l.entity] ?? l.entity}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {l.entity_id?.slice(0, 8) ?? "—"}
+                  <TableCell className="text-sm">
+                    <div className="font-medium">{ENTITY_LABEL[l.entity] ?? l.entity}</div>
+                    <div className="text-muted-foreground text-xs">{subjectLabel(l, lookups)}</div>
                   </TableCell>
                   <TableCell>
-                    <div className="max-w-sm text-xs text-muted-foreground truncate">
-                      {summarizeLog(l)}
-                    </div>
+                    <div className="max-w-md text-sm">{describeLog(l, lookups)}</div>
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 mt-1"
                       onClick={() => setDetailsLog(l)}
                     >
-                      <Eye className="h-3.5 w-3.5 mr-1" /> Открыть
+                      <Eye className="h-3.5 w-3.5 mr-1" /> Подробнее
                     </Button>
                   </TableCell>
                   <TableCell className="text-right">
@@ -310,26 +330,119 @@ const HIDDEN_KEYS = new Set([
   "document_overrides",
 ]);
 
-function summarizeLog(l: any): string {
+type Lookups = {
+  profiles: Map<string, string | null>;
+  bikes: Map<string, string>;
+  customers: Map<string, string>;
+  rentals: Map<string, any>;
+  repairs: Map<string, any>;
+  products: Map<string, string>;
+} | undefined;
+
+const STATUS_LABEL: Record<string, string> = {
+  available: "доступен",
+  rented: "в аренде",
+  maintenance: "в ремонте",
+  reserved: "забронирован",
+  pending: "ожидает",
+  active: "активна",
+  returned: "возвращена",
+  paid: "оплачено",
+  in_progress: "в работе",
+  completed: "завершён",
+  paid_out: "выплачено",
+};
+
+function statusText(v: any) {
+  if (v == null || v === "") return "—";
+  return STATUS_LABEL[String(v)] ?? String(v);
+}
+
+function resolveRef(key: string, id: any, L: Lookups): string | null {
+  if (!id || !L) return null;
+  if (key === "bike_id") return L.bikes.get(id) ?? null;
+  if (key === "customer_id") return L.customers.get(id) ?? null;
+  if (key === "product_id") return L.products.get(id) ?? null;
+  if (key === "master_id" || key === "user_id" || key === "created_by")
+    return L.profiles.get(id) ?? null;
+  return null;
+}
+
+function subjectLabel(l: any, L: Lookups): string {
+  const id = l.entity_id;
+  if (!id) return "—";
+  if (l.entity === "rentals") {
+    const r = L?.rentals.get(id) ?? l.details?.new ?? l.details?.old ?? {};
+    const num = r.contract_number ? `№${r.contract_number}` : `#${id.slice(0, 6)}`;
+    const cust = r.customer_id ? L?.customers.get(r.customer_id) : null;
+    const bike = r.bike_id ? L?.bikes.get(r.bike_id) : null;
+    return [num, cust, bike].filter(Boolean).join(" · ");
+  }
+  if (l.entity === "bikes") {
+    return L?.bikes.get(id) ?? l.details?.new?.model ?? l.details?.old?.model ?? id.slice(0, 8);
+  }
+  if (l.entity === "customers") {
+    return L?.customers.get(id) ?? l.details?.new?.full_name ?? l.details?.old?.full_name ?? id.slice(0, 8);
+  }
+  if (l.entity === "repairs") {
+    const r = L?.repairs.get(id) ?? l.details?.new ?? l.details?.old ?? {};
+    const bike = r.bike_id ? L?.bikes.get(r.bike_id) : r.bike_label;
+    return [bike, r.description].filter(Boolean).join(" · ") || id.slice(0, 8);
+  }
+  if (l.entity === "products") {
+    return L?.products.get(id) ?? l.details?.new?.name ?? l.details?.old?.name ?? id.slice(0, 8);
+  }
+  const row = l.details?.new ?? l.details?.old ?? {};
+  return row.full_name ?? row.model ?? row.name ?? row.description ?? id.slice(0, 8);
+}
+
+function describeLog(l: any, L: Lookups): string {
   const d = l.details ?? {};
-  if (l.action === "UPDATE" && d.old && d.new) {
-    const changes: string[] = [];
-    for (const k of Object.keys(d.new)) {
-      if (HIDDEN_KEYS.has(k)) continue;
-      if (JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])) {
-        changes.push(fieldLabel(k));
-      }
-      if (changes.length >= 4) break;
-    }
-    return changes.length ? `Изменено: ${changes.join(", ")}` : "Без изменений полей";
+  if (l.action === "INSERT") return "Создано";
+  if (l.action === "DELETE") return "Удалено";
+  if (l.action !== "UPDATE" || !d.old || !d.new) return "";
+
+  const changed: string[] = [];
+  for (const k of Object.keys(d.new)) {
+    if (HIDDEN_KEYS.has(k)) continue;
+    if (JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])) changed.push(k);
   }
-  const row = d.new ?? d.old ?? d;
-  if (row && typeof row === "object") {
-    const name =
-      row.full_name ?? row.model ?? row.name ?? row.description ?? row.contract_number;
-    if (name) return String(name);
+  if (!changed.length) return "Без изменений полей";
+
+  // Special-case common transitions for a natural sentence.
+  const parts: string[] = [];
+  if (changed.includes("archived")) {
+    parts.push(d.new.archived ? "перенесено в архив" : "восстановлено из архива");
   }
-  return "";
+  if (changed.includes("status")) {
+    parts.push(`статус: ${statusText(d.old.status)} → ${statusText(d.new.status)}`);
+  }
+  if (changed.includes("returned_at") && !d.old.returned_at && d.new.returned_at) {
+    parts.push("оформлен возврат");
+  }
+  if (changed.includes("paid_at") && !d.old.paid_at && d.new.paid_at) {
+    parts.push("отмечено как оплаченное");
+  }
+  if (changed.includes("master_id")) {
+    const oldM = d.old.master_id ? L?.profiles.get(d.old.master_id) ?? "—" : "—";
+    const newM = d.new.master_id ? L?.profiles.get(d.new.master_id) ?? "—" : "—";
+    parts.push(`мастер: ${oldM} → ${newM}`);
+  }
+  if (changed.includes("bike_id")) {
+    parts.push(`велосипед: ${resolveRef("bike_id", d.old.bike_id, L) ?? "—"} → ${resolveRef("bike_id", d.new.bike_id, L) ?? "—"}`);
+  }
+  if (changed.includes("customer_id")) {
+    parts.push(`клиент: ${resolveRef("customer_id", d.old.customer_id, L) ?? "—"} → ${resolveRef("customer_id", d.new.customer_id, L) ?? "—"}`);
+  }
+
+  const handled = new Set([
+    "archived", "status", "returned_at", "paid_at", "master_id", "bike_id", "customer_id",
+  ]);
+  const rest = changed.filter((k) => !handled.has(k));
+  if (rest.length) {
+    parts.push(`изменено: ${rest.slice(0, 4).map(fieldLabel).join(", ")}${rest.length > 4 ? "…" : ""}`);
+  }
+  return parts.join("; ");
 }
 
 function LogDetails({ log }: { log: any }) {
