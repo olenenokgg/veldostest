@@ -637,9 +637,13 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
 }
 
 function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; docs: DocItem[]; onClose: () => void; onDone: () => void }) {
+  const { isOwner } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [editorTab, setEditorTab] = useState<"data" | "contract" | "handover" | "pricing" | "lessor">("data");
+  const [currentBikeId, setCurrentBikeId] = useState<string>(rental.bike_id ?? "");
   // contract / rental fields
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
   const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
