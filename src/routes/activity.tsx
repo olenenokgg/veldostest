@@ -125,15 +125,15 @@ function ActivityPage() {
 
   const users = useMemo(() => {
     const m = new Map<string, string>();
-    (logs ?? []).forEach((l: any) => {
+    rows.forEach((l: any) => {
       if (l.user_id) m.set(l.user_id, l.user_name ?? l.user_id.slice(0, 8));
     });
     return Array.from(m.entries());
-  }, [logs]);
+  }, [rows]);
 
   if (!loading && !isOwner) return <RedirectOnce to="/" />;
 
-  const filtered = (logs ?? []).filter(
+  const filtered = rows.filter(
     (l: any) =>
       (userFilter === "all" || l.user_id === userFilter) &&
       (entityFilter === "all" || l.entity === entityFilter),
