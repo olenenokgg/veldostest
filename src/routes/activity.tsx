@@ -185,16 +185,15 @@ function ActivityPage() {
                 <TableHead>Дата</TableHead>
                 <TableHead>Пользователь</TableHead>
                 <TableHead>Действие</TableHead>
-                <TableHead>Объект</TableHead>
-                <TableHead>ID записи</TableHead>
-                <TableHead>Подробности</TableHead>
+                <TableHead>Запись</TableHead>
+                <TableHead>Что произошло</TableHead>
                 <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -214,21 +213,19 @@ function ActivityPage() {
                   <TableCell>
                     <Badge variant="outline">{ACTION_LABEL[l.action] ?? l.action}</Badge>
                   </TableCell>
-                  <TableCell>{ENTITY_LABEL[l.entity] ?? l.entity}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {l.entity_id?.slice(0, 8) ?? "—"}
+                  <TableCell className="text-sm">
+                    <div className="font-medium">{ENTITY_LABEL[l.entity] ?? l.entity}</div>
+                    <div className="text-muted-foreground text-xs">{subjectLabel(l, lookups)}</div>
                   </TableCell>
                   <TableCell>
-                    <div className="max-w-sm text-xs text-muted-foreground truncate">
-                      {summarizeLog(l)}
-                    </div>
+                    <div className="max-w-md text-sm">{describeLog(l, lookups)}</div>
                     <Button
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 mt-1"
                       onClick={() => setDetailsLog(l)}
                     >
-                      <Eye className="h-3.5 w-3.5 mr-1" /> Открыть
+                      <Eye className="h-3.5 w-3.5 mr-1" /> Подробнее
                     </Button>
                   </TableCell>
                   <TableCell className="text-right">
