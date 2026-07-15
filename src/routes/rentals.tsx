@@ -637,9 +637,13 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
 }
 
 function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; docs: DocItem[]; onClose: () => void; onDone: () => void }) {
+  const { isOwner } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [editorTab, setEditorTab] = useState<"data" | "contract" | "handover" | "pricing" | "lessor">("data");
+  const [currentBikeId, setCurrentBikeId] = useState<string>(rental.bike_id ?? "");
   // contract / rental fields
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
   const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
@@ -703,6 +707,41 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       return [...map.values()].sort((a, b) => String(a.number).localeCompare(String(b.number)));
     },
   });
+
+  const { data: swapBikes } = useQuery({
+    enabled: isOwner,
+    queryKey: ["bikes-swap", locationId ?? cityId, rental.bike_id],
+    queryFn: async () => {
+      let q = supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("status", "available");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      const { data: avail } = await q;
+      const list = [...(avail ?? [])];
+      // добавим текущий велосипед аренды, чтобы его можно было увидеть выбранным
+      if (rental.bike_id && !list.some((b: any) => b.id === rental.bike_id)) {
+        const { data: cur } = await supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("id", rental.bike_id).maybeSingle();
+        if (cur) list.push(cur);
+      }
+      return list.slice().sort((a: any, b: any) => {
+        const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
+        if (m !== 0) return m;
+        return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
+      });
+    },
+  });
+
+  const swapBikeTo = async (newBikeId: string) => {
+    if (!newBikeId || newBikeId === currentBikeId) return;
+    const b = (swapBikes ?? []).find((x: any) => x.id === newBikeId);
+    if (!b) return;
+    setCurrentBikeId(newBikeId);
+    // Модель и серийный номер подставляем автоматически; № рамы и мотора не трогаем.
+    const { data: full } = await supabase.from("bikes").select("model,serial_number").eq("id", newBikeId).maybeSingle();
+    if (full) {
+      setModel(full.model ?? "");
+      setSerialNumber(full.serial_number ?? "");
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -844,7 +883,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
       }
-      const { error } = await supabase.from("rentals").update({
+      const bikeChanged = isOwner && currentBikeId && currentBikeId !== rental.bike_id;
+      const updatePayload: any = {
         documents: finalDocs as any,
         contract_number: contractNumber || null,
         amount_paid: Number(amount) || 0,
@@ -855,9 +895,16 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         payment_source: paymentSourceEdit,
         start_date: startDate.toISOString(),
         end_date: endDate.toISOString(),
-      }).eq("id", rental.id);
+      };
+      if (bikeChanged) updatePayload.bike_id = currentBikeId;
+      const { error } = await supabase.from("rentals").update(updatePayload).eq("id", rental.id);
       if (error) throw error;
-      toast.success("Договор и приложения перегенерированы");
+      if (bikeChanged) {
+        // Освобождаем старый велосипед и помечаем новый как арендованный
+        await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+        await supabase.from("bikes").update({ status: "rented" }).eq("id", currentBikeId);
+      }
+      toast.success(bikeChanged ? "Велосипед в аренде заменён" : "Договор и приложения перегенерированы");
       onDone();
     } catch (e: any) {
       toast.error(e.message ?? "Ошибка");
@@ -933,6 +980,22 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена / отец" /></div>
                 </div>
                 <div className="font-medium pt-2">Велосипед</div>
+                {isOwner && (
+                  <div>
+                    <Label>Заменить велосипед в аренде</Label>
+                    <Select value={currentBikeId} onValueChange={swapBikeTo}>
+                      <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+                      <SelectContent>
+                        {(swapBikes ?? []).map((b: any) => (
+                          <SelectItem key={b.id} value={b.id}>
+                            {b.model} · №{b.serial_number ?? "—"}{b.id === rental.bike_id ? " (текущий)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground mt-1">Модель и № велосипеда подставятся автоматически. № рамы и мотора не меняются — при необходимости отредактируйте вручную.</p>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
                   <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
@@ -1231,11 +1294,10 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available", locationId ?? cityId, isHistorical],
+    queryKey: ["bikes-available", locationId ?? cityId],
     queryFn: async () => {
-      // Для исторических аренд показываем все велосипеды; для обычных — только реально доступные.
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status");
-      if (!isHistorical) q = q.eq("status", "available");
+      // Показываем только реально доступные велосипеды — даже для исторических договоров.
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
