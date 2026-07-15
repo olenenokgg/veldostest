@@ -708,6 +708,41 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     },
   });
 
+  const { data: swapBikes } = useQuery({
+    enabled: isOwner,
+    queryKey: ["bikes-swap", locationId ?? cityId, rental.bike_id],
+    queryFn: async () => {
+      let q = supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("status", "available");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      const { data: avail } = await q;
+      const list = [...(avail ?? [])];
+      // добавим текущий велосипед аренды, чтобы его можно было увидеть выбранным
+      if (rental.bike_id && !list.some((b: any) => b.id === rental.bike_id)) {
+        const { data: cur } = await supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("id", rental.bike_id).maybeSingle();
+        if (cur) list.push(cur);
+      }
+      return list.slice().sort((a: any, b: any) => {
+        const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
+        if (m !== 0) return m;
+        return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
+      });
+    },
+  });
+
+  const swapBikeTo = async (newBikeId: string) => {
+    if (!newBikeId || newBikeId === currentBikeId) return;
+    const b = (swapBikes ?? []).find((x: any) => x.id === newBikeId);
+    if (!b) return;
+    setCurrentBikeId(newBikeId);
+    // Модель и серийный номер подставляем автоматически; № рамы и мотора не трогаем.
+    const { data: full } = await supabase.from("bikes").select("model,serial_number").eq("id", newBikeId).maybeSingle();
+    if (full) {
+      setModel(full.model ?? "");
+      setSerialNumber(full.serial_number ?? "");
+    }
+  };
+
   useEffect(() => {
     (async () => {
       const [c, b] = await Promise.all([
