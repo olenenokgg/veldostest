@@ -883,7 +883,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
       }
-      const { error } = await supabase.from("rentals").update({
+      const bikeChanged = isOwner && currentBikeId && currentBikeId !== rental.bike_id;
+      const updatePayload: any = {
         documents: finalDocs as any,
         contract_number: contractNumber || null,
         amount_paid: Number(amount) || 0,
@@ -894,9 +895,16 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         payment_source: paymentSourceEdit,
         start_date: startDate.toISOString(),
         end_date: endDate.toISOString(),
-      }).eq("id", rental.id);
+      };
+      if (bikeChanged) updatePayload.bike_id = currentBikeId;
+      const { error } = await supabase.from("rentals").update(updatePayload).eq("id", rental.id);
       if (error) throw error;
-      toast.success("Договор и приложения перегенерированы");
+      if (bikeChanged) {
+        // Освобождаем старый велосипед и помечаем новый как арендованный
+        await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+        await supabase.from("bikes").update({ status: "rented" }).eq("id", currentBikeId);
+      }
+      toast.success(bikeChanged ? "Велосипед в аренде заменён" : "Договор и приложения перегенерированы");
       onDone();
     } catch (e: any) {
       toast.error(e.message ?? "Ошибка");
