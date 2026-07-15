@@ -1231,11 +1231,10 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: bikes } = useQuery({
-    queryKey: ["bikes-available", locationId ?? cityId, isHistorical],
+    queryKey: ["bikes-available", locationId ?? cityId],
     queryFn: async () => {
-      // Для исторических аренд показываем все велосипеды; для обычных — только реально доступные.
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status");
-      if (!isHistorical) q = q.eq("status", "available");
+      // Показываем только реально доступные велосипеды — даже для исторических договоров.
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
