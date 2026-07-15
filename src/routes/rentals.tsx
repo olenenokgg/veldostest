@@ -980,6 +980,22 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <div><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена / отец" /></div>
                 </div>
                 <div className="font-medium pt-2">Велосипед</div>
+                {isOwner && (
+                  <div>
+                    <Label>Заменить велосипед в аренде</Label>
+                    <Select value={currentBikeId} onValueChange={swapBikeTo}>
+                      <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+                      <SelectContent>
+                        {(swapBikes ?? []).map((b: any) => (
+                          <SelectItem key={b.id} value={b.id}>
+                            {b.model} · №{b.serial_number ?? "—"}{b.id === rental.bike_id ? " (текущий)" : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground mt-1">Модель и № велосипеда подставятся автоматически. № рамы и мотора не меняются — при необходимости отредактируйте вручную.</p>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
                   <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
