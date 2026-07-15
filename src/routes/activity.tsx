@@ -330,26 +330,119 @@ const HIDDEN_KEYS = new Set([
   "document_overrides",
 ]);
 
-function summarizeLog(l: any): string {
+type Lookups = {
+  profiles: Map<string, string | null>;
+  bikes: Map<string, string>;
+  customers: Map<string, string>;
+  rentals: Map<string, any>;
+  repairs: Map<string, any>;
+  products: Map<string, string>;
+} | undefined;
+
+const STATUS_LABEL: Record<string, string> = {
+  available: "доступен",
+  rented: "в аренде",
+  maintenance: "в ремонте",
+  reserved: "забронирован",
+  pending: "ожидает",
+  active: "активна",
+  returned: "возвращена",
+  paid: "оплачено",
+  in_progress: "в работе",
+  completed: "завершён",
+  paid_out: "выплачено",
+};
+
+function statusText(v: any) {
+  if (v == null || v === "") return "—";
+  return STATUS_LABEL[String(v)] ?? String(v);
+}
+
+function resolveRef(key: string, id: any, L: Lookups): string | null {
+  if (!id || !L) return null;
+  if (key === "bike_id") return L.bikes.get(id) ?? null;
+  if (key === "customer_id") return L.customers.get(id) ?? null;
+  if (key === "product_id") return L.products.get(id) ?? null;
+  if (key === "master_id" || key === "user_id" || key === "created_by")
+    return L.profiles.get(id) ?? null;
+  return null;
+}
+
+function subjectLabel(l: any, L: Lookups): string {
+  const id = l.entity_id;
+  if (!id) return "—";
+  if (l.entity === "rentals") {
+    const r = L?.rentals.get(id) ?? l.details?.new ?? l.details?.old ?? {};
+    const num = r.contract_number ? `№${r.contract_number}` : `#${id.slice(0, 6)}`;
+    const cust = r.customer_id ? L?.customers.get(r.customer_id) : null;
+    const bike = r.bike_id ? L?.bikes.get(r.bike_id) : null;
+    return [num, cust, bike].filter(Boolean).join(" · ");
+  }
+  if (l.entity === "bikes") {
+    return L?.bikes.get(id) ?? l.details?.new?.model ?? l.details?.old?.model ?? id.slice(0, 8);
+  }
+  if (l.entity === "customers") {
+    return L?.customers.get(id) ?? l.details?.new?.full_name ?? l.details?.old?.full_name ?? id.slice(0, 8);
+  }
+  if (l.entity === "repairs") {
+    const r = L?.repairs.get(id) ?? l.details?.new ?? l.details?.old ?? {};
+    const bike = r.bike_id ? L?.bikes.get(r.bike_id) : r.bike_label;
+    return [bike, r.description].filter(Boolean).join(" · ") || id.slice(0, 8);
+  }
+  if (l.entity === "products") {
+    return L?.products.get(id) ?? l.details?.new?.name ?? l.details?.old?.name ?? id.slice(0, 8);
+  }
+  const row = l.details?.new ?? l.details?.old ?? {};
+  return row.full_name ?? row.model ?? row.name ?? row.description ?? id.slice(0, 8);
+}
+
+function describeLog(l: any, L: Lookups): string {
   const d = l.details ?? {};
-  if (l.action === "UPDATE" && d.old && d.new) {
-    const changes: string[] = [];
-    for (const k of Object.keys(d.new)) {
-      if (HIDDEN_KEYS.has(k)) continue;
-      if (JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])) {
-        changes.push(fieldLabel(k));
-      }
-      if (changes.length >= 4) break;
-    }
-    return changes.length ? `Изменено: ${changes.join(", ")}` : "Без изменений полей";
+  if (l.action === "INSERT") return "Создано";
+  if (l.action === "DELETE") return "Удалено";
+  if (l.action !== "UPDATE" || !d.old || !d.new) return "";
+
+  const changed: string[] = [];
+  for (const k of Object.keys(d.new)) {
+    if (HIDDEN_KEYS.has(k)) continue;
+    if (JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])) changed.push(k);
   }
-  const row = d.new ?? d.old ?? d;
-  if (row && typeof row === "object") {
-    const name =
-      row.full_name ?? row.model ?? row.name ?? row.description ?? row.contract_number;
-    if (name) return String(name);
+  if (!changed.length) return "Без изменений полей";
+
+  // Special-case common transitions for a natural sentence.
+  const parts: string[] = [];
+  if (changed.includes("archived")) {
+    parts.push(d.new.archived ? "перенесено в архив" : "восстановлено из архива");
   }
-  return "";
+  if (changed.includes("status")) {
+    parts.push(`статус: ${statusText(d.old.status)} → ${statusText(d.new.status)}`);
+  }
+  if (changed.includes("returned_at") && !d.old.returned_at && d.new.returned_at) {
+    parts.push("оформлен возврат");
+  }
+  if (changed.includes("paid_at") && !d.old.paid_at && d.new.paid_at) {
+    parts.push("отмечено как оплаченное");
+  }
+  if (changed.includes("master_id")) {
+    const oldM = d.old.master_id ? L?.profiles.get(d.old.master_id) ?? "—" : "—";
+    const newM = d.new.master_id ? L?.profiles.get(d.new.master_id) ?? "—" : "—";
+    parts.push(`мастер: ${oldM} → ${newM}`);
+  }
+  if (changed.includes("bike_id")) {
+    parts.push(`велосипед: ${resolveRef("bike_id", d.old.bike_id, L) ?? "—"} → ${resolveRef("bike_id", d.new.bike_id, L) ?? "—"}`);
+  }
+  if (changed.includes("customer_id")) {
+    parts.push(`клиент: ${resolveRef("customer_id", d.old.customer_id, L) ?? "—"} → ${resolveRef("customer_id", d.new.customer_id, L) ?? "—"}`);
+  }
+
+  const handled = new Set([
+    "archived", "status", "returned_at", "paid_at", "master_id", "bike_id", "customer_id",
+  ]);
+  const rest = changed.filter((k) => !handled.has(k));
+  if (rest.length) {
+    parts.push(`изменено: ${rest.slice(0, 4).map(fieldLabel).join(", ")}${rest.length > 4 ? "…" : ""}`);
+  }
+  return parts.join("; ");
 }
 
 function LogDetails({ log }: { log: any }) {
