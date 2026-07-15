@@ -87,18 +87,41 @@ function ActivityPage() {
     queryKey: ["all-audit"],
     enabled: !!isOwner,
     queryFn: async () => {
-      const [{ data: l }, { data: profs }] = await Promise.all([
-        supabase
-          .from("audit_logs")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(500),
+      const [
+        { data: l },
+        { data: profs },
+        { data: bikes },
+        { data: customers },
+        { data: rentals },
+        { data: repairs },
+        { data: products },
+      ] = await Promise.all([
+        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500),
         supabase.from("profiles").select("id,full_name"),
+        supabase.from("bikes").select("id,model,serial_number,color"),
+        supabase.from("customers").select("id,full_name,phone"),
+        supabase.from("rentals").select("id,contract_number,customer_id,bike_id"),
+        supabase.from("repairs").select("id,bike_id,bike_label,description"),
+        supabase.from("products").select("id,name"),
       ]);
-      const map = new Map((profs ?? []).map((p) => [p.id, p.full_name as string | null]));
-      return (l ?? []).map((x: any) => ({ ...x, user_name: map.get(x.user_id) ?? null }));
+      const profMap = new Map((profs ?? []).map((p) => [p.id, p.full_name as string | null]));
+      const lookups = {
+        profiles: profMap,
+        bikes: new Map((bikes ?? []).map((b: any) => [b.id, `${b.model}${b.serial_number ? " · " + b.serial_number : ""}`])),
+        customers: new Map((customers ?? []).map((c: any) => [c.id, c.full_name as string])),
+        rentals: new Map((rentals ?? []).map((r: any) => [r.id, r])),
+        repairs: new Map((repairs ?? []).map((r: any) => [r.id, r])),
+        products: new Map((products ?? []).map((p: any) => [p.id, p.name as string])),
+      };
+      return {
+        rows: (l ?? []).map((x: any) => ({ ...x, user_name: profMap.get(x.user_id) ?? null })),
+        lookups,
+      };
     },
   });
+
+  const rows = logs?.rows ?? [];
+  const lookups = logs?.lookups;
 
   const users = useMemo(() => {
     const m = new Map<string, string>();
