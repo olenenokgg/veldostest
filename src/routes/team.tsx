@@ -54,6 +54,13 @@ const ROLE_LABEL: Record<string, string> = {
 function TeamPage() {
   const { isOwner, loading } = useAuth();
   const qc = useQueryClient();
+  const fetchEmails = useServerFn(getStaffEmails);
+
+  const { data: emails = {} } = useQuery({
+    queryKey: ["staff-emails"],
+    queryFn: () => fetchEmails(),
+    enabled: !!isOwner,
+  });
 
   const { data: members } = useQuery({
     queryKey: ["team"],
