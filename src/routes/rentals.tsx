@@ -1296,6 +1296,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [historicalStillActive, setHistoricalStillActive] = useState(false);
   const [historicalStart, setHistoricalStart] = useState<string>(() => toLocalInput(new Date(Date.now() - 7 * 86400_000)));
   const [historicalEnd, setHistoricalEnd] = useState<string>(() => toLocalInput(new Date()));
+  const [historicalEndTouched, setHistoricalEndTouched] = useState(false);
   const [returnAt, setReturnAt] = useState<string>("");
   const isCustomPassport = passportType !== "Паспорт РФ";
 
