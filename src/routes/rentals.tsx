@@ -1300,6 +1300,19 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [returnAt, setReturnAt] = useState<string>("");
   const isCustomPassport = passportType !== "Паспорт РФ";
 
+  // Для «старая аренда, ещё активна»: если пользователь не менял вручную конец, ставим start + период,
+  // чтобы на дашборде она не отображалась просроченной сразу после добавления.
+  useEffect(() => {
+    if (!isHistorical || !historicalStillActive || historicalEndTouched) return;
+    const start = new Date(historicalStart);
+    if (isNaN(start.getTime())) return;
+    const planned = new Date(start.getTime() + periodDays(period) * 86400_000);
+    const now = new Date();
+    const target = planned > now ? planned : new Date(now.getTime() + 24 * 3600_000);
+    setHistoricalEnd(toLocalInput(target));
+  }, [isHistorical, historicalStillActive, historicalStart, period, historicalEndTouched]);
+
+
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
     queryFn: async () => (await supabase.from("battery_types").select("id,name").order("name")).data ?? [],
