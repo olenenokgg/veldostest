@@ -459,24 +459,28 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [days, setDays] = useState("7");
   const [extra, setExtra] = useState("0");
   const [extendNote, setExtendNote] = useState("");
+  const [extendPayment, setExtendPayment] = useState<string>("cash");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); } }, [rental]);
+  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); setExtendPayment(rental.payment_source ?? "cash"); } }, [rental]);
 
   if (!rental) return null;
 
   const submit = async () => {
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    const payLabel = PAYMENT_SOURCES.find((p) => p.value === extendPayment)?.label ?? extendPayment;
     let mergedNotes = rental.notes ?? "";
-    if (extendNote.trim()) {
-      const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-      const line = `[Продление ${stamp}, +${Number(days) || 0} дн.] ${extendNote.trim()}`;
-      mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
-    }
+    const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const parts = [`+${Number(days) || 0} дн.`, `оплата: ${payLabel}`];
+    if (Number(extra) > 0) parts.push(`доплата: ${Number(extra)} ₽`);
+    if (extendNote.trim()) parts.push(extendNote.trim());
+    const line = `[Продление ${stamp}] ${parts.join("; ")}`;
+    mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid) + (Number(extra) || 0),
+      payment_source: extendPayment,
       notes: mergedNotes || null,
     }).eq("id", rental.id);
     setBusy(false);
@@ -493,6 +497,17 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
           <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <div className="space-y-2">
+            <Label>Способ оплаты</Label>
+            <Select value={extendPayment} onValueChange={setExtendPayment}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PAYMENT_SOURCES.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={extendNote} onChange={(e) => setExtendNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, договорённость, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
         </div>
@@ -500,6 +515,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
     </Dialog>
   );
 }
+
 
 function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
   const { isOwner } = useAuth();
