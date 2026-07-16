@@ -312,23 +312,33 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
   const [days, setDays] = useState("7");
   const [extra, setExtra] = useState("0");
   const [note, setNote] = useState("");
+  const [payment, setPayment] = useState<string>("cash");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setNote(""); } }, [rental]);
+  useEffect(() => {
+    if (rental) {
+      setDays("7"); setExtra("0"); setNote("");
+      setPayment(rental.payment_source ?? "cash");
+    }
+  }, [rental]);
   if (!rental) return null;
 
   const submit = async () => {
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
+    const paymentLabel = PAYMENT_SOURCES.find((p) => p.value === payment)?.label ?? payment;
     let mergedNotes = rental.notes ?? "";
-    if (note.trim()) {
+    if (note.trim() || payment) {
       const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-      const line = `[Продление ${stamp}, +${Number(days) || 0} дн.] ${note.trim()}`;
+      const parts = [`+${Number(days) || 0} дн.`, `оплата: ${paymentLabel}`];
+      if (note.trim()) parts.push(note.trim());
+      const line = `[Продление ${stamp}, ${parts.join(", ")}]`;
       mergedNotes = mergedNotes ? `${mergedNotes}\n${line}` : line;
     }
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid || 0) + (Number(extra) || 0),
+      payment_source: payment,
       notes: mergedNotes || null,
     }).eq("id", rental.id);
     setBusy(false);
@@ -345,6 +355,17 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
           <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
           <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+          <div className="space-y-2">
+            <Label>Способ оплаты</Label>
+            <Select value={payment} onValueChange={setPayment}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PAYMENT_SOURCES.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
         </div>
