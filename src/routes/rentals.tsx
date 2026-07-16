@@ -1296,8 +1296,22 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [historicalStillActive, setHistoricalStillActive] = useState(false);
   const [historicalStart, setHistoricalStart] = useState<string>(() => toLocalInput(new Date(Date.now() - 7 * 86400_000)));
   const [historicalEnd, setHistoricalEnd] = useState<string>(() => toLocalInput(new Date()));
+  const [historicalEndTouched, setHistoricalEndTouched] = useState(false);
   const [returnAt, setReturnAt] = useState<string>("");
   const isCustomPassport = passportType !== "Паспорт РФ";
+
+  // Для «старая аренда, ещё активна»: если пользователь не менял вручную конец, ставим start + период,
+  // чтобы на дашборде она не отображалась просроченной сразу после добавления.
+  useEffect(() => {
+    if (!isHistorical || !historicalStillActive || historicalEndTouched) return;
+    const start = new Date(historicalStart);
+    if (isNaN(start.getTime())) return;
+    const planned = new Date(start.getTime() + periodDays(period) * 86400_000);
+    const now = new Date();
+    const target = planned > now ? planned : new Date(now.getTime() + 24 * 3600_000);
+    setHistoricalEnd(toLocalInput(target));
+  }, [isHistorical, historicalStillActive, historicalStart, period, historicalEndTouched]);
+
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
@@ -1543,7 +1557,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           </label>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Дата и время начала</Label><Input type="datetime-local" value={historicalStart} onChange={(e) => setHistoricalStart(e.target.value)} required /></div>
-            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата и время окончания" : "Дата и время окончания"}</Label><Input type="datetime-local" value={historicalEnd} onChange={(e) => setHistoricalEnd(e.target.value)} required /></div>
+            <div className="space-y-2"><Label>{historicalStillActive ? "Плановая дата и время окончания" : "Дата и время окончания"}</Label><Input type="datetime-local" value={historicalEnd} onChange={(e) => { setHistoricalEnd(e.target.value); setHistoricalEndTouched(true); }} required /></div>
           </div>
         </>
       )}
