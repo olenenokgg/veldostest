@@ -33,8 +33,15 @@ export const maskPhone = (p: string | null | undefined) => {
  */
 export const normalizePhone = (p: string | null | undefined): string | null => {
   if (p == null) return null;
-  const cleaned = String(p).replace(/[^0-9+()\-\s]/g, "").trim().replace(/\s+/g, " ");
+  let cleaned = String(p).replace(/[^0-9+()\-\s]/g, "").trim().replace(/\s+/g, " ");
   if (cleaned.length < 3 || cleaned.length > 32) return null;
+  // Всегда приводим российский номер к формату +7XXXXXXXXXX (даже если ввели через 8)
+  const digits = cleaned.replace(/\D/g, "");
+  if (digits.length === 11 && (digits.startsWith("8") || digits.startsWith("7"))) {
+    cleaned = "+7" + digits.slice(1);
+  } else if (digits.length === 10) {
+    cleaned = "+7" + digits;
+  }
   return cleaned;
 };
 
