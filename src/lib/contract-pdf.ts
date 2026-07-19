@@ -46,6 +46,7 @@ export type ContractData = {
     actual_address?: string | null;
     phone?: string | null;
     additional_phone?: string | null;
+    additional_phone_owner?: string | null;
   };
   bike: {
     model: string;
