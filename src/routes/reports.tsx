@@ -498,31 +498,49 @@ function ReportsPage() {
       };
 
       const filename = `otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`;
-      await new Promise<void>((resolve, reject) => {
+      const pdfDoc = (pdfMake as any).createPdf(doc);
+
+      const downloadViaBlob = () =>
+        new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("timeout")), 15000);
+          try {
+            pdfDoc.getBlob((blob: Blob) => {
+              clearTimeout(timer);
+              try {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = filename;
+                a.rel = "noopener";
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }, 1500);
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            });
+          } catch (err) {
+            clearTimeout(timer);
+            reject(err);
+          }
+        });
+
+      try {
+        await downloadViaBlob();
+      } catch {
+        // Fallback: use pdfmake's built-in download (opens in new tab on iOS Safari)
         try {
-          (pdfMake as any).createPdf(doc).getBlob((blob: Blob) => {
-            try {
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = filename;
-              a.rel = "noopener";
-              document.body.appendChild(a);
-              a.click();
-              setTimeout(() => {
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-              }, 1000);
-              resolve();
-            } catch (err) {
-              reject(err);
-            }
-          });
-        } catch (err) {
-          reject(err);
+          pdfDoc.download(filename);
+        } catch {
+          pdfDoc.open();
         }
-      });
+      }
       toast.success("Отчёт сохранён");
+
     } catch (e: any) {
       toast.error(e.message ?? "Не удалось сформировать PDF");
     }
