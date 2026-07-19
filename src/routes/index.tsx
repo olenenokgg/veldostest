@@ -214,7 +214,7 @@ function Dashboard() {
                             <div>
                               <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
                               <div className="text-xs text-muted-foreground">
-                                {r.bike?.model} · {periodLabel(r.period)} · {isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}
+                                {r.bike?.model} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
                               </div>
                               <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
                             </div>
@@ -423,6 +423,7 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
             actual_address: full.customer?.actual_address ?? null,
             phone: full.customer?.phone ?? null,
             additional_phone: full.customer?.additional_phone ?? null,
+            additional_phone_owner: (full.customer as any)?.additional_phone_owner ?? null,
           },
           bike: {
             model: full.bike?.model || "—",

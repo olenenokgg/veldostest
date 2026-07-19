@@ -46,6 +46,7 @@ export type ContractData = {
     actual_address?: string | null;
     phone?: string | null;
     additional_phone?: string | null;
+    additional_phone_owner?: string | null;
   };
   bike: {
     model: string;
@@ -306,7 +307,10 @@ function shortName(fn: string) {
 }
 
 function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any {
-  const phones = [d.customer.phone, d.customer.additional_phone].filter(Boolean).join(", ") || "—";
+  const addPhone = d.customer.additional_phone
+    ? `${d.customer.additional_phone}${d.customer.additional_phone_owner ? ` (${d.customer.additional_phone_owner})` : ""}`
+    : null;
+  const phones = [d.customer.phone, addPhone].filter(Boolean).join(", ") || "—";
   const addresses: any[] = [];
   if (d.customer.registration_address) addresses.push({ text: `Адрес: ${d.customer.registration_address}` });
   if (d.customer.actual_address) addresses.push({ text: `Фактический адрес проживания: ${d.customer.actual_address}` });
@@ -657,7 +661,10 @@ function buildDamagePricingDoc(d: ContractData, brand: BikeBrand, overrides?: Do
   }
   if (d.customer.registration_address) customerLines.push({ text: `Адрес: ${d.customer.registration_address}` });
   if (d.customer.actual_address) customerLines.push({ text: `Фактический адрес проживания: ${d.customer.actual_address}` });
-  const phones = [d.customer.phone, d.customer.additional_phone].filter(Boolean).join(", ");
+  const addPhone2 = d.customer.additional_phone
+    ? `${d.customer.additional_phone}${d.customer.additional_phone_owner ? ` (${d.customer.additional_phone_owner})` : ""}`
+    : null;
+  const phones = [d.customer.phone, addPhone2].filter(Boolean).join(", ");
   if (phones) customerLines.push({ text: `Тел.: ${phones}` });
 
   return {
