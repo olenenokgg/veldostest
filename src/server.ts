@@ -77,6 +77,8 @@ function addSecurityHeaders(response: Response, url?: URL): Response {
       "img-src 'self' https: data: blob:; " +
       "connect-src 'self' https: wss:; " +
       "font-src 'self' https://cdn.gpteng.co data:; " +
+      "object-src 'self' blob:; " +
+      "frame-src 'self' blob:; " +
       "frame-ancestors 'none'; " +
       "base-uri 'self'; " +
       "form-action 'self';",
