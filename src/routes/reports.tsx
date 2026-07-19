@@ -497,7 +497,31 @@ function ReportsPage() {
         defaultStyle: { font: "Roboto" },
       };
 
-      (pdfMake as any).createPdf(doc).download(`otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`);
+      const filename = `otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      await new Promise<void>((resolve, reject) => {
+        try {
+          (pdfMake as any).createPdf(doc).getBlob((blob: Blob) => {
+            try {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = filename;
+              a.rel = "noopener";
+              document.body.appendChild(a);
+              a.click();
+              setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+              }, 1000);
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          });
+        } catch (err) {
+          reject(err);
+        }
+      });
       toast.success("Отчёт сохранён");
     } catch (e: any) {
       toast.error(e.message ?? "Не удалось сформировать PDF");
