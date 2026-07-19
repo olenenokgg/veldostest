@@ -173,7 +173,7 @@ function RentalsPage() {
                       <TableRow key={r.id}>
                         <TableCell className="font-medium">
                           {r.customer?.full_name ?? "Клиент с сайта"}
-                          <div className="text-xs text-muted-foreground">{isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}</div>
+                          <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                         </TableCell>
                         <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
@@ -234,7 +234,7 @@ function RentalsPage() {
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
-                          <div className="text-xs text-muted-foreground">{isOwner ? (r.customer?.phone ?? "") : maskPhone(r.customer?.phone)}</div>
+                          <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                           {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
                         </TableCell>
                         <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
@@ -360,6 +360,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
               actual_address: full.customer?.actual_address ?? null,
               phone: full.customer?.phone ?? null,
               additional_phone: full.customer?.additional_phone ?? null,
+              additional_phone_owner: (full.customer as any)?.additional_phone_owner ?? null,
             },
             bike: {
               model: full.bike?.model || "—",
@@ -564,11 +565,11 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
         <div className="space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-3">
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
-            <Info label="Телефон" value={isOwner ? (rental.customer?.phone ?? "—") : maskPhone(rental.customer?.phone)} />
+            <Info label="Телефон" value={rental.customer?.phone ?? "—"} />
             {rental.customer?.additional_phone && (
               <Info
                 label={`Доп. телефон${rental.customer?.additional_phone_owner ? ` · ${rental.customer.additional_phone_owner}` : ""}`}
-                value={isOwner ? rental.customer.additional_phone : maskPhone(rental.customer.additional_phone)}
+                value={rental.customer.additional_phone}
               />
             )}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
@@ -834,6 +835,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           registration_address: regAddress || null,
           actual_address: actualAddress || null,
           additional_phone: normalizePhone(additionalPhone),
+          additional_phone_owner: additionalPhoneOwner.trim() || null,
         },
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,

@@ -162,7 +162,7 @@ function CustomersPage() {
                     {c.full_name ?? <span className="text-muted-foreground">Без имени</span>}
                     {c._registered && <Badge variant="secondary" className="ml-2">Зарегистрирован</Badge>}
                   </TableCell>
-                  <TableCell>{isOwner ? (c.phone ?? "—") : maskPhone(c.phone)}</TableCell>
+                  <TableCell>{c.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-[260px]">{c.notes ?? ""}</TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {c._registered && isOwner ? (
@@ -330,8 +330,8 @@ function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => vo
         <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <Info label="Телефон" value={isOwner ? (customer.phone ?? "—") : maskPhone(customer.phone)} />
-            <Info label="Доп. телефон" value={isOwner ? (customer.additional_phone ?? "—") : maskPhone(customer.additional_phone)} />
+            <Info label="Телефон" value={customer.phone ?? "—"} />
+            <Info label="Доп. телефон" value={customer.additional_phone ?? "—"} />
             <Info label="Дата рождения" value={customer.birth_date ? fmtDate(customer.birth_date) : "—"} />
             {isOwner && <Info label="Паспорт" value={customer.passport_series_number ?? "—"} />}
             {isOwner && <Info label="Когда выдан" value={customer.passport_issued_date ? fmtDate(customer.passport_issued_date) : "—"} />}

@@ -191,7 +191,7 @@ function RepairsPage() {
                     <div className="font-medium">{r.bike?.model ?? r.bike_label ?? "Внешний"}</div>
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
-                  <TableCell className="text-sm">{isOwner ? (r.customer_phone ?? r.customer?.phone ?? "—") : maskPhone(r.customer_phone ?? r.customer?.phone)}</TableCell>
+                  <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
                   <TableCell className="max-w-[260px] text-sm">
                     <div>{r.description}</div>
                     {r.master_note && (
