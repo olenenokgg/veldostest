@@ -274,6 +274,27 @@ function ReportsPage() {
 
   const exportPDF = async () => {
     if (!data) return;
+    let reportWindow: Window | null = null;
+    try {
+      // Open the fallback tab synchronously while the click is still user-initiated.
+      // Some browsers block both downloads and window.open calls after async PDF generation.
+      reportWindow = window.open("", "_blank");
+      if (reportWindow) {
+        reportWindow.opener = null;
+        reportWindow.document.title = "Формирование отчёта";
+        reportWindow.document.body.style.margin = "0";
+        reportWindow.document.body.style.fontFamily = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        reportWindow.document.body.innerHTML =
+          '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f8fafc;color:#0f172a">' +
+          '<div style="max-width:420px;text-align:center">' +
+          '<h1 style="font-size:20px;margin:0 0 8px">Формируется отчёт</h1>' +
+          '<p style="margin:0;color:#475569">PDF откроется здесь, когда будет готов.</p>' +
+          '</div></main>';
+      }
+    } catch {
+      reportWindow = null;
+    }
+
     try {
       const [{ default: pdfMake }, pdfFonts] = await Promise.all([
         import("pdfmake/build/pdfmake"),
@@ -500,48 +521,75 @@ function ReportsPage() {
       const filename = `otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`;
       const pdfDoc = (pdfMake as any).createPdf(doc);
 
-      const downloadViaBlob = () =>
-        new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("timeout")), 15000);
-          try {
-            pdfDoc.getBlob((blob: Blob) => {
-              clearTimeout(timer);
-              try {
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = filename;
-                a.rel = "noopener";
-                document.body.appendChild(a);
-                a.click();
-                setTimeout(() => {
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
-                }, 1500);
-                resolve();
-              } catch (err) {
-                reject(err);
-              }
-            });
-          } catch (err) {
+      const getPdfBlob = () =>
+        new Promise<Blob>((resolve, reject) => {
+          let settled = false;
+          const finish = (blob: Blob) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (!(blob instanceof Blob) || blob.size === 0) {
+              reject(new Error("empty-pdf"));
+              return;
+            }
+            resolve(blob);
+          };
+          const fail = (err: unknown) => {
+            if (settled) return;
+            settled = true;
             clearTimeout(timer);
             reject(err);
+          };
+          const timer = setTimeout(() => fail(new Error("timeout")), 20000);
+          try {
+            const maybePromise = pdfDoc.getBlob((blob: Blob) => finish(blob));
+            if (maybePromise && typeof maybePromise.then === "function") {
+              maybePromise.then(finish, fail);
+            }
+          } catch (err) {
+            fail(err);
           }
         });
 
-      try {
-        await downloadViaBlob();
-      } catch {
-        // Fallback: use pdfmake's built-in download (opens in new tab on iOS Safari)
-        try {
-          pdfDoc.download(filename);
-        } catch {
-          pdfDoc.open();
+      const blob = await getPdfBlob();
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      if (reportWindow && !reportWindow.closed) {
+        reportWindow.location.href = url;
+        toast.success("Отчёт сформирован: скачивание запущено, копия открыта в новой вкладке");
+      } else {
+        const opened = window.open(url, "_blank", "noopener,noreferrer");
+        if (opened) {
+          toast.success("Отчёт открыт в новой вкладке");
+        } else {
+          toast.success("Отчёт сформирован. Если файл не появился, разрешите всплывающие окна и повторите экспорт.");
         }
       }
-      toast.success("Отчёт сохранён");
+
+      // Keep the blob URL alive long enough for slower browsers/mobile viewers to load it.
+      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
 
     } catch (e: any) {
+      if (reportWindow && !reportWindow.closed) {
+        try {
+          reportWindow.document.body.innerHTML =
+            '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#fef2f2;color:#7f1d1d">' +
+            '<div style="max-width:420px;text-align:center">' +
+            '<h1 style="font-size:20px;margin:0 0 8px">Не удалось сформировать отчёт</h1>' +
+            '<p style="margin:0;color:#991b1b">Закройте вкладку и попробуйте ещё раз.</p>' +
+            '</div></main>';
+        } catch {
+          reportWindow.close();
+        }
+      }
       toast.error(e.message ?? "Не удалось сформировать PDF");
     }
   };
