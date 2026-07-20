@@ -305,12 +305,25 @@ function ReportsPage() {
         (pdfFonts as any)?.pdfMake?.vfs ??
         (pdfFonts as any)?.vfs ??
         (pdfFonts as any)?.default?.vfs ??
-        (pdfFonts as any)?.default?.pdfMake?.vfs;
+        (pdfFonts as any)?.default?.pdfMake?.vfs ??
+        (pdfFonts as any)?.default ??
+        (pdfFonts as any);
+      if (!vfs || typeof vfs !== "object" || !Object.keys(vfs).length) {
+        throw new Error("Не загрузились шрифты PDF");
+      }
       if (typeof pm.addVirtualFileSystem === "function") {
         pm.addVirtualFileSystem(vfs);
       } else {
         pm.vfs = vfs;
       }
+      pm.fonts = {
+        Roboto: {
+          normal: "Roboto-Regular.ttf",
+          bold: "Roboto-Medium.ttf",
+          italics: "Roboto-Italic.ttf",
+          bolditalics: "Roboto-MediumItalic.ttf",
+        },
+      };
 
       const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
       const row = (k: string, v: string, bold = false, color?: string) => [
