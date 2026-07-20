@@ -567,17 +567,42 @@ function ReportsPage() {
       const blob = await getPdfBlob();
       const url = URL.createObjectURL(blob);
 
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      const clickDownloadLink = (targetDocument: Document) => {
+        const a = targetDocument.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.rel = "noopener";
+        a.textContent = "Скачать отчёт";
+        a.style.display = "none";
+        targetDocument.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+
+      clickDownloadLink(document);
 
       if (reportWindow && !reportWindow.closed) {
-        reportWindow.location.href = url;
-        toast.success("Отчёт сформирован: скачивание запущено, копия открыта в новой вкладке");
+        reportWindow.document.title = "Отчёт готов";
+        reportWindow.document.body.style.margin = "0";
+        reportWindow.document.body.style.fontFamily = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        reportWindow.document.body.innerHTML =
+          '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f8fafc;color:#0f172a">' +
+          '<div style="max-width:460px;text-align:center">' +
+          '<h1 style="font-size:22px;margin:0 0 10px">Отчёт готов</h1>' +
+          '<p style="margin:0 0 18px;color:#475569">Если скачивание не началось автоматически, нажмите кнопку ниже.</p>' +
+          '<a id="download-report" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:8px;background:#0f172a;color:white;text-decoration:none;font-weight:600" download="' +
+          filename.replace(/"/g, "") +
+          '">Скачать PDF</a>' +
+          '<p style="margin:14px 0 0;color:#64748b;font-size:13px">После скачивания эту вкладку можно закрыть.</p>' +
+          '</div></main>';
+        const fallbackLink = reportWindow.document.getElementById("download-report") as HTMLAnchorElement | null;
+        if (fallbackLink) {
+          fallbackLink.href = url;
+          fallbackLink.click();
+        } else {
+          clickDownloadLink(reportWindow.document);
+        }
+        toast.success("Отчёт сформирован, скачивание запущено");
       } else {
         const opened = window.open(url, "_blank", "noopener,noreferrer");
         if (opened) {
