@@ -623,8 +623,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: () => void; onDone: () => void }) {
-  const { isOwner, isManager } = useAuth();
-  const needPickMaster = isOwner || isManager;
+  useAuth();
   const locId: string | null = repair.location_id ?? repair.bike?.location_id ?? null;
 
   const { data: products } = useQuery({
