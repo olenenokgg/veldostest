@@ -156,6 +156,7 @@ function RepairsPage() {
         <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader><TableRow>
+              <TableHead>№</TableHead>
               <TableHead>Дата</TableHead>
               <TableHead>Велосипед / клиент</TableHead>
               <TableHead>Телефон</TableHead>
@@ -170,6 +171,7 @@ function RepairsPage() {
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
+
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
                 if (!search.trim()) return true;
