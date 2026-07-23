@@ -56,8 +56,9 @@ function RepairsPage() {
     queryFn: async () => {
       let q = supabase
         .from("repairs" as any)
-        .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
+        .select("*, bike:bikes(model,serial_number,frame_number,motor_number,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
+
       if (!isMaster) {
         if (locationId) q = q.eq("location_id", locationId);
         else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
