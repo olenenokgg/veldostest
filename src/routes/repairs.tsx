@@ -66,23 +66,17 @@ function RepairsPage() {
       }
       const { data, error } = await q;
       if (error) throw error;
-      // Masters: also fetch unassigned repairs via RPC (customer_phone is masked).
-      if (isMaster) {
-        const { data: unassigned, error: rpcErr } = await supabase.rpc("get_unassigned_repairs");
-        if (rpcErr) throw rpcErr;
-        const existing = new Set((data ?? []).map((r: any) => r.id));
-        const merged = [
-          ...(data ?? []),
-          ...((unassigned ?? []) as any[])
-            .filter((r) => !existing.has(r.id))
-            .map((r) => ({ ...r, customer_phone: null, bike: null, customer: null })),
-        ];
-        merged.sort((a: any, b: any) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-        return merged;
-      }
       return data;
     },
   });
+
+  const claim = async (id: string) => {
+    const { error } = await supabase.rpc("claim_repair", { _repair_id: id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Взято в работу");
+  };
+
 
   const { data: mastersList } = useQuery({
     queryKey: ["masters-map"],
