@@ -195,6 +195,9 @@ function RepairsPage() {
 
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
+                if (isMaster && !isOwner && !isManager && masterTab === "mine") {
+                  if (r.master_id !== user?.id) return false;
+                }
                 if (!search.trim()) return true;
                 const s = search.trim().toLowerCase();
                 return (
