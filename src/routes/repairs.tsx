@@ -753,19 +753,6 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               </SelectContent>
             </Select>
           </div>
-          {needPickMaster && (
-            <div className="space-y-2">
-              <Label>Мастер</Label>
-              <Select value={masterId} onValueChange={setMasterId}>
-                <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
-                <SelectContent>
-                  {(masters ?? []).map((m: any) => (
-                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
       </DialogContent>
