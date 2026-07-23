@@ -641,8 +641,23 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Редактировать ремонт</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Редактировать ремонт{repair.repair_number ? ` · ${repair.repair_number}` : ""}</DialogTitle></DialogHeader>
         <div className="space-y-3">
+          <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+            <div className="text-xs text-muted-foreground">Велосипед</div>
+            <div className="font-medium">
+              {repair.bike?.model ?? repair.bike_label ?? "Внешний"}
+              {repair.bike?.serial_number ? ` · №${repair.bike.serial_number}` : ""}
+            </div>
+            {(repair.bike?.frame_number || repair.bike?.motor_number) && (
+              <div className="text-xs text-muted-foreground">
+                {repair.bike?.frame_number ? `Рама: ${repair.bike.frame_number}` : ""}
+                {repair.bike?.frame_number && repair.bike?.motor_number ? " · " : ""}
+                {repair.bike?.motor_number ? `Мотор: ${repair.bike.motor_number}` : ""}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
           {needPickMaster && (
             <div className="space-y-2"><Label>Заметка мастеру</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} /></div>
