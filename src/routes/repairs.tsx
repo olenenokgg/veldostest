@@ -541,13 +541,14 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
-          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
+          <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} placeholder="Опишите, что нужно сделать по ремонту" /></div>
           {needPickMaster && (
             <div className="space-y-2">
-              <Label>Заметка мастеру</Label>
-              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Инструкции, пожелания, что проверить и т.п." />
+              <Label>Что сделано (заметка мастера)</Label>
+              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Заполняется, когда работы выполнены" />
             </div>
           )}
+
           <PartsEditor products={products ?? []} parts={parts} onChange={setParts} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
