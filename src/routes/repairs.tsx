@@ -642,13 +642,6 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
       return (data ?? []) as unknown as PartRow[];
     },
   });
-  const { data: masters } = useQuery({
-    queryKey: ["masters-list"], enabled: needPickMaster,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
-      if (error) throw error; return data ?? [];
-    },
-  });
 
   const [parts, setParts] = useState<PartRow[]>([]);
   const [partsInitialized, setPartsInitialized] = useState(false);
