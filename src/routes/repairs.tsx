@@ -145,6 +145,23 @@ function RepairsPage() {
         )}
       </div>
 
+      <div className="inline-flex rounded-md border p-1 bg-muted/30">
+        <button
+          type="button"
+          onClick={() => setStatusTab("active")}
+          className={`px-3 py-1.5 text-sm rounded ${statusTab === "active" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          Активные ремонты
+        </button>
+        <button
+          type="button"
+          onClick={() => setStatusTab("completed")}
+          className={`px-3 py-1.5 text-sm rounded ${statusTab === "completed" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          Завершённые ремонты
+        </button>
+      </div>
+
       {isMaster && (
         <div className="inline-flex rounded-md border p-1 bg-muted/30">
           <button
