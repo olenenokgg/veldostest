@@ -658,7 +658,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
   const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
   const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
-  const [masterId, setMasterId] = useState<string>(repair.master_id ?? "");
+  
   const [busy, setBusy] = useState(false);
 
   // Stock available to user = current stock + already-reserved qty for this repair
