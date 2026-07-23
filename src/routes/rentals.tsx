@@ -311,11 +311,14 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
   const [otherCharge, setOtherCharge] = useState("0");
+  const [sendToRepair, setSendToRepair] = useState(false);
+  const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
+
 
   if (!rental) return null;
 
@@ -409,7 +412,12 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
         other_charge: otherNum,
       }).eq("id", rental.id);
       if (error) { setBusy(false); return toast.error(error.message); }
-      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      if (sendToRepair) {
+        await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
+      } else {
+        await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      }
+
       {
         const { data: rr } = await supabase.from("rentals").select("battery_ids").eq("id", rental.id).maybeSingle();
         const battIds: string[] = Array.isArray((rr as any)?.battery_ids) ? (rr as any).battery_ids : [];
@@ -449,7 +457,25 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="text-xs text-muted-foreground">
             Удержано из залога: {fmtMoney((Number(rental.deposit) || 0) - (Number(depositReturned) || 0))}
           </div>
+          <div className="rounded-md border p-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" checked={sendToRepair} onChange={(e) => setSendToRepair(e.target.checked)} />
+              Отправить велосипед в ремонт
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {sendToRepair ? "Велосипед пойдёт в очередь ремонта, заявка создастся автоматически." : "Иначе велосипед сразу станет доступен к сдаче."}
+            </p>
+            {sendToRepair && (
+              <Textarea
+                value={repairNote}
+                onChange={(e) => setRepairNote(e.target.value)}
+                rows={2}
+                placeholder="Что нужно сделать (например: заменить тормозные колодки, подтянуть спицы)"
+              />
+            )}
+          </div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
+
         </div>
       </DialogContent>
     </Dialog>
@@ -1347,6 +1373,43 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     queryKey: ["customers-list"],
     queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner").order("full_name")).data ?? [],
   });
+
+  // Автонумерация: подставляем следующий по порядку номер договора
+  useEffect(() => {
+    if (contractNumber) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("contract_number")
+        .not("contract_number", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (cancelled || !data) return;
+      let maxNum = 0;
+      let prefix = "";
+      let pad = 0;
+      for (const row of data as any[]) {
+        const s = String(row.contract_number ?? "").trim();
+        const m = s.match(/^(.*?)(\d+)$/);
+        if (!m) continue;
+        const n = parseInt(m[2], 10);
+        if (!Number.isFinite(n)) continue;
+        if (n > maxNum) {
+          maxNum = n;
+          prefix = m[1];
+          pad = m[2].length;
+        }
+      }
+      const next = maxNum > 0
+        ? `${prefix}${String(maxNum + 1).padStart(pad, "0")}`
+        : "1";
+      if (!cancelled) setContractNumber(next);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   // авто-подставка существующего клиента по телефону
   useEffect(() => {

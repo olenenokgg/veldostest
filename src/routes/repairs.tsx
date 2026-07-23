@@ -56,8 +56,9 @@ function RepairsPage() {
     queryFn: async () => {
       let q = supabase
         .from("repairs" as any)
-        .select("*, bike:bikes(model,location_id), customer:customers(full_name,phone)")
+        .select("*, bike:bikes(model,serial_number,frame_number,motor_number,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
+
       if (!isMaster) {
         if (locationId) q = q.eq("location_id", locationId);
         else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
@@ -155,6 +156,7 @@ function RepairsPage() {
         <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader><TableRow>
+              <TableHead>№</TableHead>
               <TableHead>Дата</TableHead>
               <TableHead>Велосипед / клиент</TableHead>
               <TableHead>Телефон</TableHead>
@@ -169,6 +171,7 @@ function RepairsPage() {
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
             </TableRow></TableHeader>
+
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
                 if (!search.trim()) return true;
@@ -186,12 +189,17 @@ function RepairsPage() {
                 const loc = locId ? locById.get(locId) : null;
                 return (
                 <TableRow key={r.id}>
+                  <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
                   <TableCell>
-                    <div className="font-medium">{r.bike?.model ?? r.bike_label ?? "Внешний"}</div>
+                    <div className="font-medium">
+                      {r.bike?.model ?? r.bike_label ?? "Внешний"}
+                      {r.bike?.serial_number ? ` · №${r.bike.serial_number}` : ""}
+                    </div>
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
                   <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
+
                   <TableCell className="max-w-[260px] text-sm">
                     <div>{r.description}</div>
                     {r.master_note && (
@@ -224,7 +232,7 @@ function RepairsPage() {
                 </TableRow>
                 );
               })}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={13} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={14} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>
@@ -633,8 +641,23 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Редактировать ремонт</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Редактировать ремонт{repair.repair_number ? ` · ${repair.repair_number}` : ""}</DialogTitle></DialogHeader>
         <div className="space-y-3">
+          <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+            <div className="text-xs text-muted-foreground">Велосипед</div>
+            <div className="font-medium">
+              {repair.bike?.model ?? repair.bike_label ?? "Внешний"}
+              {repair.bike?.serial_number ? ` · №${repair.bike.serial_number}` : ""}
+            </div>
+            {(repair.bike?.frame_number || repair.bike?.motor_number) && (
+              <div className="text-xs text-muted-foreground">
+                {repair.bike?.frame_number ? `Рама: ${repair.bike.frame_number}` : ""}
+                {repair.bike?.frame_number && repair.bike?.motor_number ? " · " : ""}
+                {repair.bike?.motor_number ? `Мотор: ${repair.bike.motor_number}` : ""}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
           {needPickMaster && (
             <div className="space-y-2"><Label>Заметка мастеру</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} /></div>

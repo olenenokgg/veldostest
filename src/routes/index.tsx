@@ -378,12 +378,15 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
   const [otherCharge, setOtherCharge] = useState("0");
+  const [sendToRepair, setSendToRepair] = useState(false);
+  const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
   if (!rental) return null;
+
 
   const submit = async () => {
     setBusy(true);
@@ -470,7 +473,12 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
       other_charge: otherNum,
     }).eq("id", rental.id);
     if (error) { setBusy(false); return toast.error(error.message); }
-    await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+    if (sendToRepair) {
+      await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
+    } else {
+      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+    }
+
     {
       const { data: rr } = await supabase.from("rentals").select("battery_ids").eq("id", rental.id).maybeSingle();
       const battIds: string[] = Array.isArray((rr as any)?.battery_ids) ? (rr as any).battery_ids : [];
@@ -493,7 +501,25 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
           <div className="space-y-2"><Label>Сколько возвращаем клиенту, ₽</Label><Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} /></div>
           <div className="space-y-2"><Label>Удержание за поломки, ₽</Label><Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
           <div className="space-y-2"><Label>Прочие расходы, ₽ (если залога не хватило)</Label><Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} /></div>
+          <div className="rounded-md border p-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" checked={sendToRepair} onChange={(e) => setSendToRepair(e.target.checked)} />
+              Отправить велосипед в ремонт
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {sendToRepair ? "Велосипед пойдёт в очередь ремонта, заявка создастся автоматически." : "Иначе велосипед сразу станет доступен к сдаче."}
+            </p>
+            {sendToRepair && (
+              <Textarea
+                value={repairNote}
+                onChange={(e) => setRepairNote(e.target.value)}
+                rows={2}
+                placeholder="Что нужно сделать (например: заменить тормозные колодки)"
+              />
+            )}
+          </div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
+
         </div>
       </DialogContent>
     </Dialog>
