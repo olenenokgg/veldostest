@@ -50,6 +50,7 @@ function RepairsPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [search, setSearch] = useState("");
+  const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -75,6 +76,13 @@ function RepairsPage() {
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["repairs"] });
     toast.success("Взято в работу");
+  };
+
+  const release = async (id: string) => {
+    const { error } = await supabase.rpc("release_repair" as any, { _repair_id: id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Возвращено в общий список");
   };
 
 
@@ -136,6 +144,25 @@ function RepairsPage() {
         )}
       </div>
 
+      {isMaster && (
+        <div className="inline-flex rounded-md border p-1 bg-muted/30">
+          <button
+            type="button"
+            onClick={() => setMasterTab("all")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "all" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Все ремонты
+          </button>
+          <button
+            type="button"
+            onClick={() => setMasterTab("mine")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "mine" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Мои ремонты
+          </button>
+        </div>
+      )}
+
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по велосипеду, клиенту, телефону, описанию…" className="pl-9" />
@@ -168,6 +195,9 @@ function RepairsPage() {
 
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
+                if (isMaster && !isOwner && !isManager && masterTab === "mine") {
+                  if (r.master_id !== user?.id) return false;
+                }
                 if (!search.trim()) return true;
                 const s = search.trim().toLowerCase();
                 return (
@@ -210,6 +240,9 @@ function RepairsPage() {
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
+                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && (
+                      <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
+                    )}
                     {isMaster && !r.master_id && r.status === "in_progress" && (
                       <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
                     )}
@@ -349,7 +382,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     : locationId
       ? locations.filter((l) => l.id === locationId)
       : locations.filter((l) => l.city_id === cityId);
-  const needPickMaster = isOwner || isManager;
+  const showMasterNoteField = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
@@ -361,7 +394,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [overrideTotal, setOverrideTotal] = useState("");
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [masterId, setMasterId] = useState<string>(user?.id ?? "");
+  
   const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [repairNumber, setRepairNumber] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -404,13 +437,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       if (!pickedLocationId) return [];
       const { data } = await supabase.from("products").select("id,name,sku,image_url,price,cost,stock,location_id").eq("location_id", pickedLocationId).order("name");
       return data ?? [];
-    },
-  });
-  const { data: masters } = useQuery({
-    queryKey: ["masters-list"], enabled: needPickMaster,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
-      if (error) throw error; return data ?? [];
     },
   });
   const { data: customersAll } = useQuery({
@@ -473,7 +499,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickedLocationId) { toast.error("Выберите пункт"); return; }
-    if (needPickMaster && !masterId) { toast.error("Выберите мастера"); return; }
+    
     setBusy(true);
     try {
       let customerId: string | null = null;
@@ -499,9 +525,9 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
         customer_id: customerId,
         customer_phone: phone || null,
-        master_id: needPickMaster ? masterId : user?.id,
+        master_id: isMaster ? user?.id : null,
         payment_source: paymentSource,
-        master_note: needPickMaster ? (masterNote || null) : null,
+        master_note: showMasterNoteField ? (masterNote || null) : null,
         repair_number: repairNumber.trim() || null,
       } as any).select("id").single() as any;
       if (error) throw error;
@@ -564,7 +590,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
           <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} placeholder="Опишите, что нужно сделать по ремонту" /></div>
-          {needPickMaster && (
+          {showMasterNoteField && (
             <div className="space-y-2">
               <Label>Что сделано (заметка мастера)</Label>
               <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Заполняется, когда работы выполнены" />
@@ -589,19 +615,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               </SelectContent>
             </Select>
           </div>
-          {needPickMaster && (
-            <div className="space-y-2">
-              <Label>Мастер</Label>
-              <Select value={masterId} onValueChange={setMasterId}>
-                <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
-                <SelectContent>
-                  {(masters ?? []).map((m: any) => (
-                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
         </>
       )}
@@ -610,8 +623,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: () => void; onDone: () => void }) {
-  const { isOwner, isManager } = useAuth();
-  const needPickMaster = isOwner || isManager;
+  useAuth();
   const locId: string | null = repair.location_id ?? repair.bike?.location_id ?? null;
 
   const { data: products } = useQuery({
@@ -630,13 +642,6 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
       return (data ?? []) as unknown as PartRow[];
     },
   });
-  const { data: masters } = useQuery({
-    queryKey: ["masters-list"], enabled: needPickMaster,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
-      if (error) throw error; return data ?? [];
-    },
-  });
 
   const [parts, setParts] = useState<PartRow[]>([]);
   const [partsInitialized, setPartsInitialized] = useState(false);
@@ -653,7 +658,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
   const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
   const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
-  const [masterId, setMasterId] = useState<string>(repair.master_id ?? "");
+  
   const [busy, setBusy] = useState(false);
 
   // Stock available to user = current stock + already-reserved qty for this repair
@@ -700,7 +705,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
         payment_source: paymentSource,
         parts_cost: partsCost,
       };
-      if (needPickMaster && masterId) patch.master_id = masterId;
+      
       const { error: uErr } = await supabase.from("repairs").update(patch).eq("id", repair.id);
       if (uErr) throw uErr;
       toast.success("Сохранено"); onDone();
@@ -748,19 +753,6 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               </SelectContent>
             </Select>
           </div>
-          {needPickMaster && (
-            <div className="space-y-2">
-              <Label>Мастер</Label>
-              <Select value={masterId} onValueChange={setMasterId}>
-                <SelectTrigger><SelectValue placeholder="Выберите мастера" /></SelectTrigger>
-                <SelectContent>
-                  {(masters ?? []).map((m: any) => (
-                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? m.id.slice(0, 8)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
       </DialogContent>
