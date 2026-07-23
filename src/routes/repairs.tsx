@@ -382,7 +382,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     : locationId
       ? locations.filter((l) => l.id === locationId)
       : locations.filter((l) => l.city_id === cityId);
-  const needPickMaster = isOwner || isManager;
+  const showMasterNoteField = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
   const [bikeLabel, setBikeLabel] = useState("");
