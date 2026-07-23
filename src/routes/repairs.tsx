@@ -189,12 +189,17 @@ function RepairsPage() {
                 const loc = locId ? locById.get(locId) : null;
                 return (
                 <TableRow key={r.id}>
+                  <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
                   <TableCell>
-                    <div className="font-medium">{r.bike?.model ?? r.bike_label ?? "Внешний"}</div>
+                    <div className="font-medium">
+                      {r.bike?.model ?? r.bike_label ?? "Внешний"}
+                      {r.bike?.serial_number ? ` · №${r.bike.serial_number}` : ""}
+                    </div>
                     <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
                   </TableCell>
                   <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
+
                   <TableCell className="max-w-[260px] text-sm">
                     <div>{r.description}</div>
                     {r.master_note && (
