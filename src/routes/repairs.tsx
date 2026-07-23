@@ -394,7 +394,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [overrideTotal, setOverrideTotal] = useState("");
   const [phone, setPhone] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [masterId, setMasterId] = useState<string>(user?.id ?? "");
+  
   const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [repairNumber, setRepairNumber] = useState<string>("");
   const [busy, setBusy] = useState(false);
