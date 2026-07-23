@@ -204,7 +204,7 @@ function RepairsPage() {
                     <div>{r.description}</div>
                     {r.master_note && (
                       <div className="mt-1 text-xs rounded border border-primary/30 bg-primary/5 px-2 py-1 text-foreground">
-                        <span className="font-medium">Заметка мастеру:</span> {r.master_note}
+                        <span className="font-medium">Что сделано:</span> {r.master_note}
                       </div>
                     )}
                   </TableCell>
