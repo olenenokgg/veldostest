@@ -525,9 +525,9 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
         customer_id: customerId,
         customer_phone: phone || null,
-        master_id: needPickMaster ? masterId : user?.id,
+        master_id: isMaster ? user?.id : null,
         payment_source: paymentSource,
-        master_note: needPickMaster ? (masterNote || null) : null,
+        master_note: showMasterNoteField ? (masterNote || null) : null,
         repair_number: repairNumber.trim() || null,
       } as any).select("id").single() as any;
       if (error) throw error;
