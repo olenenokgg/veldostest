@@ -66,23 +66,17 @@ function RepairsPage() {
       }
       const { data, error } = await q;
       if (error) throw error;
-      // Masters: also fetch unassigned repairs via RPC (customer_phone is masked).
-      if (isMaster) {
-        const { data: unassigned, error: rpcErr } = await supabase.rpc("get_unassigned_repairs");
-        if (rpcErr) throw rpcErr;
-        const existing = new Set((data ?? []).map((r: any) => r.id));
-        const merged = [
-          ...(data ?? []),
-          ...((unassigned ?? []) as any[])
-            .filter((r) => !existing.has(r.id))
-            .map((r) => ({ ...r, customer_phone: null, bike: null, customer: null })),
-        ];
-        merged.sort((a: any, b: any) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-        return merged;
-      }
       return data;
     },
   });
+
+  const claim = async (id: string) => {
+    const { error } = await supabase.rpc("claim_repair", { _repair_id: id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Взято в работу");
+  };
+
 
   const { data: mastersList } = useQuery({
     queryKey: ["masters-map"],
@@ -216,7 +210,10 @@ function RepairsPage() {
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id || (isMaster && !r.master_id)) && (
+                    {isMaster && !r.master_id && r.status === "in_progress" && (
+                      <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
+                    )}
+                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
                     )}
                     {r.status === "completed" && canCloseFinancials && (
