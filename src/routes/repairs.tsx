@@ -78,6 +78,13 @@ function RepairsPage() {
     toast.success("Взято в работу");
   };
 
+  const release = async (id: string) => {
+    const { error } = await supabase.rpc("release_repair" as any, { _repair_id: id });
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Возвращено в общий список");
+  };
+
 
   const { data: mastersList } = useQuery({
     queryKey: ["masters-map"],
