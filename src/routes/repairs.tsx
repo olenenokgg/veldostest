@@ -546,6 +546,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       ) : (
         <>
           <div className="space-y-2">
+            <Label>Номер ремонта</Label>
+            <Input value={repairNumber} onChange={(e) => setRepairNumber(e.target.value)} placeholder="РМ-1" />
+          </div>
+          <div className="space-y-2">
             <Label>Велосипед</Label>
             <Select value={bikeId} onValueChange={setBikeId}>
               <SelectTrigger><SelectValue /></SelectTrigger>
