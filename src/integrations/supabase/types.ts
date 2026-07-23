@@ -685,6 +685,7 @@ export type Database = {
           parts_qty: number
           payment_source: string | null
           product_id: string | null
+          repair_number: string | null
           status: Database["public"]["Enums"]["repair_status"]
           total_override: number | null
         }
@@ -706,6 +707,7 @@ export type Database = {
           parts_qty?: number
           payment_source?: string | null
           product_id?: string | null
+          repair_number?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
           total_override?: number | null
         }
@@ -727,6 +729,7 @@ export type Database = {
           parts_qty?: number
           payment_source?: string | null
           product_id?: string | null
+          repair_number?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
           total_override?: number | null
         }
