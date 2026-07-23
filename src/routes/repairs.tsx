@@ -705,7 +705,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
         payment_source: paymentSource,
         parts_cost: partsCost,
       };
-      if (needPickMaster && masterId) patch.master_id = masterId;
+      
       const { error: uErr } = await supabase.from("repairs").update(patch).eq("id", repair.id);
       if (uErr) throw uErr;
       toast.success("Сохранено"); onDone();
