@@ -439,13 +439,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
-  const { data: masters } = useQuery({
-    queryKey: ["masters-list"], enabled: needPickMaster,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
-      if (error) throw error; return data ?? [];
-    },
-  });
   const { data: customersAll } = useQuery({
     queryKey: ["customers-for-repair"],
     queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").order("full_name")).data ?? [],
