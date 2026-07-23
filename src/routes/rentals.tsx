@@ -412,7 +412,12 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
         other_charge: otherNum,
       }).eq("id", rental.id);
       if (error) { setBusy(false); return toast.error(error.message); }
-      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      if (sendToRepair) {
+        await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
+      } else {
+        await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
+      }
+
       {
         const { data: rr } = await supabase.from("rentals").select("battery_ids").eq("id", rental.id).maybeSingle();
         const battIds: string[] = Array.isArray((rr as any)?.battery_ids) ? (rr as any).battery_ids : [];
