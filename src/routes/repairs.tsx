@@ -204,7 +204,7 @@ function RepairsPage() {
                     <div>{r.description}</div>
                     {r.master_note && (
                       <div className="mt-1 text-xs rounded border border-primary/30 bg-primary/5 px-2 py-1 text-foreground">
-                        <span className="font-medium">Заметка мастеру:</span> {r.master_note}
+                        <span className="font-medium">Что сделано:</span> {r.master_note}
                       </div>
                     )}
                   </TableCell>
@@ -396,6 +396,52 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       if (error) throw error; return data ?? [];
     },
   });
+  const { data: customersAll } = useQuery({
+    queryKey: ["customers-for-repair"],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").order("full_name")).data ?? [],
+  });
+
+  // Автозаполнение по телефону
+  useEffect(() => {
+    if (!phone || !customersAll) return;
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 4) return;
+    const found = customersAll.find((c: any) => (c.phone ?? "").replace(/\D/g, "") === digits);
+    if (found && !customerName) setCustomerName(found.full_name ?? "");
+  }, [phone, customersAll]);
+
+  // Автозаполнение по фамилии/имени клиента
+  useEffect(() => {
+    if (!customerName || !customersAll || phone) return;
+    const q = customerName.trim().toLowerCase();
+    if (q.length < 3) return;
+    const found = customersAll.find((c: any) => (c.full_name ?? "").toLowerCase().includes(q));
+    if (found && found.phone) setPhone(found.phone);
+  }, [customerName, customersAll]);
+
+  // Если выбрали наш велосипед — подтягиваем клиента из активной аренды
+  useEffect(() => {
+    if (!bikeId || bikeId === "__external") return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("customer:customers(full_name,phone)")
+        .eq("bike_id", bikeId)
+        .in("status", ["active", "pending"])
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (cancelled) return;
+      const cust = (data as any[])?.[0]?.customer;
+      if (cust) {
+        if (!phone && cust.phone) setPhone(cust.phone);
+        if (!customerName && cust.full_name) setCustomerName(cust.full_name);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bikeId]);
+
 
   const partsCost = useMemo(() => parts.reduce((s, r) => {
     const p = (products ?? []).find((x: any) => x.id === r.product_id);
@@ -495,13 +541,14 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
-          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} /></div>
+          <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} placeholder="Опишите, что нужно сделать по ремонту" /></div>
           {needPickMaster && (
             <div className="space-y-2">
-              <Label>Заметка мастеру</Label>
-              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Инструкции, пожелания, что проверить и т.п." />
+              <Label>Что сделано (заметка мастера)</Label>
+              <Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Заполняется, когда работы выполнены" />
             </div>
           )}
+
           <PartsEditor products={products ?? []} parts={parts} onChange={setParts} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
@@ -658,10 +705,9 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
             )}
           </div>
 
-          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
-          {needPickMaster && (
-            <div className="space-y-2"><Label>Заметка мастеру</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} /></div>
-          )}
+          <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
+          <div className="space-y-2"><Label>Что сделано (заметка мастера)</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Заполняется, когда работы выполнены" /></div>
+
           <PartsEditor products={productsAdj} parts={parts} onChange={setParts} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
