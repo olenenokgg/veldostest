@@ -457,7 +457,25 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="text-xs text-muted-foreground">
             Удержано из залога: {fmtMoney((Number(rental.deposit) || 0) - (Number(depositReturned) || 0))}
           </div>
+          <div className="rounded-md border p-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" checked={sendToRepair} onChange={(e) => setSendToRepair(e.target.checked)} />
+              Отправить велосипед в ремонт
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {sendToRepair ? "Велосипед пойдёт в очередь ремонта, заявка создастся автоматически." : "Иначе велосипед сразу станет доступен к сдаче."}
+            </p>
+            {sendToRepair && (
+              <Textarea
+                value={repairNote}
+                onChange={(e) => setRepairNote(e.target.value)}
+                rows={2}
+                placeholder="Что нужно сделать (например: заменить тормозные колодки, подтянуть спицы)"
+              />
+            )}
+          </div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
+
         </div>
       </DialogContent>
     </Dialog>
