@@ -505,6 +505,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         master_id: needPickMaster ? masterId : user?.id,
         payment_source: paymentSource,
         master_note: needPickMaster ? (masterNote || null) : null,
+        repair_number: repairNumber.trim() || null,
       } as any).select("id").single() as any;
       if (error) throw error;
       if (parts.length > 0) {
