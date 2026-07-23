@@ -51,6 +51,7 @@ function RepairsPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [search, setSearch] = useState("");
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
+  const [statusTab, setStatusTab] = useState<"active" | "completed">("active");
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -144,6 +145,23 @@ function RepairsPage() {
         )}
       </div>
 
+      <div className="inline-flex rounded-md border p-1 bg-muted/30">
+        <button
+          type="button"
+          onClick={() => setStatusTab("active")}
+          className={`px-3 py-1.5 text-sm rounded ${statusTab === "active" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          Активные ремонты
+        </button>
+        <button
+          type="button"
+          onClick={() => setStatusTab("completed")}
+          className={`px-3 py-1.5 text-sm rounded ${statusTab === "completed" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+        >
+          Завершённые ремонты
+        </button>
+      </div>
+
       {isMaster && (
         <div className="inline-flex rounded-md border p-1 bg-muted/30">
           <button
@@ -195,6 +213,10 @@ function RepairsPage() {
 
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
+                const isActive = r.status === "in_progress";
+                const isCompleted = r.status === "completed" || r.status === "paid_out";
+                if (statusTab === "active" && !isActive) return false;
+                if (statusTab === "completed" && !isCompleted) return false;
                 if (isMaster && !isOwner && !isManager && masterTab === "mine") {
                   if (r.master_id !== user?.id) return false;
                 }
@@ -262,7 +284,19 @@ function RepairsPage() {
                 </TableRow>
                 );
               })}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={14} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).filter((r: any) => {
+                const isActive = r.status === "in_progress";
+                const isCompleted = r.status === "completed" || r.status === "paid_out";
+                if (statusTab === "active" && !isActive) return false;
+                if (statusTab === "completed" && !isCompleted) return false;
+                return true;
+              }).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
+                    {statusTab === "active" ? "Активных ремонтов нет" : "Завершённых ремонтов нет"}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
