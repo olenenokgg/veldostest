@@ -240,6 +240,9 @@ function RepairsPage() {
                   <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
+                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && (
+                      <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
+                    )}
                     {isMaster && !r.master_id && r.status === "in_progress" && (
                       <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
                     )}
