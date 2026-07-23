@@ -1348,6 +1348,43 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner").order("full_name")).data ?? [],
   });
 
+  // Автонумерация: подставляем следующий по порядку номер договора
+  useEffect(() => {
+    if (contractNumber) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("contract_number")
+        .not("contract_number", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (cancelled || !data) return;
+      let maxNum = 0;
+      let prefix = "";
+      let pad = 0;
+      for (const row of data as any[]) {
+        const s = String(row.contract_number ?? "").trim();
+        const m = s.match(/^(.*?)(\d+)$/);
+        if (!m) continue;
+        const n = parseInt(m[2], 10);
+        if (!Number.isFinite(n)) continue;
+        if (n > maxNum) {
+          maxNum = n;
+          prefix = m[1];
+          pad = m[2].length;
+        }
+      }
+      const next = maxNum > 0
+        ? `${prefix}${String(maxNum + 1).padStart(pad, "0")}`
+        : "1";
+      if (!cancelled) setContractNumber(next);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+
   // авто-подставка существующего клиента по телефону
   useEffect(() => {
     if (!customerPhone || !customers) return;
