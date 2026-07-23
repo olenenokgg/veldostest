@@ -284,7 +284,19 @@ function RepairsPage() {
                 </TableRow>
                 );
               })}
-              {(repairs ?? []).length === 0 && <TableRow><TableCell colSpan={14} className="text-center text-muted-foreground py-8">Ремонтов нет</TableCell></TableRow>}
+              {(repairs ?? []).filter((r: any) => {
+                const isActive = r.status === "in_progress";
+                const isCompleted = r.status === "completed" || r.status === "paid_out";
+                if (statusTab === "active" && !isActive) return false;
+                if (statusTab === "completed" && !isCompleted) return false;
+                return true;
+              }).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
+                    {statusTab === "active" ? "Активных ремонтов нет" : "Завершённых ремонтов нет"}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
