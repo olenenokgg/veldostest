@@ -213,6 +213,10 @@ function RepairsPage() {
 
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
+                const isActive = r.status === "in_progress";
+                const isCompleted = r.status === "completed" || r.status === "paid_out";
+                if (statusTab === "active" && !isActive) return false;
+                if (statusTab === "completed" && !isCompleted) return false;
                 if (isMaster && !isOwner && !isManager && masterTab === "mine") {
                   if (r.master_id !== user?.id) return false;
                 }
