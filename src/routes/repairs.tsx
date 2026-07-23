@@ -243,7 +243,7 @@ function RepairsPage() {
                     {isMaster && r.master_id === user?.id && r.status === "in_progress" && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
-                    {isMaster && !r.master_id && r.status === "in_progress" && (
+                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && (
                       <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
                     )}
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
