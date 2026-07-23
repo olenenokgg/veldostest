@@ -274,7 +274,10 @@ function RepairsPage() {
                     {r.status === "completed" && canCloseFinancials && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
-                    {(isOwner || isManager) && r.status !== "paid_out" && (
+                    {((isOwner || isManager) && r.status !== "paid_out") && (
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
+                    )}
+                    {isMaster && !isOwner && !isManager && r.master_id === user?.id && r.status === "in_progress" && (
                       <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
                     )}
                     {isOwner && (
