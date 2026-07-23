@@ -705,10 +705,9 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
             )}
           </div>
 
-          <div className="space-y-2"><Label>Что сделано</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
-          {needPickMaster && (
-            <div className="space-y-2"><Label>Заметка мастеру</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} /></div>
-          )}
+          <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></div>
+          <div className="space-y-2"><Label>Что сделано (заметка мастера)</Label><Textarea value={masterNote} onChange={(e) => setMasterNote(e.target.value)} rows={2} placeholder="Заполняется, когда работы выполнены" /></div>
+
           <PartsEditor products={productsAdj} parts={parts} onChange={setParts} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Стоимость работы, ₽</Label><Input type="number" step="0.01" value={labor} onChange={(e) => setLabor(e.target.value)} /></div>
