@@ -130,7 +130,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
     !roles.includes("owner") &&
     !roles.includes("manager") &&
     roles.includes("repair_master") &&
-    loc.pathname !== "/repairs"
+    loc.pathname !== "/repairs" &&
+    loc.pathname !== "/shop"
   ) {
     return <RedirectOnce to="/repairs" />;
   }
