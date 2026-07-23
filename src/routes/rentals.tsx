@@ -311,11 +311,14 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
   const [otherCharge, setOtherCharge] = useState("0");
+  const [sendToRepair, setSendToRepair] = useState(false);
+  const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
+
 
   if (!rental) return null;
 
