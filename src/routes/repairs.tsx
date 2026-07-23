@@ -144,6 +144,25 @@ function RepairsPage() {
         )}
       </div>
 
+      {isMaster && (
+        <div className="inline-flex rounded-md border p-1 bg-muted/30">
+          <button
+            type="button"
+            onClick={() => setMasterTab("all")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "all" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Все ремонты
+          </button>
+          <button
+            type="button"
+            onClick={() => setMasterTab("mine")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "mine" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Мои ремонты
+          </button>
+        </div>
+      )}
+
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по велосипеду, клиенту, телефону, описанию…" className="pl-9" />
