@@ -366,7 +366,27 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [customerName, setCustomerName] = useState("");
   const [masterId, setMasterId] = useState<string>(user?.id ?? "");
   const [paymentSource, setPaymentSource] = useState<string>("cash");
+  const [repairNumber, setRepairNumber] = useState<string>("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("repairs")
+        .select("repair_number")
+        .like("repair_number", "РМ-%")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (cancelled) return;
+      const maxN = (data ?? []).reduce((m: number, r: any) => {
+        const n = parseInt(String(r.repair_number ?? "").replace(/^РМ-/, ""), 10);
+        return Number.isFinite(n) && n > m ? n : m;
+      }, 0);
+      setRepairNumber((prev) => prev || `РМ-${maxN + 1}`);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     setBikeId("__external");
@@ -485,6 +505,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         master_id: needPickMaster ? masterId : user?.id,
         payment_source: paymentSource,
         master_note: needPickMaster ? (masterNote || null) : null,
+        repair_number: repairNumber.trim() || null,
       } as any).select("id").single() as any;
       if (error) throw error;
       if (parts.length > 0) {
@@ -524,6 +545,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Выберите пункт, чтобы продолжить</div>
       ) : (
         <>
+          <div className="space-y-2">
+            <Label>Номер ремонта</Label>
+            <Input value={repairNumber} onChange={(e) => setRepairNumber(e.target.value)} placeholder="РМ-1" />
+          </div>
           <div className="space-y-2">
             <Label>Велосипед</Label>
             <Select value={bikeId} onValueChange={setBikeId}>
