@@ -121,33 +121,72 @@ function ReceivingPage() {
   );
 }
 
+type Line = { qty: string; cost: string };
+
 function ReceiveForm({ products, userId, onDone }: { products: any[]; userId: string; onDone: () => void }) {
-  const [productId, setProductId] = useState<string>("");
-  const [qty, setQty] = useState("1");
-  const [cost, setCost] = useState("");
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<Record<string, Line>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const selected = useMemo(() => products.find((p) => p.id === productId), [products, productId]);
+  const filtered = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    if (!s) return products;
+    return products.filter((p) =>
+      (p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s)
+    );
+  }, [products, search]);
+
+  const toggle = (id: string) => {
+    setLines((prev) => {
+      const next = { ...prev };
+      if (next[id]) delete next[id];
+      else next[id] = { qty: "1", cost: "" };
+      return next;
+    });
+  };
+
+  const updateLine = (id: string, field: keyof Line, value: string) => {
+    setLines((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+  };
+
+  const selectedIds = Object.keys(lines);
 
   const submit = async () => {
-    if (!productId) return toast.error("Выберите товар");
-    const qtyNum = Math.floor(Number(qty));
-    if (!qtyNum || qtyNum <= 0) return toast.error("Количество должно быть больше 0");
+    if (selectedIds.length === 0) return toast.error("Выберите хотя бы один товар");
+    const rows: { id: string; qty: number; cost: number | null; stock: number }[] = [];
+    for (const id of selectedIds) {
+      const l = lines[id];
+      const qtyNum = Math.floor(Number(l.qty));
+      if (!qtyNum || qtyNum <= 0) return toast.error("Количество должно быть больше 0");
+      const p = products.find((x) => x.id === id);
+      rows.push({
+        id,
+        qty: qtyNum,
+        cost: l.cost.trim() ? Number(l.cost) : null,
+        stock: Number(p?.stock ?? 0),
+      });
+    }
     setBusy(true);
     try {
-      const { error: insErr } = await (supabase as any).from("product_receipts").insert({
-        product_id: productId,
-        qty: qtyNum,
-        cost: cost.trim() ? Number(cost) : null,
-        note: note.trim() || null,
-        created_by: userId,
-      });
+      const { error: insErr } = await (supabase as any).from("product_receipts").insert(
+        rows.map((r) => ({
+          product_id: r.id,
+          qty: r.qty,
+          cost: r.cost,
+          note: note.trim() || null,
+          created_by: userId,
+        }))
+      );
       if (insErr) throw insErr;
-      const newStock = Number(selected?.stock ?? 0) + qtyNum;
-      const { error: upErr } = await (supabase.from("products") as any).update({ stock: newStock }).eq("id", productId);
-      if (upErr) throw upErr;
-      toast.success(`Принято: +${qtyNum} шт.`);
+      for (const r of rows) {
+        const { error: upErr } = await (supabase.from("products") as any)
+          .update({ stock: r.stock + r.qty })
+          .eq("id", r.id);
+        if (upErr) throw upErr;
+      }
+      const total = rows.reduce((s, r) => s + r.qty, 0);
+      toast.success(`Принято позиций: ${rows.length} · всего +${total} шт.`);
       onDone();
     } catch (e: any) {
       toast.error(e.message ?? "Ошибка");
@@ -159,35 +198,70 @@ function ReceiveForm({ products, userId, onDone }: { products: any[]; userId: st
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label>Товар</Label>
-        <Select value={productId} onValueChange={setProductId}>
-          <SelectTrigger><SelectValue placeholder="Выберите товар" /></SelectTrigger>
-          <SelectContent>
-            {products.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}{p.sku ? ` · ${p.sku}` : ""} (остаток: {p.stock ?? 0})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Label>Поиск товара</Label>
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Название или артикул…" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <Label>Количество</Label>
-          <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label>Себестоимость за ед. (₽, необязательно)</Label>
-          <Input type="number" min={0} value={cost} onChange={(e) => setCost(e.target.value)} placeholder="—" />
-        </div>
+      <div className="border rounded-md max-h-[320px] overflow-y-auto divide-y">
+        {filtered.length === 0 && (
+          <div className="p-4 text-center text-sm text-muted-foreground">Ничего не найдено</div>
+        )}
+        {filtered.map((p) => {
+          const line = lines[p.id];
+          const checked = !!line;
+          return (
+            <div key={p.id} className="p-2 space-y-2">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(p.id)}
+                  className="mt-1"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate">
+                    {p.name}{p.sku ? ` · ${p.sku}` : ""}
+                  </div>
+                  <div className="text-xs text-muted-foreground">остаток: {p.stock ?? 0}</div>
+                </div>
+              </label>
+              {checked && (
+                <div className="grid grid-cols-2 gap-2 pl-6">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Количество</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={line.qty}
+                      onChange={(e) => updateLine(p.id, "qty", e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Себестоимость за ед. (₽)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={line.cost}
+                      onChange={(e) => updateLine(p.id, "cost", e.target.value)}
+                      placeholder="—"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
       <div className="space-y-2">
-        <Label>Заметка</Label>
+        <Label>Заметка (общая для всех позиций)</Label>
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Поставщик, накладная, комментарий…" />
       </div>
-      <div className="flex justify-end">
-        <Button onClick={submit} disabled={busy}>{busy ? "Сохраняем…" : "Принять"}</Button>
+      <div className="flex items-center justify-between">
+        <div className="text-sm text-muted-foreground">Выбрано: {selectedIds.length}</div>
+        <Button onClick={submit} disabled={busy || selectedIds.length === 0}>
+          {busy ? "Сохраняем…" : "Принять"}
+        </Button>
       </div>
     </div>
   );
 }
+
