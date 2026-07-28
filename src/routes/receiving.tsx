@@ -26,6 +26,8 @@ function ReceivingPage() {
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
   const [open, setOpen] = useState(false);
+  const [zoomImg, setZoomImg] = useState<string | null>(null);
+
 
   const { data: products } = useQuery({
     queryKey: ["products-receiving", locationId ?? cityId, cityLocationIds.join(",")],
