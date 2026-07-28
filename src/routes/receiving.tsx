@@ -148,7 +148,7 @@ function ReceivingPage() {
 
 type Line = { qty: string; cost: string };
 
-function ReceiveForm({ products, userId, onDone }: { products: any[]; userId: string; onDone: () => void }) {
+function ReceiveForm({ products, userId, onDone, onZoom }: { products: any[]; userId: string; onDone: () => void; onZoom: (url: string) => void }) {
   const [search, setSearch] = useState("");
   const [lines, setLines] = useState<Record<string, Line>>({});
   const [note, setNote] = useState("");
