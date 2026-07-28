@@ -97,6 +97,7 @@ function ReceivingPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Дата</TableHead>
+                <TableHead>Фото</TableHead>
                 <TableHead>Товар</TableHead>
                 <TableHead>Кол-во</TableHead>
                 <TableHead>Себестоимость (за ед.)</TableHead>
