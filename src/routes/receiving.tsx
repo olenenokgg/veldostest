@@ -47,7 +47,7 @@ function ReceivingPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("product_receipts")
-        .select("*, product:products(name,sku,location_id)")
+        .select("*, product:products(name,sku,location_id,image_url,images)")
         .order("created_at", { ascending: false })
         .limit(200);
       if (error) throw error;
