@@ -233,6 +233,7 @@ function ReceiveForm({ products, userId, onDone, onZoom }: { products: any[]; us
         {filtered.map((p) => {
           const line = lines[p.id];
           const checked = !!line;
+          const img = p.image_url ?? (Array.isArray(p.images) ? p.images[0] : null) ?? null;
           return (
             <div key={p.id} className="p-2 space-y-2">
               <label className="flex items-start gap-2 cursor-pointer">
@@ -242,6 +243,18 @@ function ReceiveForm({ products, userId, onDone, onZoom }: { products: any[]; us
                   onChange={() => toggle(p.id)}
                   className="mt-1"
                 />
+                {img ? (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onZoom(img); }}
+                    className="shrink-0"
+                    title="Увеличить"
+                  >
+                    <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
+                  </button>
+                ) : (
+                  <div className="h-10 w-10 rounded bg-muted shrink-0" />
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">
                     {p.name}{p.sku ? ` · ${p.sku}` : ""}
