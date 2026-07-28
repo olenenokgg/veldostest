@@ -78,6 +78,7 @@ function ReceivingPage() {
               <ReceiveForm
                 products={products ?? []}
                 userId={user?.id ?? ""}
+                onZoom={setZoomImg}
                 onDone={() => {
                   setOpen(false);
                   qc.invalidateQueries({ queryKey: ["product-receipts"] });
