@@ -106,24 +106,45 @@ function ReceivingPage() {
             </TableHeader>
             <TableBody>
               {(receipts ?? []).length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Приёмок пока нет</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Приёмок пока нет</TableCell></TableRow>
               )}
-              {(receipts ?? []).map((r: any) => (
-                <TableRow key={r.id}>
-                  <TableCell>{new Date(r.created_at).toLocaleString("ru-RU")}</TableCell>
-                  <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
-                  <TableCell>+{r.qty}</TableCell>
-                  <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
-                </TableRow>
-              ))}
+              {(receipts ?? []).map((r: any) => {
+                const img = r.product?.image_url ?? (Array.isArray(r.product?.images) ? r.product.images[0] : null) ?? null;
+                return (
+                  <TableRow key={r.id}>
+                    <TableCell>{new Date(r.created_at).toLocaleString("ru-RU")}</TableCell>
+                    <TableCell>
+                      {img ? (
+                        <button type="button" onClick={() => setZoomImg(img)} title="Увеличить">
+                          <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
+                        </button>
+                      ) : (
+                        <div className="h-10 w-10 rounded bg-muted" />
+                      )}
+                    </TableCell>
+                    <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
+                    <TableCell>+{r.qty}</TableCell>
+                    <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={!!zoomImg} onOpenChange={(v) => !v && setZoomImg(null)}>
+        <DialogContent className="max-w-4xl p-2 bg-transparent border-0 shadow-none">
+          {zoomImg && (
+            <img src={zoomImg} alt="" className="w-full h-auto max-h-[85vh] object-contain rounded" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
 
 type Line = { qty: string; cost: string };
 
