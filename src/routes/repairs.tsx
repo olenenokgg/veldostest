@@ -207,7 +207,7 @@ function RepairsPage() {
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
               <TableHead>Оплата</TableHead>
-              <TableHead>Пункт</TableHead>
+              {!(isMaster && !isOwner && !isManager) && <TableHead>Пункт</TableHead>}
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
@@ -235,6 +235,7 @@ function RepairsPage() {
               }).map((r: any) => {
                 const locId = r.location_id ?? r.bike?.location_id ?? null;
                 const loc = locId ? locById.get(locId) : null;
+                const masterOnly = isMaster && !isOwner && !isManager;
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
@@ -261,13 +262,14 @@ function RepairsPage() {
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell className="text-sm">{paymentLabel(r.payment_source)}</TableCell>
-                  <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
+                  {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
+                  <TableCell>{statusBadge(r)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && (
+                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
-                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && (
+                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
                     )}
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
