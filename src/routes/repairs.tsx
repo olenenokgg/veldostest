@@ -423,6 +423,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     : locationId
       ? locations.filter((l) => l.id === locationId)
       : locations.filter((l) => l.city_id === cityId);
+  const canAssignMaster = isOwner || isManager || isMaster;
   const showMasterNoteField = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
@@ -438,7 +439,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   
   const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [repairNumber, setRepairNumber] = useState<string>("");
+  const [assignedMasterId, setAssignedMasterId] = useState<string>(isMaster && user?.id ? user.id : "__none");
   const [busy, setBusy] = useState(false);
+
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+    enabled: canAssignMaster,
+  });
 
   useEffect(() => {
     let cancelled = false;
