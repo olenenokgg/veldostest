@@ -671,6 +671,21 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               </SelectContent>
             </Select>
           </div>
+          {canAssignMaster && (
+            <div className="space-y-2">
+              <Label>Мастер (закрепить)</Label>
+              <Select value={assignedMasterId} onValueChange={setAssignedMasterId}>
+                <SelectTrigger><SelectValue placeholder="Не назначен" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">Не назначен (общий список)</SelectItem>
+                  {(mastersList ?? []).map((m) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? "Мастер"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="text-xs text-muted-foreground">Если мастер выбран — он не сможет вернуть ремонт в общий список.</div>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
         </>
       )}
