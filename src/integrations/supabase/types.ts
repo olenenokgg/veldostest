@@ -680,6 +680,7 @@ export type Database = {
           labor_cost: number
           location_id: string | null
           master_id: string | null
+          master_locked: boolean
           master_note: string | null
           parts_cost: number
           parts_qty: number
@@ -702,6 +703,7 @@ export type Database = {
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null
+          master_locked?: boolean
           master_note?: string | null
           parts_cost?: number
           parts_qty?: number
@@ -724,6 +726,7 @@ export type Database = {
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null
+          master_locked?: boolean
           master_note?: string | null
           parts_cost?: number
           parts_qty?: number

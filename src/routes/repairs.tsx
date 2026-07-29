@@ -27,9 +27,11 @@ const computeTotal = (r: any) => {
   return Math.max(0, sub * (1 - disc / 100));
 };
 
-function statusBadge(s: string) {
+function statusBadge(r: any) {
+  const s = r.status;
   if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
   if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
+  if (r.master_id) return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
   return <Badge>На ремонте</Badge>;
 }
 
@@ -205,7 +207,7 @@ function RepairsPage() {
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
               <TableHead>Оплата</TableHead>
-              <TableHead>Пункт</TableHead>
+              {!(isMaster && !isOwner && !isManager) && <TableHead>Пункт</TableHead>}
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead></TableHead>
@@ -233,6 +235,7 @@ function RepairsPage() {
               }).map((r: any) => {
                 const locId = r.location_id ?? r.bike?.location_id ?? null;
                 const loc = locId ? locById.get(locId) : null;
+                const masterOnly = isMaster && !isOwner && !isManager;
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
@@ -259,13 +262,14 @@ function RepairsPage() {
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
                   <TableCell className="text-sm">{paymentLabel(r.payment_source)}</TableCell>
-                  <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>
+                  {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
+                  <TableCell>{statusBadge(r)}</TableCell>
                   <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && (
+                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
-                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && (
+                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
                     )}
                     {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
@@ -660,7 +664,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: () => void; onDone: () => void }) {
-  useAuth();
+  const { isOwner, isManager, isMaster } = useAuth();
+  const canAssignMaster = isOwner || isManager || isMaster;
   const locId: string | null = repair.location_id ?? repair.bike?.location_id ?? null;
 
   const { data: products } = useQuery({
@@ -679,6 +684,15 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
       return (data ?? []) as unknown as PartRow[];
     },
   });
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+    enabled: canAssignMaster,
+  });
 
   const [parts, setParts] = useState<PartRow[]>([]);
   const [partsInitialized, setPartsInitialized] = useState(false);
@@ -695,7 +709,8 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
   const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
   const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
-  
+  const [assignedMasterId, setAssignedMasterId] = useState<string>(repair.master_id ?? "__none");
+
   const [busy, setBusy] = useState(false);
 
   // Stock available to user = current stock + already-reserved qty for this repair
@@ -742,6 +757,11 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
         payment_source: paymentSource,
         parts_cost: partsCost,
       };
+      if (canAssignMaster) {
+        const newMasterId = assignedMasterId === "__none" ? null : assignedMasterId;
+        patch.master_id = newMasterId;
+        patch.master_locked = newMasterId != null;
+      }
       
       const { error: uErr } = await supabase.from("repairs").update(patch).eq("id", repair.id);
       if (uErr) throw uErr;
@@ -790,6 +810,21 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               </SelectContent>
             </Select>
           </div>
+          {canAssignMaster && (
+            <div className="space-y-2">
+              <Label>Мастер (закрепить)</Label>
+              <Select value={assignedMasterId} onValueChange={setAssignedMasterId}>
+                <SelectTrigger><SelectValue placeholder="Не назначен" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">Не назначен (общий список)</SelectItem>
+                  {(mastersList ?? []).map((m) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? "Мастер"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="text-xs text-muted-foreground">Если мастер выбран — он не сможет вернуть ремонт в общий список.</div>
+            </div>
+          )}
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
       </DialogContent>
