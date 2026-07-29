@@ -265,7 +265,7 @@ function RepairsPage() {
                   {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
-                  <TableCell className="text-right space-x-1 whitespace-nowrap">
+                  <TableCell className="space-x-1 whitespace-nowrap">
                     {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
@@ -423,6 +423,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     : locationId
       ? locations.filter((l) => l.id === locationId)
       : locations.filter((l) => l.city_id === cityId);
+  const canAssignMaster = isOwner || isManager || isMaster;
   const showMasterNoteField = isOwner || isManager;
   const [pickedLocationId, setPickedLocationId] = useState<string>(locationId ?? "");
   const [bikeId, setBikeId] = useState<string>("__external");
@@ -438,7 +439,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   
   const [paymentSource, setPaymentSource] = useState<string>("cash");
   const [repairNumber, setRepairNumber] = useState<string>("");
+  const [assignedMasterId, setAssignedMasterId] = useState<string>(isMaster && user?.id ? user.id : "__none");
   const [busy, setBusy] = useState(false);
+
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+    enabled: canAssignMaster,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -566,7 +578,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
         customer_id: customerId,
         customer_phone: phone || null,
-        master_id: isMaster ? user?.id : null,
+        master_id: canAssignMaster
+          ? (assignedMasterId === "__none" ? (isMaster ? user?.id ?? null : null) : assignedMasterId)
+          : (isMaster ? user?.id ?? null : null),
+        master_locked: canAssignMaster && assignedMasterId !== "__none",
         payment_source: paymentSource,
         master_note: showMasterNoteField ? (masterNote || null) : null,
         repair_number: repairNumber.trim() || null,
@@ -656,6 +671,21 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               </SelectContent>
             </Select>
           </div>
+          {canAssignMaster && (
+            <div className="space-y-2">
+              <Label>Мастер (закрепить)</Label>
+              <Select value={assignedMasterId} onValueChange={setAssignedMasterId}>
+                <SelectTrigger><SelectValue placeholder="Не назначен" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">Не назначен (общий список)</SelectItem>
+                  {(mastersList ?? []).map((m) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? "Мастер"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="text-xs text-muted-foreground">Если мастер выбран — он не сможет вернуть ремонт в общий список.</div>
+            </div>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Добавить"}</Button>
         </>
       )}
