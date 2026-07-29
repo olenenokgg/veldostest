@@ -265,7 +265,7 @@ function RepairsPage() {
                   {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
-                  <TableCell className="text-right space-x-1 whitespace-nowrap">
+                  <TableCell className="space-x-1 whitespace-nowrap">
                     {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
