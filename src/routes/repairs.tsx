@@ -578,7 +578,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
         customer_id: customerId,
         customer_phone: phone || null,
-        master_id: isMaster ? user?.id : null,
+        master_id: canAssignMaster
+          ? (assignedMasterId === "__none" ? (isMaster ? user?.id ?? null : null) : assignedMasterId)
+          : (isMaster ? user?.id ?? null : null),
+        master_locked: canAssignMaster && assignedMasterId !== "__none",
         payment_source: paymentSource,
         master_note: showMasterNoteField ? (masterNote || null) : null,
         repair_number: repairNumber.trim() || null,
