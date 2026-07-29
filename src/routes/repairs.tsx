@@ -810,6 +810,21 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               </SelectContent>
             </Select>
           </div>
+          {canAssignMaster && (
+            <div className="space-y-2">
+              <Label>Мастер (закрепить)</Label>
+              <Select value={assignedMasterId} onValueChange={setAssignedMasterId}>
+                <SelectTrigger><SelectValue placeholder="Не назначен" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">Не назначен (общий список)</SelectItem>
+                  {(mastersList ?? []).map((m) => (
+                    <SelectItem key={m.id} value={m.id}>{m.full_name ?? "Мастер"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="text-xs text-muted-foreground">Если мастер выбран — он не сможет вернуть ремонт в общий список.</div>
+            </div>
+          )}
           <Button onClick={save} disabled={busy} className="w-full">{busy ? "..." : "Сохранить"}</Button>
         </div>
       </DialogContent>
