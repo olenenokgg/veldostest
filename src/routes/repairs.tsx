@@ -757,6 +757,11 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
         payment_source: paymentSource,
         parts_cost: partsCost,
       };
+      if (canAssignMaster) {
+        const newMasterId = assignedMasterId === "__none" ? null : assignedMasterId;
+        patch.master_id = newMasterId;
+        patch.master_locked = newMasterId != null;
+      }
       
       const { error: uErr } = await supabase.from("repairs").update(patch).eq("id", repair.id);
       if (uErr) throw uErr;
