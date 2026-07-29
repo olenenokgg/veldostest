@@ -664,7 +664,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
 }
 
 function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: () => void; onDone: () => void }) {
-  useAuth();
+  const { isOwner, isManager, isMaster } = useAuth();
+  const canAssignMaster = isOwner || isManager || isMaster;
   const locId: string | null = repair.location_id ?? repair.bike?.location_id ?? null;
 
   const { data: products } = useQuery({
@@ -683,6 +684,15 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
       return (data ?? []) as unknown as PartRow[];
     },
   });
+  const { data: mastersList } = useQuery({
+    queryKey: ["masters-map"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_masters");
+      if (error) throw error;
+      return data as { id: string; full_name: string | null }[];
+    },
+    enabled: canAssignMaster,
+  });
 
   const [parts, setParts] = useState<PartRow[]>([]);
   const [partsInitialized, setPartsInitialized] = useState(false);
@@ -699,7 +709,8 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
   const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
   const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
-  
+  const [assignedMasterId, setAssignedMasterId] = useState<string>(repair.master_id ?? "__none");
+
   const [busy, setBusy] = useState(false);
 
   // Stock available to user = current stock + already-reserved qty for this repair
