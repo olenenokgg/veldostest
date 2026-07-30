@@ -34,6 +34,7 @@ function BikesPage() {
   const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
+  const [search, setSearch] = useState("");
 
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const { data: bikes } = useQuery({
