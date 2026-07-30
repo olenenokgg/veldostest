@@ -80,9 +80,22 @@ function BikesPage() {
         )}
       </div>
 
+      <div className="relative max-w-md">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по названию или № велосипеда…" />
+      </div>
+
       <div className="space-y-6">
         {STATUS_GROUPS.map((g) => {
-          const items = (bikes ?? []).filter((b: any) => b.status === g.key);
+          const s = search.trim().toLowerCase();
+          const items = (bikes ?? []).filter((b: any) => b.status === g.key).filter((b: any) => {
+            if (!s) return true;
+            return (
+              (b.model ?? "").toLowerCase().includes(s) ||
+              (b.serial_number ?? "").toLowerCase().includes(s) ||
+              (b.frame_number ?? "").toLowerCase().includes(s) ||
+              (b.motor_number ?? "").toLowerCase().includes(s)
+            );
+          });
           if (items.length === 0 && g.key === "retired") return null;
           return (
             <Card key={g.key} className={`border-l-4 ${g.color}`}>
