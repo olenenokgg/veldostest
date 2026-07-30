@@ -224,6 +224,9 @@ function RepairsPage() {
                 if (!search.trim()) return true;
                 const s = search.trim().toLowerCase();
                 return (
+                  (r.repair_number ?? "").toLowerCase().includes(s) ||
+                  String(r.repair_number ?? "").replace(/^РМ-/i, "").toLowerCase().includes(s) ||
+                  (r.bike?.serial_number ?? "").toLowerCase().includes(s) ||
                   (r.bike?.model ?? "").toLowerCase().includes(s) ||
                   (r.bike_label ?? "").toLowerCase().includes(s) ||
                   (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
