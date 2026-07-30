@@ -31,8 +31,7 @@ function statusBadge(r: any) {
   const s = r.status;
   if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
   if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
-  if (r.master_id) return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
-  return <Badge>На ремонте</Badge>;
+  return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
 }
 
 function paymentLabel(src: string | null | undefined) {
