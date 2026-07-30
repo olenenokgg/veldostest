@@ -31,8 +31,7 @@ function statusBadge(r: any) {
   const s = r.status;
   if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
   if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
-  if (r.master_id) return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
-  return <Badge>На ремонте</Badge>;
+  return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
 }
 
 function paymentLabel(src: string | null | undefined) {
@@ -185,7 +184,7 @@ function RepairsPage() {
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по велосипеду, клиенту, телефону, описанию…" className="pl-9" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по № ремонта, велосипеду, клиенту, телефону, описанию…" className="pl-9" />
         {search && (
           <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
             <X className="h-4 w-4" />
@@ -225,6 +224,9 @@ function RepairsPage() {
                 if (!search.trim()) return true;
                 const s = search.trim().toLowerCase();
                 return (
+                  (r.repair_number ?? "").toLowerCase().includes(s) ||
+                  String(r.repair_number ?? "").replace(/^РМ-/i, "").toLowerCase().includes(s) ||
+                  (r.bike?.serial_number ?? "").toLowerCase().includes(s) ||
                   (r.bike?.model ?? "").toLowerCase().includes(s) ||
                   (r.bike_label ?? "").toLowerCase().includes(s) ||
                   (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
