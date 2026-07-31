@@ -210,7 +210,7 @@ function RepairsPage() {
               {!(isMaster && !isOwner && !isManager) && <TableHead>Пункт</TableHead>}
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
-              <TableHead></TableHead>
+              <TableHead className="sticky right-0 bg-background"></TableHead>
             </TableRow></TableHeader>
 
             <TableBody>
