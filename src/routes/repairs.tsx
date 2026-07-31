@@ -210,7 +210,7 @@ function RepairsPage() {
               {!(isMaster && !isOwner && !isManager) && <TableHead>Пункт</TableHead>}
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
-              <TableHead></TableHead>
+              <TableHead className="sticky right-0 bg-background"></TableHead>
             </TableRow></TableHeader>
 
             <TableBody>
@@ -268,7 +268,7 @@ function RepairsPage() {
                   {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
-                  <TableCell className="space-x-1 whitespace-nowrap">
+                  <TableCell className="space-x-1 whitespace-nowrap sticky right-0 bg-background shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">
                     {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
                       <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
                     )}
