@@ -364,6 +364,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          payment_source: string | null
           product_id: string
           quantity: number
           sold_by: string | null
@@ -373,6 +374,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          payment_source?: string | null
           product_id: string
           quantity: number
           sold_by?: string | null
@@ -382,6 +384,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          payment_source?: string | null
           product_id?: string
           quantity?: number
           sold_by?: string | null
