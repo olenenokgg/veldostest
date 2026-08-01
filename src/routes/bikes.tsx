@@ -30,7 +30,8 @@ const STATUS_GROUPS: { key: string; label: string; color: string }[] = [
 
 function BikesPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
+  const { isOwner, isManager } = useAuth();
+  const canManageBikes = isOwner || isManager;
   const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
