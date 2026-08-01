@@ -30,7 +30,8 @@ const STATUS_GROUPS: { key: string; label: string; color: string }[] = [
 
 function BikesPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
+  const { isOwner, isManager } = useAuth();
+  const canManageBikes = isOwner || isManager;
   const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
@@ -69,7 +70,7 @@ function BikesPage() {
             {currentLocation ? `Парк пункта «${currentLocation.name}»` : noLocations ? "Сначала добавьте пункт выдачи в разделе «Сотрудники»" : "Все пункты выбранного города"}
           </p>
         </div>
-        {isOwner && !noLocations && (
+        {canManageBikes && !noLocations && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">

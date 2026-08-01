@@ -1,0 +1,1 @@
+ALTER TABLE public.product_sales ADD COLUMN IF NOT EXISTS payment_source text;

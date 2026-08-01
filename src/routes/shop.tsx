@@ -266,14 +266,22 @@ function NewProductForm({ defaultLocationId, onDone }: { defaultLocationId: stri
   );
 }
 
+const SHOP_PAYMENT_SOURCES = [
+  { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
+  { value: "qr", label: "QR" },
+  { value: "cash", label: "Наличные" },
+];
+
 function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(product?.price ?? ""));
+  const [paymentSource, setPaymentSource] = useState("cash");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = Number(qty), p = Number(price);
-    const { error } = await supabase.from("product_sales").insert({
+    const { error } = await (supabase.from("product_sales") as any).insert({
       product_id: product.id, quantity: q, unit_price: p, total: q * p,
+      payment_source: paymentSource,
     });
     if (error) return toast.error(error.message);
     toast.success("Продажа учтена"); onDone();
@@ -285,11 +293,21 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
         <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={product?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
       </div>
+      <div className="space-y-2">
+        <Label>Способ оплаты</Label>
+        <Select value={paymentSource} onValueChange={setPaymentSource}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {SHOP_PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
       <Button type="submit" className="w-full">Продать</Button>
     </form>
   );
 }
+
 
 function WriteoffForm({ product, onDone }: { product: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");

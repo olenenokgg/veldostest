@@ -689,7 +689,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [currentBikeId, setCurrentBikeId] = useState<string>(rental.bike_id ?? "");
   // contract / rental fields
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
-  const [date, setDate] = useState<string>(new Date(rental.start_date ?? Date.now()).toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(() => toLocalInput(new Date(rental.start_date ?? Date.now())));
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
@@ -988,7 +988,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
               <TabsContent value="data" className="space-y-3 mt-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
-                  <div><Label>Дата договора</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+                  <div><Label>Дата и время договора</Label><Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} /></div>
                   <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                   <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
                   <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
