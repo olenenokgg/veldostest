@@ -70,7 +70,7 @@ function BikesPage() {
             {currentLocation ? `Парк пункта «${currentLocation.name}»` : noLocations ? "Сначала добавьте пункт выдачи в разделе «Сотрудники»" : "Все пункты выбранного города"}
           </p>
         </div>
-        {isOwner && !noLocations && (
+        {canManageBikes && !noLocations && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Добавить</Button></DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
