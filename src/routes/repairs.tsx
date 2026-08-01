@@ -207,7 +207,7 @@ function RepairsPage() {
               <TableHead>Скидка</TableHead>
               <TableHead>Итого</TableHead>
               <TableHead>Оплата</TableHead>
-              {!(isMaster && !isOwner && !isManager) && <TableHead>Пункт</TableHead>}
+              {isOwner && <TableHead>Пункт</TableHead>}
               <TableHead>Мастер</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead className="sticky right-0 bg-background"></TableHead>
@@ -238,7 +238,7 @@ function RepairsPage() {
               }).map((r: any) => {
                 const locId = r.location_id ?? r.bike?.location_id ?? null;
                 const loc = locId ? locById.get(locId) : null;
-                const masterOnly = isMaster && !isOwner && !isManager;
+                const masterOnly = !isOwner;
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
