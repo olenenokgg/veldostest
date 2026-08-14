@@ -130,7 +130,7 @@ function ReportsPage() {
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
-      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
+      const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
       const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
         .select("id,quantity,unit_price,unit_cost,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
