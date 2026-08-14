@@ -376,9 +376,9 @@ function ReportsPage() {
               body: [
                 [sectionHeader("Залог (не учитывается в прибыли)"), {}],
                 row("Действующий залог (текущие договоры)", fmtMoney(data.activeDepositTotal), true),
-                row("Завершённые: Внесено", fmtMoney(data.depositIn)),
-                row("Завершённые: Возвращено", fmtMoney(data.depositOut)),
-                row("Завершённые: Удержано", fmtMoney(data.depositWithheld), true),
+                row("Внесено за период", fmtMoney(data.depositIn)),
+                row("Возвращено за период", fmtMoney(data.depositOut)),
+                row("Удержано за период", fmtMoney(data.depositWithheld), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -718,9 +718,9 @@ function ReportsPage() {
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
             <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
             <div className="text-xs text-muted-foreground pt-2">По завершённым арендам за период:</div>
-            <Line label="Внесено" value={fmtMoney(data.depositIn)} />
-            <Line label="Возвращено" value={fmtMoney(data.depositOut)} />
-            <Line label="Удержано" value={fmtMoney(data.depositWithheld)} bold />
+            <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
+            <Line label="Возвращено за период" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
           <BlockCard title="Продажи">
