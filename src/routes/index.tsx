@@ -16,6 +16,7 @@ import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCa
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
 import { toast } from "sonner";
+import { paymentCommission } from "@/lib/finance";
 
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про" },
@@ -68,7 +69,7 @@ function Dashboard() {
           .select("amount_paid,deposit_returned,damage_charge,other_charge,payment_source,created_at,bike:bikes(location_id)")
           .gte("created_at", start30),
         supabase.from("product_sales")
-          .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
+          .select("total,quantity,unit_price,unit_cost,payment_source,created_at,product:products(location_id,cost)")
           .gte("created_at", start30),
         supabase.from("repairs")
           .select("parts_cost,labor_cost,master_id,parts_qty,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
@@ -99,8 +100,9 @@ function Dashboard() {
 
       const sales30 = sales.reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
       const salesProfit = sales.reduce((s: number, r: any) => {
-        const cost = Number(r.product?.cost ?? 0) * Number(r.quantity ?? 0);
-        return s + (Number(r.total ?? 0) - cost);
+        const cost = Number(r.unit_cost ?? r.product?.cost ?? 0) * Number(r.quantity ?? 0);
+        const gross = Number(r.total ?? 0);
+        return s + (gross - cost - paymentCommission(r.payment_source, gross));
       }, 0);
 
       // Repair profit = parts margin + labor margin (after master percent)
@@ -119,16 +121,11 @@ function Dashboard() {
       }, 0);
 
       // Комиссии: Яндекс.Про — 5%, QR — 0.8%
-      const commissionAmount = (src: string | null | undefined, amount: number) => {
-        if (src === "yandex_pro") return amount * 0.05;
-        if (src === "qr") return amount * 0.008;
-        return 0;
-      };
       const rentalsCommission = rentals.reduce(
-        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.amount_paid ?? 0)), 0,
+        (s: number, r: any) => s + paymentCommission(r.payment_source, Number(r.amount_paid ?? 0)), 0,
       );
       const repairsCommission = repairs.reduce(
-        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)), 0,
+        (s: number, r: any) => s + (r.payment_source === "qr" ? paymentCommission("qr", Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)) : 0), 0,
       );
       const rentalsNet30 = rentals30 - rentalsCommission;
       const repairsProfit = repairsProfitRaw - repairsCommission;
