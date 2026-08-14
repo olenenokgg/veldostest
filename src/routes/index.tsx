@@ -16,7 +16,6 @@ import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCa
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
 import { toast } from "sonner";
-import { paymentCommission } from "@/lib/finance";
 
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про" },
@@ -64,12 +63,12 @@ function Dashboard() {
       const inScope = (lid: string | null | undefined) => !!lid && scopeSet.has(lid);
 
       // Pull all rentals for last 30 days, sales for 30 days, repairs completed in 30 days, then filter client-side by scope
-      const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ] = await Promise.all([
+      const [rentals30q, sales30q, repairs30q, activeRentalsQ, lowStockQ, upcomingQ, bikeSales30q] = await Promise.all([
         supabase.from("rentals")
           .select("amount_paid,deposit_returned,damage_charge,other_charge,payment_source,created_at,bike:bikes(location_id)")
           .gte("created_at", start30),
         supabase.from("product_sales")
-          .select("total,quantity,unit_price,unit_cost,payment_source,created_at,product:products(location_id,cost)")
+          .select("total,quantity,unit_price,payment_source,created_at,product:products(location_id,cost)")
           .gte("created_at", start30),
         supabase.from("repairs")
           .select("parts_cost,labor_cost,master_id,parts_qty,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
@@ -80,6 +79,9 @@ function Dashboard() {
         supabase.from("rentals")
           .select("id,bike_id,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes(model,location_id),customer:customers(full_name,phone)")
           .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(1000),
+        supabase.from("sale_bike_sales")
+          .select("total,quantity,unit_price,payment_source,created_at,sale_bike:sale_bikes(location_id,cost)")
+          .gte("created_at", start30),
       ]);
 
       const rentals = (rentals30q.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
@@ -88,6 +90,7 @@ function Dashboard() {
       const activeRentals = (activeRentalsQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
       const lowStock = (lowStockQ.data ?? []).filter((p: any) => inScope(p.location_id));
       const upcoming = (upcomingQ.data ?? []).filter((r: any) => inScope(r.bike?.location_id));
+      const bikeSales = (bikeSales30q.data ?? []).filter((s: any) => inScope(s.sale_bike?.location_id));
 
       const sumBy = (rows: any[], key: string, since?: string) =>
         rows.filter((r) => !since || r.created_at >= since).reduce((s, r) => s + Number(r[key] ?? 0), 0);
@@ -98,12 +101,31 @@ function Dashboard() {
       const damages30 = rentals.reduce((s, r) => s + Number(r.damage_charge ?? 0), 0);
       const other30 = rentals.reduce((s, r) => s + Number(r.other_charge ?? 0), 0);
 
+      // Комиссии: Яндекс.Про — 5%, QR — 0.8%
+      const commissionAmount = (src: string | null | undefined, amount: number) => {
+        if (src === "yandex_pro") return amount * 0.05;
+        if (src === "qr") return amount * 0.008;
+        return 0;
+      };
+
+      const rentalsCommission = rentals.reduce(
+        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.amount_paid ?? 0)), 0,
+      );
+      const rentalsNet30 = rentals30 - rentalsCommission;
+
       const sales30 = sales.reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
+      const salesCommission = sales.reduce((s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.total ?? 0)), 0);
       const salesProfit = sales.reduce((s: number, r: any) => {
-        const cost = Number(r.unit_cost ?? r.product?.cost ?? 0) * Number(r.quantity ?? 0);
-        const gross = Number(r.total ?? 0);
-        return s + (gross - cost - paymentCommission(r.payment_source, gross));
-      }, 0);
+        const cost = Number(r.product?.cost ?? 0) * Number(r.quantity ?? 0);
+        return s + (Number(r.total ?? 0) - cost);
+      }, 0) - salesCommission;
+
+      const bikeSales30 = bikeSales.reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
+      const bikeSalesCommission = bikeSales.reduce((s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.total ?? 0)), 0);
+      const bikeSalesProfit = bikeSales.reduce((s: number, r: any) => {
+        const cost = Number(r.sale_bike?.cost ?? 0) * Number(r.quantity ?? 0);
+        return s + (Number(r.total ?? 0) - cost);
+      }, 0) - bikeSalesCommission;
 
       // Repair profit = parts margin + labor margin (after master percent)
       const masterIds = Array.from(new Set(repairs.map((r: any) => r.master_id).filter(Boolean)));
@@ -119,19 +141,13 @@ function Dashboard() {
         const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
         return s + partsMargin + laborMargin;
       }, 0);
-
-      // Комиссии: Яндекс.Про — 5%, QR — 0.8%
-      const rentalsCommission = rentals.reduce(
-        (s: number, r: any) => s + paymentCommission(r.payment_source, Number(r.amount_paid ?? 0)), 0,
-      );
       const repairsCommission = repairs.reduce(
-        (s: number, r: any) => s + (r.payment_source === "qr" ? paymentCommission("qr", Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)) : 0), 0,
+        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)), 0,
       );
-      const rentalsNet30 = rentals30 - rentalsCommission;
       const repairsProfit = repairsProfitRaw - repairsCommission;
 
-      const turnover30 = rentals30 + sales30 + repairsRevenue + damages30 + other30;
-      const totalProfit30 = rentalsNet30 + damages30 + other30 + salesProfit + repairsProfit;
+      const turnover30 = rentals30 + sales30 + bikeSales30 + repairsRevenue + damages30 + other30;
+      const totalProfit30 = rentalsNet30 + damages30 + other30 + salesProfit + repairsProfit + bikeSalesProfit;
 
       return {
         rentalsToday, rentals7, rentals30, damages30,
@@ -339,31 +355,25 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
     }).eq("id", rental.id);
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(`Продлено на ${days} дн.`);
-    onDone();
+    toast.success("Продлено"); onDone();
   };
 
   return (
-    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Продление аренды</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="text-sm text-muted-foreground">Текущий возврат до: {fmtDateTime(rental.end_date)}</div>
-          <div className="space-y-2"><Label>Количество дней</Label><Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
+        <div className="space-y-4 py-2">
+          <div className="space-y-2"><Label>На сколько дней</Label><Input type="number" value={days} onChange={(e) => setDays(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
           <div className="space-y-2">
             <Label>Способ оплаты</Label>
             <Select value={payment} onValueChange={setPayment}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAYMENT_SOURCES.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                ))}
-              </SelectContent>
+              <SelectContent>{PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, причина продления…" /></div>
-          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
+          <div className="space-y-2"><Label>Заметка</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Причина продления..." /></div>
+          <Button className="w-full" onClick={submit} disabled={busy}>{busy ? "..." : "Сохранить"}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -371,151 +381,31 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
 }
 
 function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
-  const [depositReturned, setDepositReturned] = useState("");
+  const [returned, setReturned] = useState("0");
   const [damage, setDamage] = useState("0");
-  const [otherCharge, setOtherCharge] = useState("0");
-  const [sendToRepair, setSendToRepair] = useState(false);
-  const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
-  }, [rental]);
+  useEffect(() => { if (rental) setReturned(String(rental.deposit ?? 0)); }, [rental]);
   if (!rental) return null;
-
-
   const submit = async () => {
     setBusy(true);
-    const returnedAt = new Date();
-    const depositRetNum = Number(depositReturned) || 0;
-    const damageNum = Number(damage) || 0;
-    const otherNum = Number(otherCharge) || 0;
-    try {
-      const { data: full } = await supabase
-        .from("rentals")
-        .select("*, bike:bikes(*), customer:customers(*)")
-        .eq("id", rental.id).maybeSingle();
-      if (full) {
-        const battIds: string[] = Array.isArray((full as any).battery_ids) ? (full as any).battery_ids : [];
-        let battNumbers: string[] = [];
-        if (battIds.length) {
-          const { data: batts } = await supabase.from("batteries").select("id,number").in("id", battIds);
-          battNumbers = (batts ?? []).map((b: any) => b.number).filter(Boolean);
-        }
-        const ov = ((full as any).document_overrides ?? {}) as any;
-        const { buildReturnActPdfBlob } = await import("@/lib/contract-pdf");
-        const startDate = (full as any).start_date ? new Date((full as any).start_date) : new Date((full as any).created_at);
-        const endDate = (full as any).end_date ? new Date((full as any).end_date) : returnedAt;
-        const periodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
-        const contractData = {
-          contractNumber: (full as any).contract_number || "—",
-          date: startDate,
-          city: "Москва",
-          customer: {
-            full_name: full.customer?.full_name || "—",
-            birth_date: full.customer?.birth_date ?? null,
-            passport_type: full.customer?.passport_type ?? "Паспорт РФ",
-            passport_series_number: full.customer?.passport_series_number ?? null,
-            passport_issued_by: full.customer?.passport_issued_by ?? null,
-            passport_issued_date: full.customer?.passport_issued_date ?? null,
-            registration_address: full.customer?.registration_address ?? null,
-            actual_address: full.customer?.actual_address ?? null,
-            phone: full.customer?.phone ?? null,
-            additional_phone: full.customer?.additional_phone ?? null,
-            additional_phone_owner: (full.customer as any)?.additional_phone_owner ?? null,
-          },
-          bike: {
-            model: full.bike?.model || "—",
-            serial_number: full.bike?.serial_number ?? null,
-            frame_number: full.bike?.frame_number ?? null,
-            motor_number: full.bike?.motor_number ?? null,
-            color: full.bike?.color ?? null,
-            estimated_value: full.bike?.estimated_value ?? null,
-            battery_count: ov.bikeBatteryCount ?? battNumbers.length ?? 0,
-            battery_type: ov.bikeBatteryType ?? "60V21Ah",
-            battery_numbers: ov.bikeBatteryNumbers ?? battNumbers,
-          },
-          periodDays, startDate, endDate,
-          amount: Number((full as any).amount_paid ?? 0),
-          deposit: Number((full as any).deposit ?? 0),
-        };
-        const actBlob = await buildReturnActPdfBlob(contractData, {
-          returnDate: returnedAt,
-          depositReturned: depositRetNum,
-          damageCharge: damageNum,
-          otherCharge: otherNum,
-          notes: (full as any).notes ?? null,
-        }, ov);
-        const stamp = Date.now();
-        const safeNumber = String(contractData.contractNumber).replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_");
-        const actPath = `rentals/${rental.id}/return-act-${stamp}.pdf`;
-        const up = await supabase.storage.from("rental-docs").upload(actPath, actBlob, { contentType: "application/pdf", upsert: true });
-        if (!up.error) {
-          const docs = Array.isArray((full as any).documents) ? (full as any).documents : [];
-          const filtered = docs.filter((d: any) => !/\/return-act-\d+\.pdf$/.test(d.path));
-          const nextDocs = [...filtered, { name: `Акт_возврата_${safeNumber}.pdf`, path: actPath }];
-          await supabase.from("rentals").update({ documents: nextDocs as any }).eq("id", rental.id);
-        }
-      }
-    } catch (err) {
-      console.error("return act pdf failed", err);
-    }
     const { error } = await supabase.from("rentals").update({
-      status: "returned",
-      returned_at: returnedAt.toISOString(),
-      archived: true,
-      deposit_returned: depositRetNum,
-      damage_charge: damageNum,
-      other_charge: otherNum,
+      status: "returned", returned_at: new Date().toISOString(),
+      deposit_returned: Number(returned) || 0,
+      damage_charge: Number(damage) || 0,
     }).eq("id", rental.id);
-    if (error) { setBusy(false); return toast.error(error.message); }
-    if (sendToRepair) {
-      await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
-    } else {
-      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
-    }
-
-    {
-      const { data: rr } = await supabase.from("rentals").select("battery_ids").eq("id", rental.id).maybeSingle();
-      const battIds: string[] = Array.isArray((rr as any)?.battery_ids) ? (rr as any).battery_ids : [];
-      if (battIds.length) {
-        await (supabase as any).from("batteries").update({ status: "available" }).in("id", battIds);
-      }
-    }
+    await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
     setBusy(false);
-    toast.success("Возврат оформлен, акт сохранён в документы");
-    onDone();
+    if (error) return toast.error(error.message);
+    toast.success("Возвращено"); onDone();
   };
-
-
   return (
-    <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Оформить возврат</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="text-sm text-muted-foreground">Залог по договору: <b>{fmtMoney(rental.deposit)}</b></div>
-          <div className="space-y-2"><Label>Сколько возвращаем клиенту, ₽</Label><Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Удержание за поломки, ₽</Label><Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Прочие расходы, ₽ (если залога не хватило)</Label><Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} /></div>
-          <div className="rounded-md border p-3 space-y-2">
-            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-              <input type="checkbox" checked={sendToRepair} onChange={(e) => setSendToRepair(e.target.checked)} />
-              Отправить велосипед в ремонт
-            </label>
-            <p className="text-xs text-muted-foreground">
-              {sendToRepair ? "Велосипед пойдёт в очередь ремонта, заявка создастся автоматически." : "Иначе велосипед сразу станет доступен к сдаче."}
-            </p>
-            {sendToRepair && (
-              <Textarea
-                value={repairNote}
-                onChange={(e) => setRepairNote(e.target.value)}
-                rows={2}
-                placeholder="Что нужно сделать (например: заменить тормозные колодки)"
-              />
-            )}
-          </div>
-          <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Подтвердить возврат"}</Button>
-
+        <DialogHeader><DialogTitle>Завершение аренды</DialogTitle></DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-2"><Label>Возврат залога, ₽ (из {fmtMoney(rental.deposit)})</Label><Input type="number" value={returned} onChange={(e) => setReturned(e.target.value)} /></div>
+          <div className="space-y-2"><Label>Удержано за ущерб, ₽</Label><Input type="number" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
+          <Button className="w-full" onClick={submit} disabled={busy}>{busy ? "..." : "Завершить"}</Button>
         </div>
       </DialogContent>
     </Dialog>
