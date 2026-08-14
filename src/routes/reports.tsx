@@ -225,7 +225,7 @@ function ReportsPage() {
         if (!perProduct[name]) perProduct[name] = { name, qty: 0, revenue: 0, cost: 0 };
         perProduct[name].qty += Number(s.quantity || 0);
         perProduct[name].revenue += Number(s.total || 0);
-        perProduct[name].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
+        perProduct[name].cost += unitCostOf(s) * Number(s.quantity || 0);
       }
 
       // Stock blocks
@@ -242,7 +242,7 @@ function ReportsPage() {
       const bikeSaleRows = (bikeSales.data ?? []) as any[];
       const bikeSaleItems = bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
       const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
-      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0), 0);
+      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const bikeSaleProfit = bikeSaleTotal - bikeSaleCost;
       const perBikeSaleMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const r of bikeSaleRows) {
@@ -250,7 +250,7 @@ function ReportsPage() {
         if (!perBikeSaleMap[name]) perBikeSaleMap[name] = { name, qty: 0, revenue: 0, cost: 0 };
         perBikeSaleMap[name].qty += Number(r.quantity || 0);
         perBikeSaleMap[name].revenue += Number(r.total || 0);
-        perBikeSaleMap[name].cost += Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0);
+        perBikeSaleMap[name].cost += unitCostOf(r) * Number(r.quantity || 0);
       }
 
       const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
