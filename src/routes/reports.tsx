@@ -99,6 +99,8 @@ function ReportsPage() {
             rentalsYandexCommission: 0, rentalsQrCommission: 0,
             repairsYandexCommission: 0, repairsQrCommission: 0,
             salesYandexCommission: 0, salesQrCommission: 0,
+            rentalsYandexGross: 0, rentalsQrGross: 0, repairsQrGross: 0,
+            salesYandexGross: 0, salesQrGross: 0,
             rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
@@ -165,12 +167,12 @@ function ReportsPage() {
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
-      const salesYandexCommission = salesRows.reduce(
-        (sum: number, sale: any) => sum + (sale.payment_source === "yandex_pro" ? paymentCommission("yandex_pro", Number(sale.total || 0)) : 0), 0,
-      );
-      const salesQrCommission = salesRows.reduce(
-        (sum: number, sale: any) => sum + (sale.payment_source === "qr" ? paymentCommission("qr", Number(sale.total || 0)) : 0), 0,
-      );
+      const salesByPS = (src: string) =>
+        salesRows.reduce((sum: number, sale: any) => sum + (sale.payment_source === src ? Number(sale.total || 0) : 0), 0);
+      const salesYandexGross = salesByPS("yandex_pro");
+      const salesQrGross = salesByPS("qr");
+      const salesYandexCommission = paymentCommission("yandex_pro", salesYandexGross);
+      const salesQrCommission = paymentCommission("qr", salesQrGross);
       const salesProfit = salesTotal - salesCost - salesYandexCommission - salesQrCommission;
 
       const rentalsRows = rentals.data ?? [];
@@ -208,12 +210,15 @@ function ReportsPage() {
         repairsRows.reduce((s: number, r: any) =>
           s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
 
-      const rentalsYandexCommission = paymentCommission("yandex_pro", rentalsByPS("yandex_pro"));
-      const rentalsQrCommission = paymentCommission("qr", rentalsByPS("qr"));
+      const rentalsYandexGross = rentalsByPS("yandex_pro");
+      const rentalsQrGross = rentalsByPS("qr");
+      const repairsQrGross = repairsByPS("qr");
+      const rentalsYandexCommission = paymentCommission("yandex_pro", rentalsYandexGross);
+      const rentalsQrCommission = paymentCommission("qr", rentalsQrGross);
       // В ремонтах Яндекс.Про больше не используется. Старые записи не должны
       // создавать скрытую комиссию; для ремонтов применяется только QR 0,8%.
       const repairsYandexCommission = 0;
-      const repairsQrCommission = paymentCommission("qr", repairsByPS("qr"));
+      const repairsQrCommission = paymentCommission("qr", repairsQrGross);
       const yandexCommission = rentalsYandexCommission + salesYandexCommission;
       const qrCommission = rentalsQrCommission + repairsQrCommission + salesQrCommission;
 
@@ -221,8 +226,6 @@ function ReportsPage() {
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts - repairsQrCommission;
 
       // Income by payment method (rentals + repairs)
-      const salesByPS = (src: string) =>
-        salesRows.reduce((sum: number, sale: any) => sum + (sale.payment_source === src ? Number(sale.total || 0) : 0), 0);
       const incomeQR = rentalsByPS("qr") + repairsByPS("qr") + salesByPS("qr");
       const incomeCash = rentalsByPS("cash") + repairsByPS("cash") + salesByPS("cash");
       const incomeYandex = rentalsByPS("yandex_pro") + salesByPS("yandex_pro");
@@ -270,6 +273,8 @@ function ReportsPage() {
         rentalsYandexCommission, rentalsQrCommission,
         repairsYandexCommission, repairsQrCommission,
         salesYandexCommission, salesQrCommission,
+        rentalsYandexGross, rentalsQrGross, repairsQrGross,
+        salesYandexGross, salesQrGross,
         rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
@@ -368,8 +373,8 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
-                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
-                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
+                row(`Комиссия Яндекс.Про (5% от ${fmtMoney(data.rentalsYandexGross)})`, "− " + fmtMoney(data.rentalsYandexCommission)),
+                row(`Комиссия QR (0.8% от ${fmtMoney(data.rentalsQrGross)})`, "− " + fmtMoney(data.rentalsQrCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
                 row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
@@ -402,8 +407,8 @@ function ReportsPage() {
                 row("Количество продаж", String(data.salesCount)),
                 row("Выручка с продаж", fmtMoney(data.salesTotal)),
                 row("Себестоимость проданного", fmtMoney(data.salesCost)),
-                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.salesYandexCommission)),
-                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.salesQrCommission)),
+                row(`Комиссия Яндекс.Про (5% от ${fmtMoney(data.salesYandexGross)})`, "− " + fmtMoney(data.salesYandexCommission)),
+                row(`Комиссия QR (0.8% от ${fmtMoney(data.salesQrGross)})`, "− " + fmtMoney(data.salesQrCommission)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
               ],
             },
@@ -449,7 +454,7 @@ function ReportsPage() {
                 row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
-                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
+                row(`Комиссия QR (0.8% от ${fmtMoney(data.repairsQrGross)})`, "− " + fmtMoney(data.repairsQrCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
               ],
             },
@@ -718,8 +723,8 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary">
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
+            <Line label={`Комиссия Яндекс.Про (5% от ${fmtMoney(data.rentalsYandexGross)})`} value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label={`Комиссия QR (0.8% от ${fmtMoney(data.rentalsQrGross)})`} value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
@@ -739,8 +744,8 @@ function ReportsPage() {
             <Line label="Количество продаж" value={String(data.salesCount)} />
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
             <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.salesYandexCommission)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.salesQrCommission)} muted />
+            <Line label={`Комиссия Яндекс.Про (5% от ${fmtMoney(data.salesYandexGross)})`} value={"− " + fmtMoney(data.salesYandexCommission)} muted />
+            <Line label={`Комиссия QR (0.8% от ${fmtMoney(data.salesQrGross)})`} value={"− " + fmtMoney(data.salesQrCommission)} muted />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
           </BlockCard>
 
@@ -775,7 +780,7 @@ function ReportsPage() {
             <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
+            <Line label={`Комиссия QR (0.8% от ${fmtMoney(data.repairsQrGross)})`} value={"− " + fmtMoney(data.repairsQrCommission)} muted />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
