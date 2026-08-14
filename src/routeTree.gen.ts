@@ -17,6 +17,7 @@ import { Route as RentalsRouteImport } from './routes/rentals'
 import { Route as ReceivingRouteImport } from './routes/receiving'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MyBookingsRouteImport } from './routes/my-bookings'
+import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as BookingsRouteImport } from './routes/bookings'
@@ -69,6 +70,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const MyBookingsRoute = MyBookingsRouteImport.update({
   id: '/my-bookings',
   path: '/my-bookings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExpensesRoute = ExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomersRoute = CustomersRouteImport.update({
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
+  '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/receiving': typeof ReceivingRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
+  '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/receiving': typeof ReceivingRoute
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
   '/customers': typeof CustomersRoute
+  '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
   '/profile': typeof ProfileRoute
   '/receiving': typeof ReceivingRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
+    | '/expenses'
     | '/my-bookings'
     | '/profile'
     | '/receiving'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
+    | '/expenses'
     | '/my-bookings'
     | '/profile'
     | '/receiving'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/bookings'
     | '/catalog'
     | '/customers'
+    | '/expenses'
     | '/my-bookings'
     | '/profile'
     | '/receiving'
@@ -291,6 +303,7 @@ export interface RootRouteChildren {
   BookingsRoute: typeof BookingsRoute
   CatalogRoute: typeof CatalogRoute
   CustomersRoute: typeof CustomersRoute
+  ExpensesRoute: typeof ExpensesRoute
   MyBookingsRoute: typeof MyBookingsRoute
   ProfileRoute: typeof ProfileRoute
   ReceivingRoute: typeof ReceivingRoute
@@ -359,6 +372,13 @@ declare module '@tanstack/react-router' {
       path: '/my-bookings'
       fullPath: '/my-bookings'
       preLoaderRoute: typeof MyBookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/expenses': {
+      id: '/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof ExpensesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/customers': {
@@ -467,6 +487,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingsRoute: BookingsRoute,
   CatalogRoute: CatalogRoute,
   CustomersRoute: CustomersRoute,
+  ExpensesRoute: ExpensesRoute,
   MyBookingsRoute: MyBookingsRoute,
   ProfileRoute: ProfileRoute,
   ReceivingRoute: ReceivingRoute,

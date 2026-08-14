@@ -42,6 +42,7 @@ const items = [
   { to: "/bike-sales", label: "Продажа велосипедов", icon: Tag, roles: ["owner", "manager"] },
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
+  { to: "/expenses", label: "Прочие расходы", icon: Wallet, roles: ["owner", "manager"] },
   { to: "/reports", label: "Отчёты", icon: FileText, roles: ["owner"] },
 
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
