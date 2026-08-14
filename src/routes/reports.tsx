@@ -717,7 +717,7 @@ function ReportsPage() {
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
             <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
-            <div className="text-xs text-muted-foreground pt-2">По завершённым арендам за период:</div>
+            <div className="text-xs text-muted-foreground pt-2">Внесено — по договорам периода, возвраты — по дате закрытия:</div>
             <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
             <Line label="Возвращено за период" value={fmtMoney(data.depositOut)} />
             <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
