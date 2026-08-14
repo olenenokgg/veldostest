@@ -142,6 +142,7 @@ function ReportsPage() {
       }
       if (bikeIds !== null) {
         rentalsQ.in("bike_id", bikeIds);
+        returnedQ.in("bike_id", bikeIds);
         repairsQ.in("bike_id", bikeIds);
       }
       if (saleBikeIds !== null) {
@@ -149,15 +150,19 @@ function ReportsPage() {
       }
 
       // Active deposit (separate, no period filter)
-      const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
+      const activeDepQ = supabase.from("rentals").select("deposit,bike_id")
+        .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
+
+      const unitCostOf = (r: any) =>
+        r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
-      const salesCost = salesRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.quantity || 0), 0);
+      const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const salesProfit = salesTotal - salesCost;
 
       const rentalsRows = rentals.data ?? [];
@@ -165,12 +170,15 @@ function ReportsPage() {
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
       const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
-      // Deposits: only for completed (returned) rentals in period
-      const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
-      const depositIn = completedRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
-      const depositOut = completedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
-      const depositWithheld = depositIn - depositOut;
+      // Залоги: внесено — по договорам, созданным в периоде;
+      // возвращено/удержано — по договорам, закрытым в периоде
+      const returnedRows = (returnedRes.data ?? []) as any[];
+      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = returnedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+      const depositWithheld = returnedRows.reduce(
+        (s, r: any) => s + (Number(r.deposit || 0) - Number(r.deposit_returned || 0)), 0);
       const activeDepositTotal = (activeDep.data ?? []).reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+
 
       const repairsRows = (repairs.data ?? []) as any[];
       const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
