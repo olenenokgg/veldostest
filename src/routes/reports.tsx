@@ -116,19 +116,25 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
         .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
+      // Возвраты залога — по дате возврата, а не по дате создания договора
+      const returnedQ = supabase.from("rentals")
+        .select("id,deposit,deposit_returned,returned_at,bike_id")
+        .not("returned_at", "is", null)
+        .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
       const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
-        .select("id,quantity,unit_price,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
+
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -136,6 +142,7 @@ function ReportsPage() {
       }
       if (bikeIds !== null) {
         rentalsQ.in("bike_id", bikeIds);
+        returnedQ.in("bike_id", bikeIds);
         repairsQ.in("bike_id", bikeIds);
       }
       if (saleBikeIds !== null) {
@@ -143,15 +150,19 @@ function ReportsPage() {
       }
 
       // Active deposit (separate, no period filter)
-      const activeDepQ = supabase.from("rentals").select("deposit,bike_id").eq("status", "active").eq("archived", false);
+      const activeDepQ = supabase.from("rentals").select("deposit,bike_id")
+        .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
+
+      const unitCostOf = (r: any) =>
+        r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
-      const salesCost = salesRows.reduce((s, r: any) => s + Number(r.product?.cost || 0) * Number(r.quantity || 0), 0);
+      const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const salesProfit = salesTotal - salesCost;
 
       const rentalsRows = rentals.data ?? [];
@@ -159,12 +170,15 @@ function ReportsPage() {
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
       const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
-      // Deposits: only for completed (returned) rentals in period
-      const completedRows = rentalsRows.filter((r: any) => r.status === "returned");
-      const depositIn = completedRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
-      const depositOut = completedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
-      const depositWithheld = depositIn - depositOut;
+      // Залоги: внесено — по договорам, созданным в периоде;
+      // возвращено/удержано — по договорам, закрытым в периоде
+      const returnedRows = (returnedRes.data ?? []) as any[];
+      const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+      const depositOut = returnedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
+      const depositWithheld = returnedRows.reduce(
+        (s, r: any) => s + (Number(r.deposit || 0) - Number(r.deposit_returned || 0)), 0);
       const activeDepositTotal = (activeDep.data ?? []).reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+
 
       const repairsRows = (repairs.data ?? []) as any[];
       const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
@@ -211,7 +225,7 @@ function ReportsPage() {
         if (!perProduct[name]) perProduct[name] = { name, qty: 0, revenue: 0, cost: 0 };
         perProduct[name].qty += Number(s.quantity || 0);
         perProduct[name].revenue += Number(s.total || 0);
-        perProduct[name].cost += Number(s.product?.cost || 0) * Number(s.quantity || 0);
+        perProduct[name].cost += unitCostOf(s) * Number(s.quantity || 0);
       }
 
       // Stock blocks
@@ -228,7 +242,7 @@ function ReportsPage() {
       const bikeSaleRows = (bikeSales.data ?? []) as any[];
       const bikeSaleItems = bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
       const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
-      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0), 0);
+      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const bikeSaleProfit = bikeSaleTotal - bikeSaleCost;
       const perBikeSaleMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const r of bikeSaleRows) {
@@ -236,7 +250,7 @@ function ReportsPage() {
         if (!perBikeSaleMap[name]) perBikeSaleMap[name] = { name, qty: 0, revenue: 0, cost: 0 };
         perBikeSaleMap[name].qty += Number(r.quantity || 0);
         perBikeSaleMap[name].revenue += Number(r.total || 0);
-        perBikeSaleMap[name].cost += Number(r.sale_bike?.cost || 0) * Number(r.quantity || 0);
+        perBikeSaleMap[name].cost += unitCostOf(r) * Number(r.quantity || 0);
       }
 
       const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
@@ -362,9 +376,9 @@ function ReportsPage() {
               body: [
                 [sectionHeader("Залог (не учитывается в прибыли)"), {}],
                 row("Действующий залог (текущие договоры)", fmtMoney(data.activeDepositTotal), true),
-                row("Завершённые: Внесено", fmtMoney(data.depositIn)),
-                row("Завершённые: Возвращено", fmtMoney(data.depositOut)),
-                row("Завершённые: Удержано", fmtMoney(data.depositWithheld), true),
+                row("Внесено за период", fmtMoney(data.depositIn)),
+                row("Возвращено за период", fmtMoney(data.depositOut)),
+                row("Удержано за период", fmtMoney(data.depositWithheld), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -703,10 +717,10 @@ function ReportsPage() {
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
             <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
-            <div className="text-xs text-muted-foreground pt-2">По завершённым арендам за период:</div>
-            <Line label="Внесено" value={fmtMoney(data.depositIn)} />
-            <Line label="Возвращено" value={fmtMoney(data.depositOut)} />
-            <Line label="Удержано" value={fmtMoney(data.depositWithheld)} bold />
+            <div className="text-xs text-muted-foreground pt-2">Внесено — по договорам периода, возвраты — по дате закрытия:</div>
+            <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
+            <Line label="Возвращено за период" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
           <BlockCard title="Продажи">
