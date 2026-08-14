@@ -101,6 +101,7 @@ function ReportsPage() {
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
             totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
+            expensesTotal: 0, expensesCount: 0, perExpense: [],
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
             bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
           };
@@ -131,6 +132,9 @@ function ReportsPage() {
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
+      const expensesQ = (supabase.from("expenses") as any)
+        .select("id,amount,category,note,spent_at,location_id")
+        .gte("spent_at", fromIso).lte("spent_at", toIso);
       const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
         .select("id,quantity,unit_price,unit_cost,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
@@ -148,13 +152,16 @@ function ReportsPage() {
       if (saleBikeIds !== null) {
         bikeSalesQ.in("sale_bike_id", saleBikeIds);
       }
+      if (locFilter !== null) {
+        expensesQ.in("location_id", locFilter);
+      }
 
       // Active deposit (separate, no period filter)
       const activeDepQ = supabase.from("rentals").select("deposit,bike_id")
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ]);
 
       const unitCostOf = (r: any) =>
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
@@ -257,7 +264,17 @@ function ReportsPage() {
         perBikeSaleMap[name].cost += unitCostOf(r) * Number(r.quantity || 0);
       }
 
-      const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
+      // Прочие расходы (касса)
+      const expenseRows = (expensesRes.data ?? []) as any[];
+      const expensesTotal = expenseRows.reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
+      const perExpenseMap: Record<string, { name: string; amount: number }> = {};
+      for (const e of expenseRows) {
+        const name = e.category?.trim() || "Без категории";
+        if (!perExpenseMap[name]) perExpenseMap[name] = { name, amount: 0 };
+        perExpenseMap[name].amount += Number(e.amount || 0);
+      }
+
+      const totalProfit = -expensesTotal + salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
 
       return {
         itemsSold, salesTotal, salesCost, salesProfit,
@@ -269,6 +286,7 @@ function ReportsPage() {
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
         totalProfit, incomeQR, incomeCash, incomeYandex,
+        expensesTotal, expensesCount: expenseRows.length, perExpense: Object.values(perExpenseMap),
         perProduct: Object.values(perProduct),
         products: productsRows,
         salesCount: salesRows.length,
@@ -466,11 +484,25 @@ function ReportsPage() {
             table: {
               widths: ["*", "auto"],
               body: [
+                [sectionHeader("Прочие расходы (касса)"), {}],
+                row("Количество расходов", String(data.expensesCount)),
+                ...(data.perExpense as any[]).map((e) => row(e.name, fmtMoney(e.amount))),
+                row("Итого расходов", "− " + fmtMoney(data.expensesTotal), true),
+              ],
+            },
+            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
+          },
+
+          {
+            table: {
+              widths: ["*", "auto"],
+              body: [
                 [sectionHeader("Итого"), {}],
                 row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
+                row("Прочие расходы (касса)", "− " + fmtMoney(data.expensesTotal)),
                 row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
               ],
             },
@@ -776,11 +808,20 @@ function ReportsPage() {
             <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>
 
+          <BlockCard title="Прочие расходы" subtitle="траты из кассы">
+            <Line label="Количество расходов" value={String(data.expensesCount)} />
+            {(data.perExpense as any[]).map((e) => (
+              <Line key={e.name} label={e.name} value={fmtMoney(e.amount)} muted />
+            ))}
+            <Line label="Итого расходов" value={"− " + fmtMoney(data.expensesTotal)} bold />
+          </BlockCard>
+
           <BlockCard title="Итого" accent="success">
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с продажи велосипедов" value={fmtMoney(data.bikeSaleProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
+            <Line label="Прочие расходы" value={"− " + fmtMoney(data.expensesTotal)} muted />
             <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
           </BlockCard>
         </div>
