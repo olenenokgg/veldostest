@@ -56,6 +56,28 @@ function ExpensesPage() {
     },
   });
 
+  const creatorIds = useMemo(
+    () => Array.from(new Set((expenses ?? []).map((e: any) => e.created_by).filter(Boolean))) as string[],
+    [expenses],
+  );
+
+  const { data: creators } = useQuery({
+    queryKey: ["expense-creators", creatorIds.join(",")],
+    enabled: creatorIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", creatorIds);
+      if (error) throw error;
+      const map: Record<string, string> = {};
+      (data ?? []).forEach((p: any) => {
+        if (p.full_name) map[p.id] = p.full_name;
+      });
+      return map;
+    },
+  });
+
   const total = (expenses ?? []).reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
 
   const remove = async (id: string) => {
