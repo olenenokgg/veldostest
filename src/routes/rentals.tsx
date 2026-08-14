@@ -1,3 +1,4 @@
+import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -726,7 +727,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [estimatedValue, setEstimatedValue] = useState("0");
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
-  const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [bikeBrand, setBikeBrand] = useState<BikeBrand>("Wenbox");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
   const [notesEdit, setNotesEdit] = useState<string>(rental.notes ?? "");
   const [paymentSourceEdit, setPaymentSourceEdit] = useState<string>(rental.payment_source ?? "cash");
@@ -834,7 +835,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   }, [rental.id]);
 
   // when brand changes manually, reload pricing defaults if user hasn't customised
-  const reloadPricingForBrand = async (brand: "Wenbox" | "TRUCK+" | "H8" | "H10") => {
+  const reloadPricingForBrand = async (brand: BikeBrand) => {
     const mod = await import("@/lib/contract-pdf");
     setPricingOv(mod.defaultPricingForBrand(brand).map((p) => ({ label: p.label, price: String(p.price) })));
   };
@@ -1079,6 +1080,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                         <SelectItem value="TRUCK+">TRUCK+</SelectItem>
                         <SelectItem value="H8">H8</SelectItem>
                         <SelectItem value="H10">H10</SelectItem>
+<SelectItem value="Maikaolin R7">Maikaolin R7</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1316,7 +1318,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [notes, setNotes] = useState("");
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [busy, setBusy] = useState(false);
-  const [bikeBrand, setBikeBrand] = useState<"Wenbox" | "TRUCK+" | "H8" | "H10">("Wenbox");
+  const [bikeBrand, setBikeBrand] = useState<BikeBrand>("Wenbox");
   const [batteryCount, setBatteryCount] = useState("2");
   const [batteryType, setBatteryType] = useState<string>("60V21Ah");
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>([]);
@@ -1446,7 +1448,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     })();
   }, [bikeId, bikes]);
 
-  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: "Wenbox" | "TRUCK+" | "H8" | "H10", overrides?: any) => {
+  const generateAndAttachDocuments = async (rentalId: string, existingDocs: DocItem[], contractData: any, brand: BikeBrand, overrides?: any) => {
     const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
     const [contractBlob, handoverBlob, pricingBlob] = await Promise.all([
       buildContractPdfBlob(contractData, overrides),
@@ -1718,6 +1720,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
               <SelectItem value="TRUCK+">TRUCK+</SelectItem>
               <SelectItem value="H8">H8</SelectItem>
               <SelectItem value="H10">H10</SelectItem>
+<SelectItem value="Maikaolin R7">Maikaolin R7</SelectItem>
             </SelectContent>
           </Select>
         </div>

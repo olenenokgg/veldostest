@@ -460,11 +460,12 @@ export async function buildHandoverPdfBlob(d: ContractData, overrides?: Document
 
 // ===================== Приложение №2: Перечень повреждений =====================
 
-export type BikeBrand = "Wenbox" | "TRUCK+" | "H8" | "H10";
-export const BIKE_BRANDS: BikeBrand[] = ["Wenbox", "TRUCK+", "H8", "H10"];
+export type BikeBrand = "Wenbox" | "TRUCK+" | "H8" | "H10" | "Maikaolin R7";
+export const BIKE_BRANDS: BikeBrand[] = ["Wenbox", "TRUCK+", "H8", "H10", "Maikaolin R7"];
 
 export function detectBikeBrand(modelText?: string | null): BikeBrand {
   const s = String(modelText || "").toLowerCase();
+  if (s.includes("maikaolin") || s.includes("майкаолин")) return "Maikaolin R7";
   if (s.includes("h10") || s.includes("н10")) return "H10";
   if (s.includes("h8") || s.includes("н8")) return "H8";
   if (s.includes("truck")) return "TRUCK+";
@@ -610,8 +611,11 @@ const H10_PRICING: Array<[string, number | string]> = [
   ["Утеря / повреждение резиновой защиты багажника", 500],
 ];
 
+const DISPLAY_ROW: [string, number | string] = ["Замена / повреждение дисплея", 4500];
+
 function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
-  if (brand === "H10") return H10_PRICING;
+  // Maikaolin R7 использует тот же перечень повреждений, что и H10
+  if (brand === "H10" || brand === "Maikaolin R7") return [...H10_PRICING, DISPLAY_ROW];
   const forkPrice = brand === "H8" ? 5500 : 4500;
   const akbCase = brand === "H8" ? 6500 : 2500;
   const akbCover = brand === "H8" ? 1700 : 1000;
@@ -640,6 +644,7 @@ function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
   rows.push(...AKB_TAIL.slice(11));
   rows.push(["Утеря / повреждение передней корзинки", 2000]);
   rows.push(["Утеря / повреждение резиновой защиты багажника", 500]);
+  rows.push(DISPLAY_ROW);
   return rows;
 }
 
