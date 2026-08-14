@@ -1368,7 +1368,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         .neq("status", "paid_out");
       const blocked = new Set((openRepairs ?? []).map((r: any) => r.bike_id as string));
       // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
-      return (data ?? []).slice().sort((a: any, b: any) => {
+      return (data ?? []).filter((b: any) => !blocked.has(b.id)).slice().sort((a: any, b: any) => {
         const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
         if (m !== 0) return m;
         return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
