@@ -1,3 +1,4 @@
+import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -1079,6 +1080,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                         <SelectItem value="TRUCK+">TRUCK+</SelectItem>
                         <SelectItem value="H8">H8</SelectItem>
                         <SelectItem value="H10">H10</SelectItem>
+<SelectItem value="Maikaolin R7">Maikaolin R7</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1718,6 +1720,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
               <SelectItem value="TRUCK+">TRUCK+</SelectItem>
               <SelectItem value="H8">H8</SelectItem>
               <SelectItem value="H10">H10</SelectItem>
+<SelectItem value="Maikaolin R7">Maikaolin R7</SelectItem>
             </SelectContent>
           </Select>
         </div>
