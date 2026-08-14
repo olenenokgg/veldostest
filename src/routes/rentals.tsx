@@ -25,7 +25,7 @@ export const Route = createFileRoute("/rentals")({ component: () => <AppShell><R
 
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
-  { value: "qr", label: "QR" },
+  { value: "qr", label: "QR (−0.8%)" },
   { value: "cash", label: "Наличные" },
 ];
 
