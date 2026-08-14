@@ -249,6 +249,7 @@ function NewForm({ defaultLocationId, onDone }: { defaultLocationId: string | nu
 }
 
 function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
+  const [paymentSource, setPaymentSource] = useState("cash");
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(item?.price ?? ""));
   const submit = async (e: React.FormEvent) => {
@@ -265,6 +266,17 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
       <div className="text-sm text-muted-foreground">{item?.name} · остаток {item?.stock} шт.</div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={item?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
+      <div className="space-y-2">
+        <Label>Способ оплаты</Label>
+        <Select value={paymentSource} onValueChange={setPaymentSource}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="yandex_pro">Яндекс.Про (−5%)</SelectItem>
+            <SelectItem value="qr">QR (−0.8%)</SelectItem>
+            <SelectItem value="cash">Наличные</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
         <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
