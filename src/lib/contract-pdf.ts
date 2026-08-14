@@ -611,8 +611,11 @@ const H10_PRICING: Array<[string, number | string]> = [
   ["Утеря / повреждение резиновой защиты багажника", 500],
 ];
 
+const DISPLAY_ROW: [string, number | string] = ["Замена / повреждение дисплея", 4500];
+
 function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
-  if (brand === "H10") return H10_PRICING;
+  // Maikaolin R7 использует тот же перечень повреждений, что и H10
+  if (brand === "H10" || brand === "Maikaolin R7") return [...H10_PRICING, DISPLAY_ROW];
   const forkPrice = brand === "H8" ? 5500 : 4500;
   const akbCase = brand === "H8" ? 6500 : 2500;
   const akbCover = brand === "H8" ? 1700 : 1000;
