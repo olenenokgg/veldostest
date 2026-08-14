@@ -101,6 +101,33 @@ function CityLocationSwitcher() {
   );
 }
 
+function CurrentUserBadge() {
+  const { user, roles } = useAuth();
+  const [name, setName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+      if (!cancelled) setName(data?.full_name ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  if (!user) return null;
+  const roleLabel = roles
+    .map((r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" })[r])
+    .join(", ");
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <UserCircle className="h-4 w-4 text-muted-foreground" />
+      <span className="font-medium">{name || user.email}</span>
+      {roleLabel && <span className="text-xs text-muted-foreground">{roleLabel}</span>}
+    </div>
+  );
+}
+
 function AppShellInner({ children }: { children: ReactNode }) {
   const { user, loading, rolesLoading, roles, signOut } = useAuth();
   const [authTimedOut, setAuthTimedOut] = useState(false);
