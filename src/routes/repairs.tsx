@@ -567,6 +567,11 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickedLocationId) { toast.error("Выберите пункт"); return; }
+    if (bikeId !== "__external" && busyBikeIds?.has(bikeId)) {
+      toast.error("Этот велосипед уже в очереди на ремонт — завершите текущий ремонт");
+      return;
+    }
+    
     
     setBusy(true);
     try {
