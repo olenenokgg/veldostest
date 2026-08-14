@@ -162,6 +162,9 @@ function ExpensesPage() {
                   <TableCell>{e.category || "—"}</TableCell>
                   <TableCell className="font-medium">{fmtMoney(e.amount)}</TableCell>
                   <TableCell className="text-muted-foreground">{e.note ?? ""}</TableCell>
+                  {canSeeAuthor && (
+                    <TableCell>{(e.created_by && creators?.[e.created_by]) || "—"}</TableCell>
+                  )}
                   {isOwner && (
                     <TableCell>
                       <Button variant="ghost" size="icon" onClick={() => remove(e.id)} title="Удалить">
