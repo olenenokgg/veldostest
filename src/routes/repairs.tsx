@@ -654,7 +654,14 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__external">Внешний (клиентский)</SelectItem>
-                {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
+                {(bikes ?? []).map((b: any) => {
+                  const inRepair = busyBikeIds?.has(b.id);
+                  return (
+                    <SelectItem key={b.id} value={b.id} disabled={inRepair}>
+                      {b.model} · {b.serial_number ?? "—"}{inRepair ? " — уже в ремонте" : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
