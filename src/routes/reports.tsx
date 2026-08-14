@@ -97,6 +97,8 @@ function ReportsPage() {
             yandexCommission: 0, qrCommission: 0,
             rentalsYandexCommission: 0, rentalsQrCommission: 0,
             repairsYandexCommission: 0, repairsQrCommission: 0,
+            salesYandexCommission: 0, salesQrCommission: 0,
+            bikeSalesYandexCommission: 0, bikeSalesQrCommission: 0,
             rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
@@ -116,12 +118,11 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,payment_source,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
         .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
-      // Возвраты залога — по дате возврата, а не по дате создания договора
       const returnedQ = supabase.from("rentals")
         .select("id,deposit,deposit_returned,returned_at,bike_id")
         .not("returned_at", "is", null)
@@ -132,9 +133,8 @@ function ReportsPage() {
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
       const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
-        .select("id,quantity,unit_price,unit_cost,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,payment_source,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
-
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
@@ -149,7 +149,6 @@ function ReportsPage() {
         bikeSalesQ.in("sale_bike_id", saleBikeIds);
       }
 
-      // Active deposit (separate, no period filter)
       const activeDepQ = supabase.from("rentals").select("deposit,bike_id")
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
@@ -160,25 +159,20 @@ function ReportsPage() {
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
-      const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
-      const salesProfit = salesTotal - salesCost;
 
       const rentalsRows = rentals.data ?? [];
       const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
       const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
-
-      // Залоги: внесено — по договорам, созданным в периоде;
-      // возвращено/удержано — по договорам, закрытым в периоде
-      const returnedRows = (returnedRes.data ?? []) as any[];
       const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
+
+      const returnedRows = (returnedRes.data ?? []) as any[];
       const depositOut = returnedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
       const depositWithheld = returnedRows.reduce(
         (s, r: any) => s + (Number(r.deposit || 0) - Number(r.deposit_returned || 0)), 0);
       const activeDepositTotal = (activeDep.data ?? []).reduce((s, r: any) => s + Number(r.deposit || 0), 0);
-
 
       const repairsRows = (repairs.data ?? []) as any[];
       const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
@@ -203,21 +197,36 @@ function ReportsPage() {
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
           s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
+      const salesByPS = (src: string) =>
+        salesRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.total || 0) : 0), 0);
+      
+      const bikeSaleRows = (bikeSales.data ?? []) as any[];
+      const bikeSalesByPS = (src: string) =>
+        bikeSaleRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.total || 0) : 0), 0);
 
       const rentalsYandexCommission = rentalsByPS("yandex_pro") * yandexProCommissionRate;
       const rentalsQrCommission = rentalsByPS("qr") * qrCommissionRate;
       const repairsYandexCommission = repairsByPS("yandex_pro") * yandexProCommissionRate;
       const repairsQrCommission = repairsByPS("qr") * qrCommissionRate;
-      const yandexCommission = rentalsYandexCommission + repairsYandexCommission;
-      const qrCommission = rentalsQrCommission + repairsQrCommission;
+      const salesYandexCommission = salesByPS("yandex_pro") * yandexProCommissionRate;
+      const salesQrCommission = salesByPS("qr") * qrCommissionRate;
+      const bikeSalesYandexCommission = bikeSalesByPS("yandex_pro") * yandexProCommissionRate;
+      const bikeSalesQrCommission = bikeSalesByPS("qr") * qrCommissionRate;
+
+      const yandexCommission = rentalsYandexCommission + repairsYandexCommission + salesYandexCommission + bikeSalesYandexCommission;
+      const qrCommission = rentalsQrCommission + repairsQrCommission + salesQrCommission + bikeSalesQrCommission;
 
       const rentalsNet = rentalsTotal - rentalsYandexCommission - rentalsQrCommission;
       const repairsProfit = repairsRevenue - repairsParts - masterPayouts - repairsYandexCommission - repairsQrCommission;
+      const salesProfit = salesTotal - salesCost - salesYandexCommission - salesQrCommission;
 
-      // Income by payment method (rentals + repairs)
-      const incomeQR = rentalsByPS("qr") + repairsByPS("qr");
-      const incomeCash = rentalsByPS("cash") + repairsByPS("cash");
-      const incomeYandex = rentalsByPS("yandex_pro") + repairsByPS("yandex_pro");
+      const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
+      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
+      const bikeSaleProfit = bikeSaleTotal - bikeSaleCost - bikeSalesYandexCommission - bikeSalesQrCommission;
+
+      const incomeQR = rentalsByPS("qr") + repairsByPS("qr") + salesByPS("qr") + bikeSalesByPS("qr");
+      const incomeCash = rentalsByPS("cash") + repairsByPS("cash") + salesByPS("cash") + bikeSalesByPS("cash");
+      const incomeYandex = rentalsByPS("yandex_pro") + repairsByPS("yandex_pro") + salesByPS("yandex_pro") + bikeSalesByPS("yandex_pro");
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
@@ -228,7 +237,6 @@ function ReportsPage() {
         perProduct[name].cost += unitCostOf(s) * Number(s.quantity || 0);
       }
 
-      // Stock blocks
       const productsRows = (products.data ?? []) as any[];
       const stockValueCost = productsRows.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
       const stockValueRetail = productsRows.reduce((s, p) => s + Number(p.price || 0) * Number(p.stock || 0), 0);
@@ -238,12 +246,6 @@ function ReportsPage() {
       });
       const intakeCost = newProductsInPeriod.reduce((s, p) => s + Number(p.cost || 0) * Number(p.stock || 0), 0);
 
-      // Bike sales aggregates
-      const bikeSaleRows = (bikeSales.data ?? []) as any[];
-      const bikeSaleItems = bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0);
-      const bikeSaleTotal = bikeSaleRows.reduce((s, r) => s + Number(r.total || 0), 0);
-      const bikeSaleCost = bikeSaleRows.reduce((s, r) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
-      const bikeSaleProfit = bikeSaleTotal - bikeSaleCost;
       const perBikeSaleMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const r of bikeSaleRows) {
         const name = r.sale_bike?.name ?? "—";
@@ -256,11 +258,14 @@ function ReportsPage() {
       const totalProfit = salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
 
       return {
-        itemsSold, salesTotal, salesCost, salesProfit,
+        itemsSold: salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0),
+        salesTotal, salesCost, salesProfit,
         rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
         rentalsYandexCommission, rentalsQrCommission,
         repairsYandexCommission, repairsQrCommission,
+        salesYandexCommission, salesQrCommission,
+        bikeSalesYandexCommission, bikeSalesQrCommission,
         rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
@@ -270,7 +275,8 @@ function ReportsPage() {
         salesCount: salesRows.length,
         rentalsCount: rentalsRows.length,
         repairsCount: repairsRows.length,
-        bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
+        bikeSaleItems: bikeSaleRows.reduce((s, r) => s + Number(r.quantity || 0), 0),
+        bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
         bikeSaleCount: bikeSaleRows.length,
         perBikeSale: Object.values(perBikeSaleMap),
       };
@@ -289,8 +295,6 @@ function ReportsPage() {
     if (!data) return;
     let reportWindow: Window | null = null;
     try {
-      // Open the fallback tab synchronously while the click is still user-initiated.
-      // Some browsers block both downloads and window.open calls after async PDF generation.
       reportWindow = window.open("", "_blank");
       if (reportWindow) {
         reportWindow.opener = null;
@@ -316,6 +320,7 @@ function ReportsPage() {
       const pm: any = pdfMake;
       const vfs =
         (pdfFonts as any)?.pdfMake?.vfs ??
+        (pdfFonts as any)?.pdfMake?.default?.vfs ??
         (pdfFonts as any)?.vfs ??
         (pdfFonts as any)?.default?.vfs ??
         (pdfFonts as any)?.default?.pdfMake?.vfs ??
@@ -338,7 +343,7 @@ function ReportsPage() {
         },
       };
 
-      const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 0, 0, 0], colSpan: 2, alignment: "left" });
+      const sectionHeader = (text: string) => ({ text, fontSize: 12, bold: true, fillColor: "#e8eef5", margin: [0, 10, 0, 0], colSpan: 2, alignment: "left" });
       const row = (k: string, v: string, bold = false, color?: string) => [
         { text: k, bold, color }, { text: v, bold, color, alignment: "right" },
       ];
@@ -358,459 +363,183 @@ function ReportsPage() {
               body: [
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
-                row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
+                row("Выручка (грязная)", fmtMoney(data.rentalsTotal)),
                 row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
                 row("Комиссия QR (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
-                row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
-                row("Удержания за ущерб", fmtMoney(data.damageTotal)),
-                row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
-                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal), true),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
+                row("Выручка за вычетом комиссий", fmtMoney(data.rentalsNet), true),
+                row("Ущерб (удержано)", fmtMoney(data.damageTotal)),
+                row("Доп. сборы", fmtMoney(data.otherChargeTotal)),
 
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Залог (не учитывается в прибыли)"), {}],
-                row("Действующий залог (текущие договоры)", fmtMoney(data.activeDepositTotal), true),
-                row("Внесено за период", fmtMoney(data.depositIn)),
-                row("Возвращено за период", fmtMoney(data.depositOut)),
-                row("Удержано за период", fmtMoney(data.depositWithheld), true),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Продажи"), {}],
-                row("Продано единиц", String(data.itemsSold)),
-                row("Количество продаж", String(data.salesCount)),
-                row("Выручка с продаж", fmtMoney(data.salesTotal)),
-                row("Себестоимость проданного", fmtMoney(data.salesCost)),
-                row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Продажа велосипедов"), {}],
-                row("Продано велосипедов", String(data.bikeSaleItems)),
-                row("Количество продаж", String(data.bikeSaleCount)),
-                row("Выручка", fmtMoney(data.bikeSaleTotal)),
-                row("Себестоимость", fmtMoney(data.bikeSaleCost)),
-                row("Прибыль", fmtMoney(data.bikeSaleProfit), true),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Склад"), {}],
-                row("Новых товаров за период", String(data.intakeCount)),
-                row("Поступление (себест.)", fmtMoney(data.intakeCost)),
-                row("Стоимость остатков (себест.)", fmtMoney(data.stockValueCost)),
-                row("Стоимость остатков (розница)", fmtMoney(data.stockValueRetail)),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
                 [sectionHeader("Ремонты"), {}],
                 row("Количество ремонтов", String(data.repairsCount)),
-                row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
-                row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
-                row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
+                row("Выручка (работа + запчасти)", fmtMoney(data.repairsRevenue)),
+                row("Себестоимость запчастей", "− " + fmtMoney(data.repairsParts)),
+                row("Выплата мастерам", "− " + fmtMoney(data.masterPayouts)),
                 row("Комиссия QR (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
-              ],
+
+                [sectionHeader("Продажи (склад)"), {}],
+                row("Продано товаров", String(data.itemsSold)),
+                row("Выручка", fmtMoney(data.salesTotal)),
+                row("Себестоимость", "− " + fmtMoney(data.salesCost)),
+                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.salesYandexCommission)),
+                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.salesQrCommission)),
+                row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
+
+                [sectionHeader("Продажа велосипедов"), {}],
+                row("Продано велосипедов", String(data.bikeSaleCount)),
+                row("Выручка", fmtMoney(data.bikeSaleTotal)),
+                row("Себестоимость", "− " + fmtMoney(data.bikeSaleCost)),
+                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.bikeSalesYandexCommission)),
+                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.bikeSalesQrCommission)),
+                row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit), true),
+
+                [sectionHeader("ИТОГО"), {}],
+                row("Общая чистая прибыль", fmtMoney(data.totalProfit), true),
+                row("Из них QR", fmtMoney(data.incomeQR)),
+                row("Из них Наличные", fmtMoney(data.incomeCash)),
+                row("Из них Яндекс", fmtMoney(data.incomeYandex)),
+
+                [sectionHeader("Залоги"), {}],
+                row("Внесено залогов в периоде", fmtMoney(data.depositIn)),
+                row("Возвращено в периоде", fmtMoney(data.depositOut)),
+                row("Удержано в периоде", fmtMoney(data.depositWithheld)),
+                row("Сейчас на руках (активные)", fmtMoney(data.activeDepositTotal)),
+              ]
             },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Приходы по форме оплаты (аренда + ремонты)"), {}],
-                row("QR", fmtMoney(data.incomeQR)),
-                row("Наличные", fmtMoney(data.incomeCash)),
-                row("Яндекс.Про", fmtMoney(data.incomeYandex)),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
-          },
-
-          {
-            table: {
-              widths: ["*", "auto"],
-              body: [
-                [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
-                row("Прибыль с продаж", fmtMoney(data.salesProfit)),
-                row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit)),
-                row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
-                row("ОБЩАЯ ПРИБЫЛЬ", fmtMoney(data.totalProfit), true, "#0a7d2c"),
-              ],
-            },
-            layout: "lightHorizontalLines", fontSize: 11, margin: [0, 0, 0, 10],
-          },
-
-          { text: "Продажи по товарам", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
-          data.perProduct.length
-            ? {
-                table: {
-                  widths: ["*", "auto", "auto", "auto", "auto"],
-                  body: [
-                    [
-                      { text: "Товар", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Кол-во", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Выручка", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Себестоимость", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Прибыль", bold: true, fillColor: "#f0f0f0" },
-                    ],
-                    ...data.perProduct.map((p) => [
-                      p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
-                    ]),
-                  ],
-                },
-                layout: "lightHorizontalLines",
-                fontSize: 9,
-              }
-            : { text: "За выбранный период продаж не было.", italics: true, color: "#888", fontSize: 10 },
-
-          { text: "Продажа велосипедов", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
-          data.perBikeSale.length
-            ? {
-                table: {
-                  widths: ["*", "auto", "auto", "auto", "auto"],
-                  body: [
-                    [
-                      { text: "Велосипед", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Кол-во", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Выручка", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Себестоимость", bold: true, fillColor: "#f0f0f0" },
-                      { text: "Прибыль", bold: true, fillColor: "#f0f0f0" },
-                    ],
-                    ...data.perBikeSale.map((p: any) => [
-                      p.name, String(p.qty), fmtMoney(p.revenue), fmtMoney(p.cost), fmtMoney(p.revenue - p.cost),
-                    ]),
-                  ],
-                },
-                layout: "lightHorizontalLines",
-                fontSize: 9,
-              }
-            : { text: "За выбранный период велосипеды не продавались.", italics: true, color: "#888", fontSize: 10 },
-
-
-          { text: "Остатки на складе", fontSize: 13, bold: true, margin: [0, 16, 0, 6] },
-          {
-            table: {
-              widths: ["*", "auto", "auto", "auto"],
-              body: [
-                [
-                  { text: "Товар", bold: true, fillColor: "#f0f0f0" },
-                  { text: "Артикул", bold: true, fillColor: "#f0f0f0" },
-                  { text: "Остаток", bold: true, fillColor: "#f0f0f0" },
-                  { text: "Цена", bold: true, fillColor: "#f0f0f0" },
-                ],
-                ...(data.products as any[]).map((p) => [
-                  p.name, p.sku ?? "—", String(p.stock), fmtMoney(p.price),
-                ]),
-              ],
-            },
-            layout: "lightHorizontalLines",
-            fontSize: 9,
-          },
-        ],
-        defaultStyle: { font: "Roboto" },
-      };
-
-      const filename = `otchet_${preset}_${new Date().toISOString().slice(0, 10)}.pdf`;
-      const pdfDoc = (pdfMake as any).createPdf(doc);
-
-      const getPdfBlob = () =>
-        new Promise<Blob>((resolve, reject) => {
-          let settled = false;
-          const finish = (blob: Blob) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            if (!(blob instanceof Blob) || blob.size === 0) {
-              reject(new Error("empty-pdf"));
-              return;
-            }
-            resolve(blob);
-          };
-          const fail = (err: unknown) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            reject(err);
-          };
-          const timer = setTimeout(() => fail(new Error("timeout")), 20000);
-          try {
-            const maybePromise = pdfDoc.getBlob((blob: Blob) => finish(blob));
-            if (maybePromise && typeof maybePromise.then === "function") {
-              maybePromise.then(finish, fail);
-            }
-          } catch (err) {
-            fail(err);
+            layout: "lightHorizontalLines"
           }
-        });
-
-      const blob = await getPdfBlob();
-      const url = URL.createObjectURL(blob);
-
-      const clickDownloadLink = (targetDocument: Document) => {
-        const a = targetDocument.createElement("a");
-        a.href = url;
-        a.download = filename;
-        a.rel = "noopener";
-        a.textContent = "Скачать отчёт";
-        a.style.display = "none";
-        targetDocument.body.appendChild(a);
-        a.click();
-        a.remove();
+        ]
       };
 
-      clickDownloadLink(document);
-
-      if (reportWindow && !reportWindow.closed) {
-        reportWindow.document.title = "Отчёт готов";
-        reportWindow.document.body.style.margin = "0";
-        reportWindow.document.body.style.fontFamily = "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-        reportWindow.document.body.innerHTML =
-          '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f8fafc;color:#0f172a">' +
-          '<div style="max-width:460px;text-align:center">' +
-          '<h1 style="font-size:22px;margin:0 0 10px">Отчёт готов</h1>' +
-          '<p style="margin:0 0 18px;color:#475569">Если скачивание не началось автоматически, нажмите кнопку ниже.</p>' +
-          '<a id="download-report" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:8px;background:#0f172a;color:white;text-decoration:none;font-weight:600" download="' +
-          filename.replace(/"/g, "") +
-          '">Скачать PDF</a>' +
-          '<p style="margin:14px 0 0;color:#64748b;font-size:13px">После скачивания эту вкладку можно закрыть.</p>' +
-          '</div></main>';
-        const fallbackLink = reportWindow.document.getElementById("download-report") as HTMLAnchorElement | null;
-        if (fallbackLink) {
-          fallbackLink.href = url;
-          fallbackLink.click();
-        } else {
-          clickDownloadLink(reportWindow.document);
-        }
-        toast.success("Отчёт сформирован, скачивание запущено");
+      if (reportWindow) {
+        pm.createPdf(doc).open({}, reportWindow);
       } else {
-        const opened = window.open(url, "_blank", "noopener,noreferrer");
-        if (opened) {
-          toast.success("Отчёт открыт в новой вкладке");
-        } else {
-          toast.success("Отчёт сформирован. Если файл не появился, разрешите всплывающие окна и повторите экспорт.");
-        }
+        pm.createPdf(doc).download(`report_${preset}_${new Date().getTime()}.pdf`);
       }
-
-      // Keep the blob URL alive long enough for slower browsers/mobile viewers to load it.
-      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-
-    } catch (e: any) {
-      if (reportWindow && !reportWindow.closed) {
-        try {
-          reportWindow.document.body.innerHTML =
-            '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#fef2f2;color:#7f1d1d">' +
-            '<div style="max-width:420px;text-align:center">' +
-            '<h1 style="font-size:20px;margin:0 0 8px">Не удалось сформировать отчёт</h1>' +
-            '<p style="margin:0;color:#991b1b">Закройте вкладку и попробуйте ещё раз.</p>' +
-            '</div></main>';
-        } catch {
-          reportWindow.close();
-        }
-      }
-      toast.error(e.message ?? "Не удалось сформировать PDF");
+    } catch (err: any) {
+      toast.error("Ошибка PDF: " + err.message);
+      if (reportWindow) reportWindow.close();
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Отчёты</h1>
-        <p className="text-muted-foreground mt-1">Сводка продаж, аренд и остатков с экспортом в PDF</p>
-      </div>
+  if (isLoading) return <p className="p-8 text-center text-muted-foreground">Загрузка данных...</p>;
+  if (!data) return <p className="p-8 text-center text-muted-foreground">Нет данных за выбранный период.</p>;
 
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-4 w-4" /> Параметры отчёта</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-4 items-end">
-            <div className="space-y-2 w-64">
-              <Label>Охват</Label>
-              <Select value={scope} onValueChange={setScope}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Все города и пункты</SelectItem>
-                  {cities.map((c) => (
-                    <SelectItem key={`city-${c.id}`} value={`city:${c.id}`}>Город: {c.name}</SelectItem>
-                  ))}
-                  {locations.map((l) => {
-                    const c = cities.find((x) => x.id === l.city_id);
-                    return <SelectItem key={`loc-${l.id}`} value={`loc:${l.id}`}>{c?.name} · {l.name}</SelectItem>;
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 w-48">
-              <Label>Период</Label>
-              <Select value={preset} onValueChange={(v) => setPreset(v as Preset)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {(["day", "week", "month", "year", "all", "custom"] as Preset[]).map((p) => (
-                    <SelectItem key={p} value={p}>{presetLabel[p]}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {preset === "custom" && (
-              <>
-                <div className="space-y-2">
-                  <Label>С</Label>
-                  <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label>По</Label>
-                  <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-                </div>
-              </>
-            )}
-            <Button onClick={exportPDF} disabled={!data || isLoading}>
-              <Download className="h-4 w-4 mr-2" /> Скачать PDF
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">Охват: {scopeLabel} · Диапазон: {fmtRange()}</p>
-        </CardContent>
-      </Card>
-
-      {data && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <BlockCard title="Аренда" accent="primary">
-            <Line label="Количество аренд" value={String(data.rentalsCount)} />
-            <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
-            <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
-            <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
-            <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
-          </BlockCard>
-
-          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
-            <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
-            <div className="text-xs text-muted-foreground pt-2">Внесено — по договорам периода, возвраты — по дате закрытия:</div>
-            <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
-            <Line label="Возвращено за период" value={fmtMoney(data.depositOut)} />
-            <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
-          </BlockCard>
-
-          <BlockCard title="Продажи">
-            <Line label="Продано единиц" value={String(data.itemsSold)} />
-            <Line label="Количество продаж" value={String(data.salesCount)} />
-            <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
-            <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
-            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
-          </BlockCard>
-
-          <BlockCard title="Продажа велосипедов" accent="primary">
-            <Line label="Продано велосипедов" value={String(data.bikeSaleItems)} />
-            <Line label="Количество продаж" value={String(data.bikeSaleCount)} />
-            <Line label="Выручка" value={fmtMoney(data.bikeSaleTotal)} />
-            <Line label="Себестоимость" value={fmtMoney(data.bikeSaleCost)} muted />
-            <Line label="Прибыль" value={fmtMoney(data.bikeSaleProfit)} bold />
-            {data.perBikeSale.length > 0 && (
-              <div className="pt-2 text-xs text-muted-foreground space-y-1 border-t mt-2">
-                {data.perBikeSale.map((b: any) => (
-                  <div key={b.name} className="flex justify-between">
-                    <span>{b.name} · {b.qty} шт.</span>
-                    <span>{fmtMoney(b.revenue)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </BlockCard>
-
-
-          <BlockCard title="Склад">
-            <Line label="Новых товаров за период" value={String(data.intakeCount)} />
-            <Line label="Поступление (себест.)" value={fmtMoney(data.intakeCost)} />
-            <Line label="Стоимость остатков (себест.)" value={fmtMoney(data.stockValueCost)} muted />
-            <Line label="Стоимость остатков (розница)" value={fmtMoney(data.stockValueRetail)} muted />
-          </BlockCard>
-
-          <BlockCard title="Ремонты">
-            <Line label="Количество ремонтов" value={String(data.repairsCount)} />
-            <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
-            <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
-            <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
-            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
-          </BlockCard>
-
-          <BlockCard title="Приходы по форме оплаты" subtitle="аренда + ремонты" accent="primary">
-            <Line label="QR" value={fmtMoney(data.incomeQR)} />
-            <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
-            <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
-          </BlockCard>
-
-          <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
-            <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
-            <Line label="Прибыль с продажи велосипедов" value={fmtMoney(data.bikeSaleProfit)} />
-            <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />
-            <Line label="Общая прибыль" value={fmtMoney(data.totalProfit)} bold highlight />
-          </BlockCard>
-        </div>
-      )}
+  const Line = ({ label, value, bold, muted }: { label: string; value: string; bold?: boolean; muted?: boolean }) => (
+    <div className={`flex justify-between py-1 ${bold ? "font-bold text-lg pt-3 border-t mt-2" : "text-sm"} ${muted ? "text-muted-foreground" : ""}`}>
+      <span>{label}</span>
+      <span>{value}</span>
     </div>
   );
-}
 
-function BlockCard({
-  title, subtitle, accent, children,
-}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode }) {
-  const headerClass =
-    accent === "success" ? "border-l-4 border-green-600" :
-    accent === "primary" ? "border-l-4 border-primary" :
-    accent === "muted" ? "border-l-4 border-muted-foreground/40" :
-    "border-l-4 border-border";
   return (
-    <Card className={headerClass}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base flex items-baseline gap-2">
-          {title}
-          {subtitle && <span className="text-xs font-normal text-muted-foreground">· {subtitle}</span>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
-    </Card>
-  );
-}
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Отчёты</h1>
+          <p className="text-muted-foreground mt-1">Аналитика выручки и прибыли</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => window.print()}><FileText className="h-4 w-4 mr-2" /> Печать</Button>
+          <Button onClick={exportPDF}><Download className="h-4 w-4 mr-2" /> PDF</Button>
+        </div>
+      </div>
 
-function Line({ label, value, bold, muted, highlight }: { label: string; value: string; bold?: boolean; muted?: boolean; highlight?: boolean }) {
-  return (
-    <div className="flex justify-between items-baseline gap-3 border-b border-dashed border-border/60 pb-1 last:border-0">
-      <span className={muted ? "text-muted-foreground" : ""}>{label}</span>
-      <span className={`${bold ? "font-semibold" : ""} ${highlight ? "text-green-600 text-lg" : ""}`}>{value}</span>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 bg-muted/30 p-4 rounded-lg border">
+        <div className="space-y-2">
+          <Label>Период</Label>
+          <Select value={preset} onValueChange={(v: any) => setPreset(v)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(presetLabel).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {preset === "custom" && (
+          <>
+            <div className="space-y-2"><Label>От</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div className="space-y-2"><Label>До</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          </>
+        )}
+        <div className="space-y-2">
+          <Label>Охват</Label>
+          <Select value={scope} onValueChange={setScope}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Все города и пункты</SelectItem>
+              {cities.map(c => (
+                <SelectItem key={c.id} value={`city:${c.id}`}>Город: {c.name}</SelectItem>
+              ))}
+              {locations.map(l => (
+                <SelectItem key={l.id} value={`loc:${l.id}`}>Пункт: {l.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <Card>
+          <CardHeader><CardTitle>Аренда</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            <Line label="Количество аренд" value={String(data.rentalsCount)} />
+            <Line label="Выручка (грязная)" value={fmtMoney(data.rentalsTotal)} />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
+            <Line label="Выручка нетто" value={fmtMoney(data.rentalsNet)} bold />
+            <Line label="Ущерб (удержано)" value={fmtMoney(data.damageTotal)} />
+            <Line label="Доп. сборы" value={fmtMoney(data.otherChargeTotal)} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Ремонты</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            <Line label="Количество ремонтов" value={String(data.repairsCount)} />
+            <Line label="Выручка" value={fmtMoney(data.repairsRevenue)} />
+            <Line label="Себестоимость запчастей" value={"− " + fmtMoney(data.repairsParts)} muted />
+            <Line label="Выплата мастерам" value={"− " + fmtMoney(data.masterPayouts)} muted />
+            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
+            <Line label="Прибыль" value={fmtMoney(data.repairsProfit)} bold />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Продажи и итоги</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            <Line label="Прибыль с товаров" value={fmtMoney(data.salesProfit)} />
+            <Line label="Прибыль с велосипедов" value={fmtMoney(data.bikeSaleProfit)} />
+            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.salesYandexCommission + data.bikeSalesYandexCommission)} muted />
+            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.salesQrCommission + data.bikeSalesQrCommission)} muted />
+            <Line label="Чистая прибыль" value={fmtMoney(data.totalProfit)} bold />
+            <Line label="QR" value={fmtMoney(data.incomeQR)} />
+            <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
+            <Line label="Яндекс" value={fmtMoney(data.incomeYandex)} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>Движение залогов</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            <Line label="Внесено залогов" value={fmtMoney(data.depositIn)} />
+            <Line label="Возвращено" value={fmtMoney(data.depositOut)} />
+            <Line label="Удержано" value={fmtMoney(data.depositWithheld)} />
+            <Line label="На руках (активные)" value={fmtMoney(data.activeDepositTotal)} bold />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Склад (оценка)</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            <Line label="Себестоимость остатков" value={fmtMoney(data.stockValueCost)} />
+            <Line label="Розничная стоимость" value={fmtMoney(data.stockValueRetail)} />
+            <Line label="Поступления в периоде" value={fmtMoney(data.intakeCost)} />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
