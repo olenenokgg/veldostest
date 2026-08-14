@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { ReactNode, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
 import { RedirectOnce } from "@/components/redirect-once";
 import {
@@ -97,6 +98,33 @@ function CityLocationSwitcher() {
           ))}
         </SelectContent>
       </Select>
+    </div>
+  );
+}
+
+function CurrentUserBadge() {
+  const { user, roles } = useAuth();
+  const [name, setName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+      if (!cancelled) setName(data?.full_name ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  if (!user) return null;
+  const roleLabel = roles
+    .map((r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" })[r])
+    .join(", ");
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <UserCircle className="h-4 w-4 text-muted-foreground" />
+      <span className="font-medium">{name || user.email}</span>
+      {roleLabel && <span className="text-xs text-muted-foreground">{roleLabel}</span>}
     </div>
   );
 }
@@ -206,8 +234,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
       </div>
 
       <main className="flex-1 min-w-0 overflow-auto pb-20 md:pb-0">
-        <div className="border-b bg-card/50 px-6 md:px-8 py-3 sticky top-0 z-20 backdrop-blur">
+        <div className="border-b bg-card/50 px-6 md:px-8 py-3 sticky top-0 z-20 backdrop-blur flex items-center justify-between gap-3 flex-wrap">
           <CityLocationSwitcher />
+          <CurrentUserBadge />
         </div>
         <div className="max-w-7xl mx-auto p-6 md:p-8">{children}</div>
       </main>

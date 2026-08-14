@@ -1360,8 +1360,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
       const { data } = await q;
+      // Нельзя выдавать велосипед, у которого ремонт ещё не завершён
+      const { data: openRepairs } = await supabase
+        .from("repairs")
+        .select("bike_id")
+        .not("bike_id", "is", null)
+        .neq("status", "paid_out");
+      const blocked = new Set((openRepairs ?? []).map((r: any) => r.bike_id as string));
       // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
-      return (data ?? []).slice().sort((a: any, b: any) => {
+      return (data ?? []).filter((b: any) => !blocked.has(b.id)).slice().sort((a: any, b: any) => {
         const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
         if (m !== 0) return m;
         return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
@@ -1493,6 +1500,17 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         additional_phone_owner: additionalPhoneOwner.trim() || null,
         city_id: cityId,
       };
+      const { data: openRepair } = await supabase
+        .from("repairs")
+        .select("id,repair_number")
+        .eq("bike_id", bikeId)
+        .neq("status", "paid_out")
+        .limit(1);
+      if ((openRepair ?? []).length > 0) {
+        const num = (openRepair as any[])[0]?.repair_number;
+        throw new Error(`Велосипед на ремонте${num ? ` (${num})` : ""} — выдача запрещена, пока ремонт не завершён`);
+      }
+
       let customerId: string | null = null;
       if (customerPhone) {
         const found = (customers ?? []).find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));

@@ -487,6 +487,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
+  // Велосипеды, у которых уже есть незакрытый ремонт — повторно принимать нельзя
+  const { data: busyBikeIds } = useQuery({
+    queryKey: ["repairs-open-bike-ids"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("repairs")
+        .select("bike_id,status")
+        .not("bike_id", "is", null)
+        .neq("status", "paid_out");
+      return new Set((data ?? []).map((r: any) => r.bike_id as string));
+    },
+  });
   const { data: products } = useQuery({
     queryKey: ["products-for-repair", pickedLocationId],
     queryFn: async () => {
@@ -555,6 +567,11 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickedLocationId) { toast.error("Выберите пункт"); return; }
+    if (bikeId !== "__external" && busyBikeIds?.has(bikeId)) {
+      toast.error("Этот велосипед уже в очереди на ремонт — завершите текущий ремонт");
+      return;
+    }
+    
     
     setBusy(true);
     try {
@@ -637,7 +654,14 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__external">Внешний (клиентский)</SelectItem>
-                {(bikes ?? []).map((b: any) => <SelectItem key={b.id} value={b.id}>{b.model} · {b.serial_number ?? "—"}</SelectItem>)}
+                {(bikes ?? []).map((b: any) => {
+                  const inRepair = busyBikeIds?.has(b.id);
+                  return (
+                    <SelectItem key={b.id} value={b.id} disabled={inRepair}>
+                      {b.model} · {b.serial_number ?? "—"}{inRepair ? " — уже в ремонте" : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
