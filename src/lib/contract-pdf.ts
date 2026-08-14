@@ -644,6 +644,7 @@ function pricingForBrand(brand: BikeBrand): Array<[string, number | string]> {
   rows.push(...AKB_TAIL.slice(11));
   rows.push(["Утеря / повреждение передней корзинки", 2000]);
   rows.push(["Утеря / повреждение резиновой защиты багажника", 500]);
+  rows.push(DISPLAY_ROW);
   return rows;
 }
 
