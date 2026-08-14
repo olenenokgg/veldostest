@@ -143,13 +143,14 @@ function ExpensesPage() {
                 <TableHead>Категория</TableHead>
                 <TableHead>Сумма</TableHead>
                 <TableHead>Комментарий</TableHead>
+                {canSeeAuthor && <TableHead>Кто добавил</TableHead>}
                 {isOwner && <TableHead className="w-10" />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {(expenses ?? []).length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={isOwner ? 5 : 4} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={4 + (canSeeAuthor ? 1 : 0) + (isOwner ? 1 : 0)} className="text-center text-muted-foreground py-8">
                     Расходов пока нет
                   </TableCell>
                 </TableRow>
