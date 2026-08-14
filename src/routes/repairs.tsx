@@ -669,7 +669,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
-                <SelectItem value="yandex_pro">Яндекс.Про</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>
@@ -838,7 +837,6 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
-                <SelectItem value="yandex_pro">Яндекс.Про</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>

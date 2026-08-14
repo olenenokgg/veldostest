@@ -118,11 +118,10 @@ function Dashboard() {
         return s + partsMargin + laborMargin;
       }, 0);
 
-      // Комиссии: QR 7%; Яндекс.Про — последовательно -5%, затем -7% от остатка (≈11.65%)
-      const yandexProNetMultiplier = 0.95 * 0.93;
+      // Комиссии: Яндекс.Про — 5%, QR — 0.8%
       const commissionAmount = (src: string | null | undefined, amount: number) => {
-        if (src === "yandex_pro") return amount * (1 - yandexProNetMultiplier);
-        if (src === "qr") return amount * 0.07;
+        if (src === "yandex_pro") return amount * 0.05;
+        if (src === "qr") return amount * 0.008;
         return 0;
       };
       const rentalsCommission = rentals.reduce(
