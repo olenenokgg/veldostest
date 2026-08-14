@@ -32,7 +32,8 @@ export const Route = createFileRoute("/expenses")({
 
 function ExpensesPage() {
   const qc = useQueryClient();
-  const { user, isOwner } = useAuth();
+  const { user, isOwner, isManager } = useAuth();
+  const canSeeAuthor = isOwner || isManager;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = useMemo(
     () => locations.filter((l) => l.city_id === cityId).map((l) => l.id),
