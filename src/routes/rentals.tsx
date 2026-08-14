@@ -1360,6 +1360,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
       const { data } = await q;
+      // Нельзя выдавать велосипед, у которого ремонт ещё не завершён
+      const { data: openRepairs } = await supabase
+        .from("repairs")
+        .select("bike_id")
+        .not("bike_id", "is", null)
+        .neq("status", "paid_out");
+      const blocked = new Set((openRepairs ?? []).map((r: any) => r.bike_id as string));
       // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
       return (data ?? []).slice().sort((a: any, b: any) => {
         const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
