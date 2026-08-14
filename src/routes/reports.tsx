@@ -116,19 +116,25 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,total,created_at,product_id,product:products(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
         .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
         .gte("created_at", fromIso).lte("created_at", toIso);
+      // Возвраты залога — по дате возврата, а не по дате создания договора
+      const returnedQ = supabase.from("rentals")
+        .select("id,deposit,deposit_returned,returned_at,bike_id")
+        .not("returned_at", "is", null)
+        .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
         .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").order("name");
       const bikeSalesQ = (supabase.from("sale_bike_sales") as any)
-        .select("id,quantity,unit_price,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,sale_bike_id,sale_bike:sale_bikes(name,cost,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
+
 
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
