@@ -32,7 +32,8 @@ export const Route = createFileRoute("/expenses")({
 
 function ExpensesPage() {
   const qc = useQueryClient();
-  const { user, isOwner } = useAuth();
+  const { user, isOwner, isManager } = useAuth();
+  const canSeeAuthor = isOwner || isManager;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = useMemo(
     () => locations.filter((l) => l.city_id === cityId).map((l) => l.id),
@@ -53,6 +54,28 @@ function ExpensesPage() {
       const { data, error } = await q;
       if (error) throw error;
       return data ?? [];
+    },
+  });
+
+  const creatorIds = useMemo(
+    () => Array.from(new Set((expenses ?? []).map((e: any) => e.created_by).filter(Boolean))) as string[],
+    [expenses],
+  );
+
+  const { data: creators } = useQuery({
+    queryKey: ["expense-creators", creatorIds.join(",")],
+    enabled: creatorIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", creatorIds);
+      if (error) throw error;
+      const map: Record<string, string> = {};
+      (data ?? []).forEach((p: any) => {
+        if (p.full_name) map[p.id] = p.full_name;
+      });
+      return map;
     },
   });
 
@@ -121,13 +144,14 @@ function ExpensesPage() {
                 <TableHead>Категория</TableHead>
                 <TableHead>Сумма</TableHead>
                 <TableHead>Комментарий</TableHead>
+                {canSeeAuthor && <TableHead>Кто добавил</TableHead>}
                 {isOwner && <TableHead className="w-10" />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {(expenses ?? []).length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={isOwner ? 5 : 4} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={4 + (canSeeAuthor ? 1 : 0) + (isOwner ? 1 : 0)} className="text-center text-muted-foreground py-8">
                     Расходов пока нет
                   </TableCell>
                 </TableRow>
@@ -138,6 +162,9 @@ function ExpensesPage() {
                   <TableCell>{e.category || "—"}</TableCell>
                   <TableCell className="font-medium">{fmtMoney(e.amount)}</TableCell>
                   <TableCell className="text-muted-foreground">{e.note ?? ""}</TableCell>
+                  {canSeeAuthor && (
+                    <TableCell>{(e.created_by && creators?.[e.created_by]) || "—"}</TableCell>
+                  )}
                   {isOwner && (
                     <TableCell>
                       <Button variant="ghost" size="icon" onClick={() => remove(e.id)} title="Удалить">
