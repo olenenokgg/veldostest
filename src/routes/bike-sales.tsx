@@ -248,21 +248,14 @@ function NewForm({ defaultLocationId, onDone }: { defaultLocationId: string | nu
   );
 }
 
-const BIKE_PAYMENT_SOURCES = [
-  { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
-  { value: "qr", label: "QR (−0.8%)" },
-  { value: "cash", label: "Наличные" },
-];
-
 function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(item?.price ?? ""));
-  const [paymentSource, setPaymentSource] = useState("cash");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = Number(qty), p = Number(price);
     const { error } = await (supabase.from("sale_bike_sales") as any).insert({
-      sale_bike_id: item.id, quantity: q, unit_price: p, total: q * p, payment_source: paymentSource,
+      sale_bike_id: item.id, quantity: q, unit_price: p, total: q * p,
     });
     if (error) return toast.error(error.message);
     toast.success("Продажа учтена"); onDone();
@@ -273,15 +266,6 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={item?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
-      </div>
-      <div className="space-y-2">
-        <Label>Способ оплаты</Label>
-        <Select value={paymentSource} onValueChange={setPaymentSource}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {BIKE_PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
       <Button type="submit" className="w-full">Продать</Button>
