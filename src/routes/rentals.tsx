@@ -1500,6 +1500,17 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         additional_phone_owner: additionalPhoneOwner.trim() || null,
         city_id: cityId,
       };
+      const { data: openRepair } = await supabase
+        .from("repairs")
+        .select("id,repair_number")
+        .eq("bike_id", bikeId)
+        .neq("status", "paid_out")
+        .limit(1);
+      if ((openRepair ?? []).length > 0) {
+        const num = (openRepair as any[])[0]?.repair_number;
+        throw new Error(`Велосипед на ремонте${num ? ` (${num})` : ""} — выдача запрещена, пока ремонт не завершён`);
+      }
+
       let customerId: string | null = null;
       if (customerPhone) {
         const found = (customers ?? []).find((c: any) => (c.phone ?? "").replace(/\D/g, "") === customerPhone.replace(/\D/g, ""));
