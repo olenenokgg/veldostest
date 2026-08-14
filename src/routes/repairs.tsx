@@ -487,6 +487,18 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
+  // Велосипеды, у которых уже есть незакрытый ремонт — повторно принимать нельзя
+  const { data: busyBikeIds } = useQuery({
+    queryKey: ["repairs-open-bike-ids"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("repairs")
+        .select("bike_id,status")
+        .not("bike_id", "is", null)
+        .neq("status", "paid_out");
+      return new Set((data ?? []).map((r: any) => r.bike_id as string));
+    },
+  });
   const { data: products } = useQuery({
     queryKey: ["products-for-repair", pickedLocationId],
     queryFn: async () => {
