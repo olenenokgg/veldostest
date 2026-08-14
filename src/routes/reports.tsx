@@ -116,7 +116,7 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,price,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso);
       const rentalsQ = supabase.from("rentals")
         .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
@@ -160,8 +160,12 @@ function ReportsPage() {
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
+      // Выручка по товару = кол-во × цена товара на складе
+      const unitPriceOf = (r: any) =>
+        Number(r.product?.price ?? r.unit_price ?? 0);
+      const rowRevenue = (r: any) => unitPriceOf(r) * Number(r.quantity || 0);
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
-      const salesTotal = salesRows.reduce((s, r: any) => s + Number(r.total || 0), 0);
+      const salesTotal = salesRows.reduce((s, r: any) => s + rowRevenue(r), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const salesProfit = salesTotal - salesCost;
 
@@ -224,7 +228,7 @@ function ReportsPage() {
         const name = s.product?.name ?? "—";
         if (!perProduct[name]) perProduct[name] = { name, qty: 0, revenue: 0, cost: 0 };
         perProduct[name].qty += Number(s.quantity || 0);
-        perProduct[name].revenue += Number(s.total || 0);
+        perProduct[name].revenue += rowRevenue(s);
         perProduct[name].cost += unitCostOf(s) * Number(s.quantity || 0);
       }
 
