@@ -452,6 +452,18 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
             <Label>Удержание за поломки, ₽</Label>
             <Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} />
           </div>
+          {(Number(damage) || 0) > 0 && (
+            <div className="space-y-2">
+              <Label>Способ оплаты штрафа</Label>
+              <Select value={damagePayment} onValueChange={setDamagePayment}>
+                <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Наличные</SelectItem>
+                  <SelectItem value="qr">QR</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Прочие расходы, ₽ (если залога не хватило)</Label>
             <Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} />
