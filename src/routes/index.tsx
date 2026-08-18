@@ -470,6 +470,7 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
       archived: true,
       deposit_returned: depositRetNum,
       damage_charge: damageNum,
+      damage_payment_source: damageNum > 0 ? damagePayment : null,
       other_charge: otherNum,
     }).eq("id", rental.id);
     if (error) { setBusy(false); return toast.error(error.message); }
