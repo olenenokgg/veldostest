@@ -311,6 +311,7 @@ function RentalsPage() {
 function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
+  const [damagePayment, setDamagePayment] = useState<string>("cash");
   const [otherCharge, setOtherCharge] = useState("0");
   const [sendToRepair, setSendToRepair] = useState(false);
   const [repairNote, setRepairNote] = useState("");
