@@ -625,6 +625,9 @@ function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => 
               <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />
               <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
               <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />
+              {Number(rental.damage_charge) > 0 && (
+                <Info label="Оплата штрафа" value={sourceLabel(rental.damage_payment_source)} />
+              )}
               {Number(rental.other_charge) > 0 && (
                 <Info label="Прочие расходы" value={fmtMoney(rental.other_charge)} />
               )}
