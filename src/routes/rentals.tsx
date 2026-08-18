@@ -318,7 +318,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
 
 
