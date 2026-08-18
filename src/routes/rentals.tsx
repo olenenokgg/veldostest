@@ -796,11 +796,23 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     const b = (swapBikes ?? []).find((x: any) => x.id === newBikeId);
     if (!b) return;
     setCurrentBikeId(newBikeId);
-    // Модель и серийный номер подставляем автоматически; № рамы и мотора не трогаем.
-    const { data: full } = await supabase.from("bikes").select("model,serial_number").eq("id", newBikeId).maybeSingle();
+    // Подставляем данные нового велосипеда: модель, серийный, № рамы и мотора, цвет.
+    const { data: full } = await supabase
+      .from("bikes")
+      .select("model,serial_number,frame_number,motor_number,color,estimated_value")
+      .eq("id", newBikeId)
+      .maybeSingle();
     if (full) {
       setModel(full.model ?? "");
       setSerialNumber(full.serial_number ?? "");
+      setFrameNumber(full.frame_number ?? "");
+      setMotorNumber(full.motor_number ?? "");
+      if (full.color) setColor(full.color);
+      if (full.estimated_value != null) setEstimatedValue(String(full.estimated_value));
+      const mod = await import("@/lib/contract-pdf");
+      const brand = mod.detectBikeBrand(full.model);
+      setBikeBrand(brand);
+      setPricingOv(mod.defaultPricingForBrand(brand).map((p) => ({ label: p.label, price: String(p.price) })));
     }
   };
 
