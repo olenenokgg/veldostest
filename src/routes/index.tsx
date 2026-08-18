@@ -376,13 +376,14 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
 function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
+  const [damagePayment, setDamagePayment] = useState<string>("cash");
   const [otherCharge, setOtherCharge] = useState("0");
   const [sendToRepair, setSendToRepair] = useState(false);
   const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
   if (!rental) return null;
 
