@@ -77,7 +77,7 @@ function Dashboard() {
           .select("id,bike:bikes(location_id)").eq("status", "active"),
         supabase.from("products").select("id,name,stock,location_id").lt("stock", 5).order("stock"),
         supabase.from("rentals")
-          .select("id,bike_id,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes(model,location_id),customer:customers(full_name,phone)")
+          .select("id,bike_id,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes(model,serial_number,location_id),customer:customers(full_name,phone)")
           .eq("status", "active").lte("end_date", new Date(now.getTime() + 24 * 3600_000).toISOString()).order("end_date").limit(1000),
       ]);
 
@@ -213,7 +213,7 @@ function Dashboard() {
                             <div>
                               <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
                               <div className="text-xs text-muted-foreground">
-                                {r.bike?.model} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
+                                {r.bike?.model}{r.bike?.serial_number ? ` № ${r.bike.serial_number}` : ""} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
                               </div>
                               <div className="text-xs text-muted-foreground">Способ оплаты: {sourceLabel(r.payment_source)}</div>
                             </div>
