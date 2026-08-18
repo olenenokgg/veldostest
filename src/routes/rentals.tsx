@@ -411,8 +411,9 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
         archived: true,
         deposit_returned: depositRetNum,
         damage_charge: damageNum,
+        damage_payment_source: damageNum > 0 ? damagePayment : null,
         other_charge: otherNum,
-      }).eq("id", rental.id);
+      } as any).eq("id", rental.id);
       if (error) { setBusy(false); return toast.error(error.message); }
       if (sendToRepair) {
         await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
