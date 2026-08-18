@@ -501,6 +501,18 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
           <div className="text-sm text-muted-foreground">Залог по договору: <b>{fmtMoney(rental.deposit)}</b></div>
           <div className="space-y-2"><Label>Сколько возвращаем клиенту, ₽</Label><Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} /></div>
           <div className="space-y-2"><Label>Удержание за поломки, ₽</Label><Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
+          {(Number(damage) || 0) > 0 && (
+            <div className="space-y-2">
+              <Label>Способ оплаты штрафа</Label>
+              <Select value={damagePayment} onValueChange={setDamagePayment}>
+                <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Наличные</SelectItem>
+                  <SelectItem value="qr">QR</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-2"><Label>Прочие расходы, ₽ (если залога не хватило)</Label><Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} /></div>
           <div className="rounded-md border p-3 space-y-2">
             <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
