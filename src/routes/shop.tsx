@@ -102,7 +102,7 @@ function ShopPage() {
         <CardContent className="p-0">
           <Table>
             <TableHeader><TableRow>
-              {isOwner && !search.trim() && <TableHead className="w-10"></TableHead>}
+              {canAddProduct && !search.trim() && <TableHead className="w-10"></TableHead>}
               <TableHead>Товар</TableHead><TableHead>Артикул</TableHead>
               {isOwner && <TableHead>Себест.</TableHead>}
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
@@ -121,7 +121,7 @@ function ShopPage() {
                   : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
                 return (
                 <TableRow key={p.id} className={rowCls}>
-                  {isOwner && !search.trim() && (
+                  {canAddProduct && !search.trim() && (
                     <TableCell className="p-1">
                       <div className="flex flex-col">
                         <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={() => move(idx, -1)} title="Выше">
@@ -158,12 +158,16 @@ function ShopPage() {
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
-                    {isOwner && (
+                    {canAddProduct && (
                       <>
                         <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
                           <AlertTriangle className="h-4 w-4 mr-1" /> Списать
                         </Button>
                         <EditProductButton product={p} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
+                      </>
+                    )}
+                    {isOwner && (
+                      <>
                         <Button size="icon" variant="ghost" onClick={async () => {
                           if (!confirm("Удалить товар?")) return;
                           const { error } = await supabase.from("products").delete().eq("id", p.id);
