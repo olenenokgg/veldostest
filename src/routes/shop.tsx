@@ -24,7 +24,8 @@ export const Route = createFileRoute("/shop")({ component: () => <AppShell><Shop
 
 function ShopPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
+  const { isOwner, isManager } = useAuth();
+  const canAddProduct = isOwner || isManager;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
@@ -76,7 +77,7 @@ function ShopPage() {
             {noLocations ? "Сначала добавьте пункт выдачи" : "Товары и остатки выбранного пункта"}
           </p>
         </div>
-        {isOwner && !noLocations && (
+        {canAddProduct && !noLocations && (
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый товар</Button></DialogTrigger>
             <DialogContent>
