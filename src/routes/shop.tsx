@@ -77,7 +77,7 @@ function ShopPage() {
             {noLocations ? "Сначала добавьте пункт выдачи" : "Товары и остатки выбранного пункта"}
           </p>
         </div>
-        {isOwner && !noLocations && (
+        {canAddProduct && !noLocations && (
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый товар</Button></DialogTrigger>
             <DialogContent>
