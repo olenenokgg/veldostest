@@ -124,12 +124,14 @@ function BikesPage() {
                           )}
                         </div>
                         <div className="flex flex-col gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => setProfitFor(b)} title="Доход"><BarChart3 className="h-4 w-4" /></Button>
                           {isOwner && (
-                            <>
-                              <EditBikeButton bike={b} onSaved={() => qc.invalidateQueries({ queryKey: ["bikes"] })} />
-                              <Button size="icon" variant="ghost" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                            </>
+                            <Button size="icon" variant="ghost" onClick={() => setProfitFor(b)} title="Доход"><BarChart3 className="h-4 w-4" /></Button>
+                          )}
+                          {canManageBikes && (
+                            <EditBikeButton bike={b} onSaved={() => qc.invalidateQueries({ queryKey: ["bikes"] })} />
+                          )}
+                          {isOwner && (
+                            <Button size="icon" variant="ghost" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                           )}
                         </div>
                       </div>
