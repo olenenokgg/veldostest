@@ -70,6 +70,8 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   const visibleLocations = useMemo<Loc[]>(() => {
     if (isOwner) return allLocations;
+    // если пунктам сотрудник ещё не назначен — показываем все, иначе он не может работать
+    if (myLocations.length === 0) return allLocations;
     return allLocations.filter((l) => myLocations.includes(l.id));
   }, [isOwner, allLocations, myLocations]);
 
