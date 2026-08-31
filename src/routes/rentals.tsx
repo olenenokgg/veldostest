@@ -82,12 +82,20 @@ function RentalsPage() {
       return naturalCmp(bv, av); // desc
     });
 
-  // Сортировка архивных договоров по сроку возврата велосипеда (по убыванию).
+  // Сортировка архивных договоров по дате возврата (фактической, если есть, иначе сроку) — по убыванию.
   const sortByReturnDate = (rows: any[]) =>
     [...rows].sort((a, b) => {
-      const da = new Date(a.end_date ?? 0).getTime();
-      const db = new Date(b.end_date ?? 0).getTime();
-      return db - da;
+      const getDate = (r: any) =>
+        r.status === "returned" && r.returned_at
+          ? new Date(r.returned_at).getTime()
+          : new Date(r.end_date ?? 0).getTime();
+      const da = getDate(a);
+      const db = getDate(b);
+      if (db !== da) return db - da;
+      return naturalCmp(
+        (b.contract_number ?? "").toString(),
+        (a.contract_number ?? "").toString()
+      );
     });
 
   const filterBySearch = (r: any) => {
