@@ -82,6 +82,14 @@ function RentalsPage() {
       return naturalCmp(bv, av); // desc
     });
 
+  // Сортировка архивных договоров по сроку возврата велосипеда (по убыванию).
+  const sortByReturnDate = (rows: any[]) =>
+    [...rows].sort((a, b) => {
+      const da = new Date(a.end_date ?? 0).getTime();
+      const db = new Date(b.end_date ?? 0).getTime();
+      return db - da;
+    });
+
   const filterBySearch = (r: any) => {
     if (!searchQ.trim()) return true;
     const s = searchQ.trim().toLowerCase();
@@ -94,7 +102,7 @@ function RentalsPage() {
     );
   };
   const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
-  const baseList = sortByContract(
+  const baseList = (tab === "archive" ? sortByReturnDate : sortByContract)(
     (rentals ?? []).filter((r: any) =>
       tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
     ).filter(filterBySearch)
