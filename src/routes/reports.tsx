@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
@@ -38,12 +38,24 @@ const presetLabel: Record<Preset, string> = {
 
 function ReportsPage() {
   const { isOwner } = useAuth();
-  const { cities, locations } = useLocationCtx();
+  const { cities, locations, locationId } = useLocationCtx();
   const [preset, setPreset] = useState<Preset>("month");
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
   // scope: "all" | city:<id> | loc:<id>
-  const [scope, setScope] = useState<string>("all");
+  const [scope, setScope] = useState<string>(locationId ? `loc:${locationId}` : "all");
+  const scopeTouched = useRef(false);
+
+  // По умолчанию показываем отчёт по пункту, выбранному в шапке
+  useEffect(() => {
+    if (scopeTouched.current) return;
+    if (locationId) setScope(`loc:${locationId}`);
+  }, [locationId]);
+
+  const handleScopeChange = (v: string) => {
+    scopeTouched.current = true;
+    setScope(v);
+  };
 
   const range = useMemo(() => {
     if (preset === "custom") {
@@ -693,7 +705,7 @@ function ReportsPage() {
           <div className="flex flex-wrap gap-4 items-end">
             <div className="space-y-2 w-64">
               <Label>Охват</Label>
-              <Select value={scope} onValueChange={setScope}>
+              <Select value={scope} onValueChange={handleScopeChange}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Все города и пункты</SelectItem>
