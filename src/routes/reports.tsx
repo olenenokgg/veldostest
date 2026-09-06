@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
@@ -705,7 +705,7 @@ function ReportsPage() {
           <div className="flex flex-wrap gap-4 items-end">
             <div className="space-y-2 w-64">
               <Label>Охват</Label>
-              <Select value={scope} onValueChange={setScope}>
+              <Select value={scope} onValueChange={handleScopeChange}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Все города и пункты</SelectItem>
