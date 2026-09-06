@@ -38,7 +38,7 @@ const presetLabel: Record<Preset, string> = {
 
 function ReportsPage() {
   const { isOwner } = useAuth();
-  const { cities, locations } = useLocationCtx();
+  const { cities, locations, locationId } = useLocationCtx();
   const [preset, setPreset] = useState<Preset>("month");
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
