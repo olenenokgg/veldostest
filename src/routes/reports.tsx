@@ -43,7 +43,19 @@ function ReportsPage() {
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
   // scope: "all" | city:<id> | loc:<id>
-  const [scope, setScope] = useState<string>("all");
+  const [scope, setScope] = useState<string>(locationId ? `loc:${locationId}` : "all");
+  const scopeTouched = useRef(false);
+
+  // По умолчанию показываем отчёт по пункту, выбранному в шапке
+  useEffect(() => {
+    if (scopeTouched.current) return;
+    if (locationId) setScope(`loc:${locationId}`);
+  }, [locationId]);
+
+  const handleScopeChange = (v: string) => {
+    scopeTouched.current = true;
+    setScope(v);
+  };
 
   const range = useMemo(() => {
     if (preset === "custom") {
