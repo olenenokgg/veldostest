@@ -15,6 +15,7 @@ import { fmtMoney, fmtDateTime, periodLabel, maskPhone } from "@/lib/format";
 import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart, Clock, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
+import { RentalDetailsDialog } from "@/routes/rentals";
 import { toast } from "sonner";
 
 const PAYMENT_SOURCES = [
