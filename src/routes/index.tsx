@@ -211,7 +211,13 @@ function Dashboard() {
                         <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
+                              <button
+                                type="button"
+                                onClick={() => setDetailsId(r.id)}
+                                className="font-medium text-left hover:underline hover:text-primary transition-colors"
+                              >
+                                {r.customer?.full_name ?? "—"}
+                              </button>
                               <div className="text-xs text-muted-foreground">
                                 {r.bike?.model}{r.bike?.serial_number ? ` № ${r.bike.serial_number}` : ""} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
                               </div>
