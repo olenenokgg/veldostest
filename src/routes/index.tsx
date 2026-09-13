@@ -307,6 +307,9 @@ function Dashboard() {
 
       <QuickExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); refresh(); }} />
       <QuickReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); refresh(); }} />
+      {detailsId && detailsRental && (
+        <RentalDetailsDialog rental={detailsRental} onClose={() => setDetailsId(null)} />
+      )}
     </div>
   );
 }
