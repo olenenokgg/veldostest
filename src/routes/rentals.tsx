@@ -575,7 +575,7 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
 }
 
 
-function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
+export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose: () => void }) {
   const { isOwner } = useAuth();
   const qc = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);

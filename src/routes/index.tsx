@@ -15,6 +15,7 @@ import { fmtMoney, fmtDateTime, periodLabel, maskPhone } from "@/lib/format";
 import { AlertTriangle, KeyRound, Package, Wrench, TrendingUp, Coins, ShoppingCart, Clock, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocationCtx } from "@/lib/location-context";
+import { RentalDetailsDialog } from "@/routes/rentals";
 import { toast } from "sonner";
 
 const PAYMENT_SOURCES = [
@@ -32,6 +33,19 @@ function Dashboard() {
   const qc = useQueryClient();
   const [extending, setExtending] = useState<any | null>(null);
   const [returning, setReturning] = useState<any | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const { data: detailsRental } = useQuery({
+    queryKey: ["dashboard-rental-details", detailsId],
+    enabled: !!detailsId,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("*, bike:bikes(*), customer:customers(*)")
+        .eq("id", detailsId!)
+        .maybeSingle();
+      return data;
+    },
+  });
   const [upcomingPage, setUpcomingPage] = useState(1);
   const UPCOMING_PAGE_SIZE = 10;
 
@@ -211,7 +225,13 @@ function Dashboard() {
                         <div key={r.id} className="flex flex-col gap-2 border-b last:border-0 pb-3 last:pb-0">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <div className="font-medium">{r.customer?.full_name ?? "—"}</div>
+                              <button
+                                type="button"
+                                onClick={() => setDetailsId(r.id)}
+                                className="font-medium text-left hover:underline hover:text-primary transition-colors"
+                              >
+                                {r.customer?.full_name ?? "—"}
+                              </button>
                               <div className="text-xs text-muted-foreground">
                                 {r.bike?.model}{r.bike?.serial_number ? ` № ${r.bike.serial_number}` : ""} · {periodLabel(r.period)} · {r.customer?.phone ?? ""}
                               </div>
@@ -288,6 +308,9 @@ function Dashboard() {
 
       <QuickExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); refresh(); }} />
       <QuickReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); refresh(); }} />
+      {detailsId && detailsRental && (
+        <RentalDetailsDialog rental={detailsRental} onClose={() => setDetailsId(null)} />
+      )}
     </div>
   );
 }
