@@ -280,12 +280,31 @@ const SHOP_PAYMENT_SOURCES = [
 function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(product?.price ?? ""));
+  const [total, setTotal] = useState(String(product?.price ?? ""));
   const [paymentSource, setPaymentSource] = useState("cash");
+
+  const onQty = (v: string) => {
+    setQty(v);
+    const q = Number(v) || 0, p = Number(price) || 0;
+    setTotal(String(q * p));
+  };
+  const onPrice = (v: string) => {
+    setPrice(v);
+    const q = Number(qty) || 0, p = Number(v) || 0;
+    setTotal(String(q * p));
+  };
+  const onTotal = (v: string) => {
+    setTotal(v);
+    const q = Number(qty) || 0, t = Number(v) || 0;
+    if (q > 0) setPrice(String(Math.round((t / q) * 100) / 100));
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const q = Number(qty), p = Number(price);
+    const q = Number(qty), t = Number(total) || 0;
+    const unit = q > 0 ? t / q : 0;
     const { error } = await (supabase.from("product_sales") as any).insert({
-      product_id: product.id, quantity: q, unit_price: p, total: q * p,
+      product_id: product.id, quantity: q, unit_price: unit, total: t,
       payment_source: paymentSource,
     });
     if (error) return toast.error(error.message);
@@ -295,8 +314,12 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
     <form onSubmit={submit} className="space-y-4">
       <div className="text-sm text-muted-foreground">{product?.name} · остаток {product?.stock} шт.</div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={product?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
-        <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={product?.stock} value={qty} onChange={(e) => onQty(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => onPrice(e.target.value)} required /></div>
+      </div>
+      <div className="space-y-2">
+        <Label>Итоговая сумма</Label>
+        <Input type="number" step="0.01" value={total} onChange={(e) => onTotal(e.target.value)} required />
       </div>
       <div className="space-y-2">
         <Label>Способ оплаты</Label>
@@ -307,11 +330,12 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
           </SelectContent>
         </Select>
       </div>
-      <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
+      <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney(Number(total) || 0)}</span></div>
       <Button type="submit" className="w-full">Продать</Button>
     </form>
   );
 }
+
 
 
 function WriteoffForm({ product, onDone }: { product: any; onDone: () => void }) {
