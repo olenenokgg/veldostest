@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
-import { Plus, Trash2, Pencil, BarChart3, Wrench } from "lucide-react";
+import { Plus, Trash2, Pencil, BarChart3, Wrench, History } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { fmtMoney, fmtDate, fmtDateTime, periodLabel } from "@/lib/format";
@@ -35,6 +35,7 @@ function BikesPage() {
   const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [profitFor, setProfitFor] = useState<any | null>(null);
+  const [repairsFor, setRepairsFor] = useState<any | null>(null);
   const [search, setSearch] = useState("");
 
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
@@ -127,6 +128,9 @@ function BikesPage() {
                           {isOwner && (
                             <Button size="icon" variant="ghost" onClick={() => setProfitFor(b)} title="Доход"><BarChart3 className="h-4 w-4" /></Button>
                           )}
+                          {!isOwner && isManager && (
+                            <Button size="icon" variant="ghost" onClick={() => setRepairsFor(b)} title="История ремонтов"><History className="h-4 w-4" /></Button>
+                          )}
                           {canManageBikes && (
                             <EditBikeButton bike={b} onSaved={() => qc.invalidateQueries({ queryKey: ["bikes"] })} />
                           )}
@@ -145,7 +149,73 @@ function BikesPage() {
       </div>
 
       <ProfitDialog bike={profitFor} onClose={() => setProfitFor(null)} />
+      <RepairHistoryDialog bike={repairsFor} onClose={() => setRepairsFor(null)} />
     </div>
+  );
+}
+
+function RepairHistoryDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
+  const { data } = useQuery({
+    queryKey: ["bike-repair-history", bike?.id],
+    enabled: !!bike,
+    queryFn: async () => {
+      const { data: repairs } = await supabase
+        .from("repairs")
+        .select("id,repair_number,created_at,completed_at,description,master_note,status,master_id")
+        .eq("bike_id", bike.id)
+        .order("created_at", { ascending: false });
+      const list = repairs ?? [];
+      const masterIds = Array.from(new Set(list.map((r: any) => r.master_id).filter(Boolean)));
+      const masterMap: Record<string, string> = {};
+      if (masterIds.length) {
+        const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", masterIds as string[]);
+        (profs ?? []).forEach((p: any) => { masterMap[p.id] = p.full_name; });
+      }
+      return list.map((r: any) => ({ ...r, master_name: r.master_id ? masterMap[r.master_id] ?? "—" : "—" }));
+    },
+  });
+  if (!bike) return null;
+  const statusLabel: Record<string, string> = { in_progress: "В работе", completed: "Готово", paid_out: "Завершён" };
+  return (
+    <Dialog open={!!bike} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>История ремонтов: {bike.model}{bike.serial_number ? ` · №${bike.serial_number}` : ""}</DialogTitle>
+        </DialogHeader>
+        {!data?.length ? (
+          <p className="text-sm text-muted-foreground">Ремонтов не было</p>
+        ) : (
+          <div className="border rounded overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>№</TableHead>
+                  <TableHead>Принят</TableHead>
+                  <TableHead>Завершён</TableHead>
+                  <TableHead>Что сделать</TableHead>
+                  <TableHead>Что сделано</TableHead>
+                  <TableHead>Мастер</TableHead>
+                  <TableHead>Статус</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.map((r: any) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap">{r.repair_number ?? "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{fmtDate(r.created_at)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{r.completed_at ? fmtDate(r.completed_at) : "—"}</TableCell>
+                    <TableCell className="max-w-[240px] whitespace-pre-wrap">{r.description}</TableCell>
+                    <TableCell className="max-w-[240px] whitespace-pre-wrap">{r.master_note || "—"}</TableCell>
+                    <TableCell>{r.master_name}</TableCell>
+                    <TableCell><Badge variant="outline">{statusLabel[r.status] ?? r.status}</Badge></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
