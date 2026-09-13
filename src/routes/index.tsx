@@ -32,6 +32,19 @@ function Dashboard() {
   const qc = useQueryClient();
   const [extending, setExtending] = useState<any | null>(null);
   const [returning, setReturning] = useState<any | null>(null);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const { data: detailsRental } = useQuery({
+    queryKey: ["dashboard-rental-details", detailsId],
+    enabled: !!detailsId,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("*, bike:bikes(*), customer:customers(*)")
+        .eq("id", detailsId!)
+        .maybeSingle();
+      return data;
+    },
+  });
   const [upcomingPage, setUpcomingPage] = useState(1);
   const UPCOMING_PAGE_SIZE = 10;
 
