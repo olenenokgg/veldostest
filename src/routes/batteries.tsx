@@ -187,6 +187,7 @@ function NewBatteryForm({ suggestedNumber, types, locationId, onDone }: { sugges
       number: number.trim(),
       type: type.trim() || "60V21Ah",
       notes: notes || null,
+      location_id: locationId,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
