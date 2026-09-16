@@ -772,11 +772,14 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   });
 
   const { data: editableBatteries } = useQuery({
-    queryKey: ["batteries-editable", rental.id],
+    queryKey: ["batteries-editable", rental.id, locationId ?? cityId],
     queryFn: async () => {
       const own = (Array.isArray(rental.battery_ids) ? rental.battery_ids : []) as string[];
+      let availQ = (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available");
+      if (locationId) availQ = availQ.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) availQ = availQ.in("location_id", cityLocationIds);
       const [avail, owned] = await Promise.all([
-        (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available"),
+        availQ,
         own.length ? (supabase as any).from("batteries").select("id,number,type,status").in("id", own) : Promise.resolve({ data: [] }),
       ]);
       const map = new Map<string, any>();
@@ -1394,8 +1397,14 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: availableBatteries } = useQuery({
-    queryKey: ["batteries-available"],
-    queryFn: async () => (await (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available").order("number")).data ?? [],
+    queryKey: ["batteries-available", locationId ?? cityId],
+    queryFn: async () => {
+      let q = (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available").order("number");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      return (await q).data ?? [];
+    },
   });
 
   const { data: bikes } = useQuery({

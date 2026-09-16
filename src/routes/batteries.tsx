@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BatteryCharging, Plus, Trash2, Tag, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/batteries")({
   component: () => <AppShell><BatteriesPage /></AppShell>,
@@ -27,14 +28,22 @@ const STATUS_LABEL: Record<string, string> = {
 
 function BatteriesPage() {
   const qc = useQueryClient();
+  const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [search, setSearch] = useState("");
 
+  const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
+
   const { data: items } = useQuery({
-    queryKey: ["batteries"],
-    queryFn: async () =>
-      (await (supabase as any).from("batteries").select("*").order("number")).data ?? [],
+    queryKey: ["batteries", locationId ?? cityId],
+    queryFn: async () => {
+      let q = (supabase as any).from("batteries").select("*").order("number");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      return (await q).data ?? [];
+    },
   });
 
   const { data: types } = useQuery({
@@ -89,6 +98,7 @@ function BatteriesPage() {
               <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
               <NewBatteryForm
                 suggestedNumber={nextSuggestedNumber()}
+                locationId={locationId}
                 types={types ?? []}
                 onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
               />
@@ -164,7 +174,7 @@ function BatteriesPage() {
   );
 }
 
-function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: string; types: any[]; onDone: () => void }) {
+function NewBatteryForm({ suggestedNumber, types, locationId, onDone }: { suggestedNumber: string; types: any[]; locationId: string | null; onDone: () => void }) {
   const [number, setNumber] = useState(suggestedNumber);
   const [type, setType] = useState<string>(types[0]?.name ?? "60V21Ah");
   const [notes, setNotes] = useState("");
@@ -177,6 +187,7 @@ function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: s
       number: number.trim(),
       type: type.trim() || "60V21Ah",
       notes: notes || null,
+      location_id: locationId,
     });
     setBusy(false);
     if (error) return toast.error(error.message);
