@@ -1477,7 +1477,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [locationId]);
+
 
 
   // авто-подставка существующего клиента по телефону
