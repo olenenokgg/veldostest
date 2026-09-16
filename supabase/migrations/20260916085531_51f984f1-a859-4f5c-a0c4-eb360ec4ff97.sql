@@ -1,0 +1,2 @@
+ALTER TABLE public.bikes DROP CONSTRAINT IF EXISTS bikes_serial_number_key;
+CREATE UNIQUE INDEX IF NOT EXISTS bikes_location_serial_key ON public.bikes (location_id, serial_number) WHERE serial_number IS NOT NULL;
