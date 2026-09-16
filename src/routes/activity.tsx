@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Undo2, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 import {
   Table,
   TableBody,
