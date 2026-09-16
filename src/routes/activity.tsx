@@ -84,7 +84,7 @@ function ActivityPage() {
   };
 
   const { data: logs } = useQuery({
-    queryKey: ["all-audit"],
+    queryKey: ["all-audit", locationId ?? cityId],
     enabled: !!isOwner,
     queryFn: async () => {
       const [
