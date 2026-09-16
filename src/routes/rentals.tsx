@@ -1440,17 +1440,20 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner").order("full_name")).data ?? [],
   });
 
-  // Автонумерация: подставляем следующий по порядку номер договора
+  // Автонумерация: следующий номер договора считаем отдельно по каждому пункту проката
   useEffect(() => {
     if (contractNumber) return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
+      let q = supabase
         .from("rentals")
-        .select("contract_number")
+        .select("contract_number, bikes!inner(location_id)")
         .not("contract_number", "is", null)
         .order("created_at", { ascending: false })
         .limit(200);
+      if (locationId) q = q.eq("bikes.location_id", locationId);
+      const { data } = await q;
+
       if (cancelled || !data) return;
       let maxNum = 0;
       let prefix = "";
@@ -1474,7 +1477,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [locationId]);
+
 
 
   // авто-подставка существующего клиента по телефону
