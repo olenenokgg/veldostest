@@ -172,7 +172,7 @@ function ContractTemplatesPage() {
     }
   };
 
-  if (!isOwner) {
+  if (!isOwner || !allowed) {
     return <div className="p-6 text-muted-foreground">Раздел доступен только владельцу.</div>;
   }
 
