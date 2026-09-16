@@ -98,6 +98,7 @@ function BatteriesPage() {
               <DialogHeader><DialogTitle>Новый аккумулятор</DialogTitle></DialogHeader>
               <NewBatteryForm
                 suggestedNumber={nextSuggestedNumber()}
+                locationId={locationId}
                 types={types ?? []}
                 onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["batteries"] }); }}
               />
