@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BatteryCharging, Plus, Trash2, Tag, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/batteries")({
   component: () => <AppShell><BatteriesPage /></AppShell>,
