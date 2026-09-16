@@ -168,7 +168,14 @@ function AppShellInner({ children }: { children: ReactNode }) {
     return <RedirectOnce to="/repairs" />;
   }
 
-  const visible = items.filter((i) => i.roles.some((r) => roles.includes(r)));
+  const visible = items
+    .filter((i) => i.roles.some((r) => roles.includes(r)))
+    // Шаблоны договоров доступны только главному владельцу
+    .filter(
+      (i) =>
+        i.to !== "/contract-templates" ||
+        (user.email ?? "").toLowerCase() === "divanenkogm@gmail.com",
+    );
 
   return (
     <div className="min-h-screen flex bg-background">
