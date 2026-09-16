@@ -21,6 +21,7 @@ import {
   Tag,
   PackagePlus,
   Wallet,
+  FileSignature,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +46,7 @@ const items = [
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/expenses", label: "Прочие расходы", icon: Wallet, roles: ["owner", "manager"] },
   { to: "/reports", label: "Отчёты", icon: FileText, roles: ["owner"] },
+  { to: "/contract-templates", label: "Шаблоны договоров", icon: FileSignature, roles: ["owner"] },
 
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
   { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner"] },

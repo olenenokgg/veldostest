@@ -239,6 +239,56 @@ export type Database = {
         }
         Relationships: []
       }
+      contract_templates: {
+        Row: {
+          contract_overrides: Json
+          created_at: string
+          extra_contract: Json
+          extra_handover: Json
+          handover_overrides: Json
+          id: string
+          intro_contract: string | null
+          intro_handover: string | null
+          lessor: Json
+          location_id: string
+          updated_at: string
+        }
+        Insert: {
+          contract_overrides?: Json
+          created_at?: string
+          extra_contract?: Json
+          extra_handover?: Json
+          handover_overrides?: Json
+          id?: string
+          intro_contract?: string | null
+          intro_handover?: string | null
+          lessor?: Json
+          location_id: string
+          updated_at?: string
+        }
+        Update: {
+          contract_overrides?: Json
+          created_at?: string
+          extra_contract?: Json
+          extra_handover?: Json
+          handover_overrides?: Json
+          id?: string
+          intro_contract?: string | null
+          intro_handover?: string | null
+          lessor?: Json
+          location_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_templates_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: true
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           actual_address: string | null
