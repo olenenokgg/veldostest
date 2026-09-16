@@ -27,14 +27,22 @@ const STATUS_LABEL: Record<string, string> = {
 
 function BatteriesPage() {
   const qc = useQueryClient();
+  const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [search, setSearch] = useState("");
 
+  const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
+
   const { data: items } = useQuery({
-    queryKey: ["batteries"],
-    queryFn: async () =>
-      (await (supabase as any).from("batteries").select("*").order("number")).data ?? [],
+    queryKey: ["batteries", locationId ?? cityId],
+    queryFn: async () => {
+      let q = (supabase as any).from("batteries").select("*").order("number");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      return (await q).data ?? [];
+    },
   });
 
   const { data: types } = useQuery({
