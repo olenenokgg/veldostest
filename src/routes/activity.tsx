@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Undo2, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { useLocationCtx } from "@/lib/location-context";
 import {
   Table,
   TableBody,
@@ -57,6 +58,8 @@ const ACTION_LABEL: Record<string, string> = {
 
 function ActivityPage() {
   const { isOwner, loading } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
   const qc = useQueryClient();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
@@ -84,7 +87,7 @@ function ActivityPage() {
   };
 
   const { data: logs } = useQuery({
-    queryKey: ["all-audit"],
+    queryKey: ["all-audit", locationId ?? cityId],
     enabled: !!isOwner,
     queryFn: async () => {
       const [
@@ -96,7 +99,12 @@ function ActivityPage() {
         { data: repairs },
         { data: products },
       ] = await Promise.all([
-        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500),
+        (() => {
+          let q = supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500);
+          if (locationId) q = q.eq("location_id", locationId);
+          else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+          return q;
+        })(),
         supabase.from("profiles").select("id,full_name"),
         supabase.from("bikes").select("id,model,serial_number,color"),
         supabase.from("customers").select("id,full_name,phone"),

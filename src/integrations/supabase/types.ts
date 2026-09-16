@@ -22,6 +22,7 @@ export type Database = {
           entity: string
           entity_id: string | null
           id: string
+          location_id: string | null
           user_id: string | null
         }
         Insert: {
@@ -31,6 +32,7 @@ export type Database = {
           entity: string
           entity_id?: string | null
           id?: string
+          location_id?: string | null
           user_id?: string | null
         }
         Update: {
@@ -40,9 +42,18 @@ export type Database = {
           entity?: string
           entity_id?: string | null
           id?: string
+          location_id?: string | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       batteries: {
         Row: {
