@@ -57,6 +57,8 @@ const ACTION_LABEL: Record<string, string> = {
 
 function ActivityPage() {
   const { isOwner, loading } = useAuth();
+  const { locationId, cityId, locations } = useLocationCtx();
+  const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
   const qc = useQueryClient();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
