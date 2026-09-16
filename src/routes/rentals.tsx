@@ -868,13 +868,16 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setBikeBrand(brand);
       setContractBlocks(mod.DEFAULT_CONTRACT_BLOCKS as any);
       setHandoverBlocks(mod.DEFAULT_HANDOVER_BLOCKS as any);
-      setContractOv(ov.contract ?? {});
-      setHandoverOv(ov.handover ?? {});
-      setIntroContract(ov.introContract ?? mod.DEFAULT_CONTRACT_INTRO);
-      setIntroHandover(ov.introHandover ?? mod.DEFAULT_HANDOVER_INTRO);
-      setLessorOv(ov.lessor ?? mod.DEFAULT_LESSOR);
-      setExtraContract(ov.extraContract ?? []);
-      setExtraHandover(ov.extraHandover ?? []);
+      // Подтягиваем шаблон пункта проката, если у договора нет своих правок
+      const { overridesForLocation } = await import("@/lib/contract-templates");
+      const tpl: any = await overridesForLocation(bk.location_id ?? null);
+      setContractOv(ov.contract ?? tpl.contract ?? {});
+      setHandoverOv(ov.handover ?? tpl.handover ?? {});
+      setIntroContract(ov.introContract ?? tpl.introContract ?? mod.DEFAULT_CONTRACT_INTRO);
+      setIntroHandover(ov.introHandover ?? tpl.introHandover ?? mod.DEFAULT_HANDOVER_INTRO);
+      setLessorOv(ov.lessor ?? tpl.lessor ?? mod.DEFAULT_LESSOR);
+      setExtraContract(ov.extraContract ?? tpl.extraContract ?? []);
+      setExtraHandover(ov.extraHandover ?? tpl.extraHandover ?? []);
       const defPricing = mod.defaultPricingForBrand(brand);
       const pricing = (ov.pricing as { label: string; price: number | string }[] | undefined) ?? defPricing;
       setPricingOv(pricing.map((p) => ({ label: p.label, price: String(p.price) })));
