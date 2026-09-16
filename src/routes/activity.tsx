@@ -96,7 +96,12 @@ function ActivityPage() {
         { data: repairs },
         { data: products },
       ] = await Promise.all([
-        supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500),
+        (() => {
+          let q = supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(500);
+          if (locationId) q = q.eq("location_id", locationId);
+          else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+          return q;
+        })(),
         supabase.from("profiles").select("id,full_name"),
         supabase.from("bikes").select("id,model,serial_number,color"),
         supabase.from("customers").select("id,full_name,phone"),
