@@ -1397,8 +1397,14 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: availableBatteries } = useQuery({
-    queryKey: ["batteries-available"],
-    queryFn: async () => (await (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available").order("number")).data ?? [],
+    queryKey: ["batteries-available", locationId ?? cityId],
+    queryFn: async () => {
+      let q = (supabase as any).from("batteries").select("id,number,type,status").eq("status", "available").order("number");
+      if (locationId) q = q.eq("location_id", locationId);
+      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
+      else return [];
+      return (await q).data ?? [];
+    },
   });
 
   const { data: bikes } = useQuery({
