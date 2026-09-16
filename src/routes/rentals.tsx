@@ -1624,7 +1624,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const selectedNumbers = (availableBatteries ?? [])
         .filter((b: any) => selectedBatteryIds.includes(b.id))
         .map((b: any) => b.number);
+      // Шаблон договора конкретного пункта проката (данные арендодателя, изменённые и новые пункты)
+      const { overridesForLocation } = await import("@/lib/contract-templates");
+      const tplOverrides = await overridesForLocation(bike?.location_id ?? locationId);
       const overridesObj = {
+        ...tplOverrides,
         bikeBatteryCount: Number(batteryCount) || selectedBatteryIds.length || 0,
         bikeBatteryType: batteryType || "60V21Ah",
         bikeBatteryNumbers: selectedNumbers,
