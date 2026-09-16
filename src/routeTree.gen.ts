@@ -19,6 +19,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as MyBookingsRouteImport } from './routes/my-bookings'
 import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as CustomersRouteImport } from './routes/customers'
+import { Route as ContractTemplatesRouteImport } from './routes/contract-templates'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as BookingsRouteImport } from './routes/bookings'
 import { Route as BookRouteImport } from './routes/book'
@@ -80,6 +81,11 @@ const ExpensesRoute = ExpensesRouteImport.update({
 const CustomersRoute = CustomersRouteImport.update({
   id: '/customers',
   path: '/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContractTemplatesRoute = ContractTemplatesRouteImport.update({
+  id: '/contract-templates',
+  path: '/contract-templates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogRoute = CatalogRouteImport.update({
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
+  '/contract-templates': typeof ContractTemplatesRoute
   '/customers': typeof CustomersRoute
   '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
+  '/contract-templates': typeof ContractTemplatesRoute
   '/customers': typeof CustomersRoute
   '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/book': typeof BookRoute
   '/bookings': typeof BookingsRoute
   '/catalog': typeof CatalogRoute
+  '/contract-templates': typeof ContractTemplatesRoute
   '/customers': typeof CustomersRoute
   '/expenses': typeof ExpensesRoute
   '/my-bookings': typeof MyBookingsRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/bookings'
     | '/catalog'
+    | '/contract-templates'
     | '/customers'
     | '/expenses'
     | '/my-bookings'
@@ -253,6 +263,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/bookings'
     | '/catalog'
+    | '/contract-templates'
     | '/customers'
     | '/expenses'
     | '/my-bookings'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/bookings'
     | '/catalog'
+    | '/contract-templates'
     | '/customers'
     | '/expenses'
     | '/my-bookings'
@@ -302,6 +314,7 @@ export interface RootRouteChildren {
   BookRoute: typeof BookRoute
   BookingsRoute: typeof BookingsRoute
   CatalogRoute: typeof CatalogRoute
+  ContractTemplatesRoute: typeof ContractTemplatesRoute
   CustomersRoute: typeof CustomersRoute
   ExpensesRoute: typeof ExpensesRoute
   MyBookingsRoute: typeof MyBookingsRoute
@@ -386,6 +399,13 @@ declare module '@tanstack/react-router' {
       path: '/customers'
       fullPath: '/customers'
       preLoaderRoute: typeof CustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contract-templates': {
+      id: '/contract-templates'
+      path: '/contract-templates'
+      fullPath: '/contract-templates'
+      preLoaderRoute: typeof ContractTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalog': {
@@ -486,6 +506,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   BookingsRoute: BookingsRoute,
   CatalogRoute: CatalogRoute,
+  ContractTemplatesRoute: ContractTemplatesRoute,
   CustomersRoute: CustomersRoute,
   ExpensesRoute: ExpensesRoute,
   MyBookingsRoute: MyBookingsRoute,
