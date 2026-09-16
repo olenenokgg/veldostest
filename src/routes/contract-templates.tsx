@@ -38,7 +38,9 @@ type LessorForm = { name: string; address: string; phone: string; email: string;
 
 function ContractTemplatesPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
+  const { isOwner, user } = useAuth();
+  // Раздел доступен только главному владельцу
+  const allowed = (user?.email ?? "").toLowerCase() === "divanenkogm@gmail.com";
   const { locations, cityId, locationId } = useLocationCtx();
   const cityLocs = useMemo(
     () => (cityId ? locations.filter((l) => l.city_id === cityId) : locations),
