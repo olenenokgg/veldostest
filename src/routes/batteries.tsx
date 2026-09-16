@@ -174,7 +174,7 @@ function BatteriesPage() {
   );
 }
 
-function NewBatteryForm({ suggestedNumber, types, onDone }: { suggestedNumber: string; types: any[]; onDone: () => void }) {
+function NewBatteryForm({ suggestedNumber, types, locationId, onDone }: { suggestedNumber: string; types: any[]; locationId: string | null; onDone: () => void }) {
   const [number, setNumber] = useState(suggestedNumber);
   const [type, setType] = useState<string>(types[0]?.name ?? "60V21Ah");
   const [notes, setNotes] = useState("");
