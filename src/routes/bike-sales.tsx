@@ -251,24 +251,83 @@ function NewForm({ defaultLocationId, onDone }: { defaultLocationId: string | nu
 function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(item?.price ?? ""));
+  const [withContract, setWithContract] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [c, setC] = useState({
+    number: "", buyerName: "", passportSeries: "", passportIssuedBy: "", passportIssuedDate: "",
+    registrationAddress: "", phone: "", email: "",
+    model: item?.name ?? "", frame: "", motor: "", color: "", year: "",
+    equipment: "Зарядное устройство, ключи, документы",
+  });
+  const set = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC((s) => ({ ...s, [k]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = Number(qty), p = Number(price);
+    if (withContract && !c.buyerName.trim()) return toast.error("Укажите ФИО покупателя");
+    setBusy(true);
     const { error } = await (supabase.from("sale_bike_sales") as any).insert({
       sale_bike_id: item.id, quantity: q, unit_price: p, total: q * p,
     });
-    if (error) return toast.error(error.message);
+    if (error) { setBusy(false); return toast.error(error.message); }
+    if (withContract) {
+      try {
+        const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
+        const blob = await buildSaleContractPdfBlob({ ...c, date: new Date(), amount: q * p });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Договор купли-продажи ${c.number || ""} ${c.buyerName}.pdf`.replace(/\s+/g, " ").trim();
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } catch (err: any) {
+        toast.error("Продажа учтена, но договор не сформировался: " + (err?.message ?? ""));
+      }
+    }
+    setBusy(false);
     toast.success("Продажа учтена"); onDone();
   };
+  const F = (label: string, k: keyof typeof c, type = "text") => (
+    <div className="space-y-1"><Label className="text-xs">{label}</Label><Input type={type} value={c[k]} onChange={set(k)} /></div>
+  );
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
       <div className="text-sm text-muted-foreground">{item?.name} · остаток {item?.stock} шт.</div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={item?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
-      <Button type="submit" className="w-full">Продать</Button>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={withContract} onChange={(e) => setWithContract(e.target.checked)} />
+        Оформить договор купли-продажи
+      </label>
+      {withContract && (
+        <div className="space-y-3 border rounded-md p-3">
+          <div className="font-medium text-sm">Покупатель</div>
+          <div className="grid grid-cols-2 gap-3">
+            {F("№ договора", "number")}
+            {F("ФИО покупателя", "buyerName")}
+            {F("Паспорт (серия и номер)", "passportSeries")}
+            {F("Дата выдачи", "passportIssuedDate", "date")}
+          </div>
+          {F("Кем выдан", "passportIssuedBy")}
+          {F("Адрес регистрации", "registrationAddress")}
+          <div className="grid grid-cols-2 gap-3">
+            {F("Телефон", "phone")}
+            {F("Эл. почта", "email")}
+          </div>
+          <div className="font-medium text-sm pt-2">Велосипед</div>
+          <div className="grid grid-cols-2 gap-3">
+            {F("Марка, модель", "model")}
+            {F("Рама (номер / материал)", "frame")}
+            {F("Мотор (мощность / производитель)", "motor")}
+            {F("Цвет", "color")}
+            {F("Год выпуска", "year")}
+          </div>
+          {F("Комплектация", "equipment")}
+        </div>
+      )}
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : withContract ? "Продать и скачать договор" : "Продать"}</Button>
     </form>
   );
 }
