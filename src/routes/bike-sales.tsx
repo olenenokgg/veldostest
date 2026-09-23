@@ -261,6 +261,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
     registrationAddress: "", phone: "", email: "",
     model: item?.name ?? "", frame: "", motor: "", color: "", year: "",
     equipment: "Зарядное устройство, ключи, документы",
+    documents: "Инструкция/Паспорт изделия, Гарантийный талон",
   });
   const set = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC((s) => ({ ...s, [k]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
@@ -338,9 +339,10 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
             {F("Год выпуска", "year")}
           </div>
           {F("Комплектация", "equipment")}
+          {F("Документы, передаваемые с товаром (для акта)", "documents")}
         </div>
       )}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : withContract ? "Продать и скачать договор" : "Продать"}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : withContract ? "Продать и скачать договор с актом" : "Продать"}</Button>
     </form>
   );
 }
@@ -439,7 +441,7 @@ function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[
                 <TableCell>{r.data?.model ?? "—"}</TableCell>
                 <TableCell>{fmtMoney(r.amount)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap space-x-1">
-                  <Button size="sm" variant="outline" onClick={() => download(r)}>Скачать PDF</Button>
+                  <Button size="sm" variant="outline" onClick={() => download(r)}>Договор + акт</Button>
                   {canDelete && (
                     <Button size="icon" variant="ghost" onClick={async () => {
                       if (!confirm("Удалить договор из архива?")) return;
