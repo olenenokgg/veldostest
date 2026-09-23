@@ -1,5 +1,5 @@
 // Договор купли-продажи велосипеда (PDF).
-import { toBlob } from "@/lib/contract-pdf";
+import { toBlob, DEFAULT_LESSOR, type Lessor } from "@/lib/contract-pdf";
 
 export type SaleContractData = {
   number: string;
@@ -18,6 +18,7 @@ export type SaleContractData = {
   year: string;
   equipment: string;
   amount: number;
+  seller?: Lessor;
 };
 
 const ONES_M = ["", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
@@ -65,7 +66,8 @@ const h = (t: string) => ({ text: t, bold: true, alignment: "center", margin: [0
 const p = (t: any) => ({ text: t, margin: [0, 0, 0, 4], alignment: "justify" });
 
 export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blob> {
-  const dd = d.date;
+  const dd = new Date(d.date);
+  const sl = d.seller ?? DEFAULT_LESSOR;
   const amount = Math.round(d.amount);
   const amountWords = numberToWordsRu(amount);
   const cap = amountWords.charAt(0).toUpperCase() + amountWords.slice(1);
@@ -78,7 +80,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
     content: [
       { text: `ДОГОВОР КУПЛИ-ПРОДАЖИ № ${blank(d.number, "___")}`, bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
       { columns: [{ text: "г. Москва" }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
-      p(["Индивидуальный предприниматель Стребков Павел Вячеславович, именуемый в дальнейшем «Продавец», действующий на основании Свидетельства о государственной регистрации, с одной стороны, и ", { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:"]),
+      p([`${sl.name}, именуемый в дальнейшем «Продавец», действующий на основании Свидетельства о государственной регистрации, с одной стороны, и `, { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:"]),
       h("1. ПРЕДМЕТ ДОГОВОРА"),
       p("1.1. Продавец обязуется передать в собственность Покупателя, а Покупатель обязуется принять и оплатить следующее имущество (далее — «Товар»): Электрический велосипед со следующими характеристиками:"),
       {
@@ -103,7 +105,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
       p("2.2. Оплата производится Покупателем в следующем порядке: Единовременно в полном объеме путем внесения наличных денежных средств в кассу Продавца или безналичным переводом на расчетный счет Продавца в день подписания настоящего Договора."),
       p("2.3. Обязательство Покупателя по оплате считается исполненным с момента зачисления денежных средств на расчетный счет Продавца (при безналичном расчете) или в момент передачи наличных денежных средств (при расчете наличными)."),
       h("3. ПОРЯДОК ПЕРЕДАЧИ ТОВАРА"),
-      p("3.1. Передача Товара осуществляется по месту нахождения Продавца по адресу: г. Москва, ул. Татьяны Макаровой, д. 10."),
+      p(`3.1. Передача Товара осуществляется по месту нахождения Продавца по адресу: ${sl.address}.`),
       p("3.2. Товар должен быть передан Покупателю в течение 1 (одного) рабочего дня с момента исполнения Покупателем обязательства по предоплате (если она предусмотрена) или в день подписания Договора (при условии полной оплаты)."),
       p("3.3. Фактическая передача Товара оформляется двусторонним Актом приема-передачи, который подтверждает осмотр Товара Покупателем, отсутствие у него претензий к качеству, количеству и комплектности."),
       p("3.4. Риск случайной гибели или случайного повреждения Товара переходит от Продавца к Покупателю с момента подписания Сторонами Акта приема-передачи."),
@@ -131,14 +133,14 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
           widths: ["50%", "50%"],
           body: [
             [{ text: "ПРОДАВЕЦ", bold: true }, { text: "ПОКУПАТЕЛЬ", bold: true }],
-            ["ИП Стребков Павел Вячеславович", blank(d.buyerName)],
-            ["Адрес: г. Москва, ул. Татьяны Макаровой, д. 10", `Паспорт: ${blank(d.passportSeries, "серия ______ № ____________")}`],
+            [sl.name, blank(d.buyerName)],
+            [`Адрес: ${sl.address}`, `Паспорт: ${blank(d.passportSeries, "серия ______ № ____________")}`],
             ["", `Выдан: ${blank(d.passportIssuedBy)}`],
             ["", `Дата выдачи: ${blank(fmtD(d.passportIssuedDate))}`],
-            ["Тел.: 8-915-189-53-33", `Адрес регистрации: ${blank(d.registrationAddress)}`],
-            ["Эл. почта: VELDOS21@yandex.ru", `Тел.: ${blank(d.phone)}`],
+            [`Тел.: ${sl.phone}`, `Адрес регистрации: ${blank(d.registrationAddress)}`],
+            [`Эл. почта: ${sl.email}`, `Тел.: ${blank(d.phone)}`],
             ["", `Эл. почта: ${blank(d.email)}`],
-            [{ text: "_________________ / П.В. Стребков /", margin: [0, 16, 0, 0] }, { text: `_________________ / ${blank(d.buyerName, "____________")} /`, margin: [0, 16, 0, 0] }],
+            [{ text: `_________________ / ${sl.signLabel} /`, margin: [0, 16, 0, 0] }, { text: `_________________ / ${blank(d.buyerName, "____________")} /`, margin: [0, 16, 0, 0] }],
           ],
         },
         layout: "noBorders",
