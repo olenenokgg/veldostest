@@ -441,6 +441,7 @@ function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[
                 <TableCell>{r.data?.model ?? "—"}</TableCell>
                 <TableCell>{fmtMoney(r.amount)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap space-x-1">
+                  <EditContractBtn row={r} onSaved={() => qc.invalidateQueries({ queryKey: ["sale_contracts"] })} />
                   <Button size="sm" variant="outline" onClick={() => download(r)}>Договор + акт</Button>
                   {canDelete && (
                     <Button size="icon" variant="ghost" onClick={async () => {
