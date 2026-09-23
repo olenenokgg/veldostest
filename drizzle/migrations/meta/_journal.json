@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790197259980,
+      "tag": "0000_create_sale_contracts",
+      "breakpoints": true
+    }
+  ]
+}

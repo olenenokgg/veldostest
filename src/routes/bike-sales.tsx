@@ -176,6 +176,8 @@ function BikeSalesPage() {
         </CardContent>
       </Card>
 
+      <SaleContractsArchive locationIds={locationId ? [locationId] : cityLocationIds} canDelete={isOwner} />
+
       <Dialog open={!!openSell} onOpenChange={(v) => !v && setOpenSell(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Продажа</DialogTitle></DialogHeader>
@@ -251,6 +253,7 @@ function NewForm({ defaultLocationId, onDone }: { defaultLocationId: string | nu
 function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(item?.price ?? ""));
+  const qc = useQueryClient();
   const [withContract, setWithContract] = useState(true);
   const [busy, setBusy] = useState(false);
   const [c, setC] = useState({
@@ -272,7 +275,16 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
     if (withContract) {
       try {
         const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
-        const blob = await buildSaleContractPdfBlob({ ...c, date: new Date(), amount: q * p });
+        const { overridesForLocation } = await import("@/lib/contract-templates");
+        const { DEFAULT_LESSOR } = await import("@/lib/contract-pdf");
+        const ov = await overridesForLocation(item.location_id);
+        const payload = { ...c, date: new Date().toISOString() as any, amount: q * p, seller: ov.lessor ?? DEFAULT_LESSOR };
+        const { error: aErr } = await (supabase.from("sale_contracts") as any).insert({
+          location_id: item.location_id, sale_bike_id: item.id, number: c.number || null,
+          buyer_name: c.buyerName, amount: q * p, data: payload,
+        });
+        if (aErr) toast.error("Договор не сохранён в архив: " + aErr.message);
+        const blob = await buildSaleContractPdfBlob(payload);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -284,6 +296,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
       }
     }
     setBusy(false);
+    qc.invalidateQueries({ queryKey: ["sale_contracts"] });
     toast.success("Продажа учтена"); onDone();
   };
   const F = (label: string, k: keyof typeof c, type = "text") => (
@@ -377,5 +390,71 @@ function EditBtn({ item, onSaved }: { item: any; onSaved: () => void }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[]; canDelete: boolean }) {
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const { data } = useQuery({
+    queryKey: ["sale_contracts", locationIds.join(",")],
+    queryFn: async () => {
+      if (locationIds.length === 0) return [];
+      const { data, error } = await (supabase.from("sale_contracts") as any)
+        .select("*").in("location_id", locationIds).order("created_at", { ascending: false });
+      if (error) throw error; return data ?? [];
+    },
+  });
+  const download = async (r: any) => {
+    try {
+      const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
+      const blob = await buildSaleContractPdfBlob(r.data);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `Договор купли-продажи ${r.number ?? ""} ${r.buyer_name}.pdf`.replace(/\s+/g, " ").trim();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e: any) { toast.error(e?.message ?? "Ошибка"); }
+  };
+  const s = q.trim().toLowerCase();
+  const rows = (data ?? []).filter((r: any) => !s || (r.buyer_name ?? "").toLowerCase().includes(s) || (r.number ?? "").toLowerCase().includes(s) || (r.data?.model ?? "").toLowerCase().includes(s));
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h2 className="text-xl font-semibold">Архив договоров купли-продажи</h2>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по ФИО, номеру, модели…" className="max-w-xs" />
+      </div>
+      <Card><CardContent className="p-0">
+        <Table>
+          <TableHeader><TableRow>
+            <TableHead>№</TableHead><TableHead>Дата</TableHead><TableHead>Покупатель</TableHead>
+            <TableHead>Велосипед</TableHead><TableHead>Сумма</TableHead><TableHead></TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {rows.map((r: any) => (
+              <TableRow key={r.id}>
+                <TableCell>{r.number ?? "—"}</TableCell>
+                <TableCell>{new Date(r.created_at).toLocaleDateString("ru-RU")}</TableCell>
+                <TableCell>{r.buyer_name}{r.data?.phone ? <div className="text-xs text-muted-foreground">{r.data.phone}</div> : null}</TableCell>
+                <TableCell>{r.data?.model ?? "—"}</TableCell>
+                <TableCell>{fmtMoney(r.amount)}</TableCell>
+                <TableCell className="text-right whitespace-nowrap space-x-1">
+                  <Button size="sm" variant="outline" onClick={() => download(r)}>Скачать PDF</Button>
+                  {canDelete && (
+                    <Button size="icon" variant="ghost" onClick={async () => {
+                      if (!confirm("Удалить договор из архива?")) return;
+                      const { error } = await (supabase.from("sale_contracts") as any).delete().eq("id", r.id);
+                      if (error) return toast.error(error.message);
+                      qc.invalidateQueries({ queryKey: ["sale_contracts"] });
+                    }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {rows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">Договоров пока нет</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </CardContent></Card>
+    </div>
   );
 }

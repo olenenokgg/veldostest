@@ -975,6 +975,57 @@ export type Database = {
           },
         ]
       }
+      sale_contracts: {
+        Row: {
+          amount: number
+          buyer_name: string
+          created_at: string
+          created_by: string | null
+          data: Json
+          id: string
+          location_id: string | null
+          number: string | null
+          sale_bike_id: string | null
+        }
+        Insert: {
+          amount?: number
+          buyer_name: string
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          location_id?: string | null
+          number?: string | null
+          sale_bike_id?: string | null
+        }
+        Update: {
+          amount?: number
+          buyer_name?: string
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          location_id?: string | null
+          number?: string | null
+          sale_bike_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_contracts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_contracts_sale_bike_id_fkey"
+            columns: ["sale_bike_id"]
+            isOneToOne: false
+            referencedRelation: "sale_bikes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_locations: {
         Row: {
           created_at: string
