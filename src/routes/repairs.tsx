@@ -458,21 +458,24 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (!pickedLocationId) return;
       const { data } = await supabase
         .from("repairs")
         .select("repair_number")
+        .eq("location_id", pickedLocationId)
         .like("repair_number", "РМ-%")
         .order("created_at", { ascending: false })
-        .limit(200);
+        .limit(500);
       if (cancelled) return;
       const maxN = (data ?? []).reduce((m: number, r: any) => {
         const n = parseInt(String(r.repair_number ?? "").replace(/^РМ-/, ""), 10);
         return Number.isFinite(n) && n > m ? n : m;
       }, 0);
-      setRepairNumber((prev) => prev || `РМ-${maxN + 1}`);
+      setRepairNumber(`РМ-${maxN + 1}`);
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [pickedLocationId]);
+
 
   useEffect(() => {
     setBikeId("__external");
