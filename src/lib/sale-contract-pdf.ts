@@ -3,7 +3,7 @@ import { toBlob, DEFAULT_LESSOR, type Lessor } from "@/lib/contract-pdf";
 
 export type SaleContractData = {
   number: string;
-  date: Date;
+  date: Date | string;
   buyerName: string;
   passportSeries: string;
   passportIssuedBy: string;
