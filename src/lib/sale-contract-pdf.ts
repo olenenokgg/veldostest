@@ -17,6 +17,7 @@ export type SaleContractData = {
   color: string;
   year: string;
   equipment: string;
+  documents?: string;
   amount: number;
   seller?: Lessor;
 };
@@ -145,6 +146,18 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
         },
         layout: "noBorders",
       },
+      { text: "АКТ ПРИЕМА-ПЕРЕДАЧИ", bold: true, fontSize: 13, alignment: "center", pageBreak: "before", margin: [0, 0, 0, 4] },
+      { text: `к договору купли-продажи № ${blank(d.number, "___")} от «${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "center", margin: [0, 0, 0, 8] },
+      { columns: [{ text: "г. Москва" }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
+      p(["Мы, нижеподписавшиеся, ", sl.name, ", именуемый в дальнейшем «Продавец», с одной стороны, и гражданин(ка) ", { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, составили настоящий Акт о том, что:"]),
+      p(`1. Продавец передал, а Покупатель принял следующий Товар: Электрический велосипед: Марка, модель ${blank(d.model)}, Рама № ${blank(d.frame)}, Цвет ${blank(d.color)}.`),
+      p(`2. Вместе с Товаром переданы документы: ${blank(d.documents ?? "", "Инструкция/Паспорт изделия, Гарантийный талон")}.`),
+      p("3. Покупатель проверил Товар в своем присутствии. Товар осмотрен, механических повреждений (сколов, царапин, трещин) не имеет, находится в технически исправном состоянии, полностью укомплектован."),
+      p("4. Покупатель подтверждает, что ознакомлен с правилами эксплуатации Товара. Претензий к качеству, комплектации и работоспособности Товара Покупатель не имеет."),
+      p("5. Настоящий Акт составлен в двух экземплярах, по одному для каждой из Сторон."),
+      { text: "ПОДПИСИ СТОРОН:", bold: true, margin: [0, 10, 0, 6] },
+      { columns: [{ text: "От Продавца:" }, { text: "От Покупателя:" }] },
+      { columns: [{ text: `_________________ / ${sl.signLabel} /` }, { text: `_________________ / ${blank(d.buyerName, "____________")} /` }], margin: [0, 20, 0, 0] },
     ],
   };
   return toBlob(docDef);
