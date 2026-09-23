@@ -395,6 +395,83 @@ function EditBtn({ item, onSaved }: { item: any; onSaved: () => void }) {
   );
 }
 
+function EditContractBtn({ row, onSaved }: { row: any; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const d = row.data ?? {};
+  const [c, setC] = useState({
+    number: row.number ?? d.number ?? "", buyerName: row.buyer_name ?? d.buyerName ?? "",
+    passportSeries: d.passportSeries ?? "", passportIssuedBy: d.passportIssuedBy ?? "", passportIssuedDate: d.passportIssuedDate ?? "",
+    registrationAddress: d.registrationAddress ?? "", phone: d.phone ?? "", email: d.email ?? "",
+    model: d.model ?? "", frame: d.frame ?? "", motor: d.motor ?? "", color: d.color ?? "", year: d.year ?? "",
+    equipment: d.equipment ?? "", documents: d.documents ?? "",
+    amount: String(row.amount ?? d.amount ?? ""),
+  });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof c) => (e: React.ChangeEvent<HTMLInputElement>) => setC((s) => ({ ...s, [k]: e.target.value }));
+  const F = (label: string, k: keyof typeof c, type = "text") => (
+    <div className="space-y-1"><Label className="text-xs">{label}</Label><Input type={type} value={c[k]} onChange={set(k)} /></div>
+  );
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!c.buyerName.trim()) return toast.error("Укажите ФИО покупателя");
+    setBusy(true);
+    try {
+      const payload = { ...d, ...c, amount: Number(c.amount) || 0 };
+      const { error } = await (supabase.from("sale_contracts") as any).update({
+        number: c.number || null, buyer_name: c.buyerName, amount: Number(c.amount) || 0, data: payload,
+      }).eq("id", row.id);
+      if (error) { setBusy(false); return toast.error(error.message); }
+      const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
+      const blob = await buildSaleContractPdfBlob(payload);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `Договор купли-продажи ${c.number || ""} ${c.buyerName}.pdf`.replace(/\s+/g, " ").trim();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setBusy(false);
+      toast.success("Договор обновлён и скачан"); setOpen(false); onSaved();
+    } catch (err: any) {
+      setBusy(false);
+      toast.error(err?.message ?? "Ошибка");
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" variant="outline">Изменить</Button></DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Изменить договор №{row.number ?? ""}</DialogTitle></DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <div className="font-medium text-sm">Покупатель</div>
+          <div className="grid grid-cols-2 gap-3">
+            {F("№ договора", "number")}
+            {F("ФИО покупателя", "buyerName")}
+            {F("Паспорт (серия и номер)", "passportSeries")}
+            {F("Дата выдачи", "passportIssuedDate", "date")}
+          </div>
+          {F("Кем выдан", "passportIssuedBy")}
+          {F("Адрес регистрации", "registrationAddress")}
+          <div className="grid grid-cols-2 gap-3">
+            {F("Телефон", "phone")}
+            {F("Эл. почта", "email")}
+          </div>
+          <div className="font-medium text-sm pt-2">Велосипед</div>
+          <div className="grid grid-cols-2 gap-3">
+            {F("Марка, модель", "model")}
+            {F("Рама (номер / материал)", "frame")}
+            {F("Мотор (мощность / производитель)", "motor")}
+            {F("Цвет", "color")}
+            {F("Год выпуска", "year")}
+            {F("Сумма", "amount", "number")}
+          </div>
+          {F("Комплектация", "equipment")}
+          {F("Документы, передаваемые с товаром (для акта)", "documents")}
+          <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : "Сохранить и перегенерировать PDF"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[]; canDelete: boolean }) {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
@@ -441,6 +518,7 @@ function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[
                 <TableCell>{r.data?.model ?? "—"}</TableCell>
                 <TableCell>{fmtMoney(r.amount)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap space-x-1">
+                  <EditContractBtn row={r} onSaved={() => qc.invalidateQueries({ queryKey: ["sale_contracts"] })} />
                   <Button size="sm" variant="outline" onClick={() => download(r)}>Договор + акт</Button>
                   {canDelete && (
                     <Button size="icon" variant="ghost" onClick={async () => {
