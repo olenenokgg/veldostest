@@ -441,7 +441,7 @@ function buildHandoverDoc(dRaw: ContractData, overrides?: DocumentOverrides): an
   };
 }
 
-const toBlob = (docDef: any): Promise<Blob> => {
+export const toBlob = (docDef: any): Promise<Blob> => {
   ensureFonts();
   const pdf = (pdfMake as any).createPdf(docDef);
   const blobPromise = Promise.resolve(pdf.getBlob()) as Promise<Blob>;
