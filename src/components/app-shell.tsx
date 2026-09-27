@@ -122,8 +122,8 @@ function CurrentUserBadge() {
 
   if (!user) return null;
   const roleLabel = roles
-    .map((r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" })[r])
-    .join(", ");
+    .map((r) => ({ boss: "BOSS CRM", owner: roles.includes("boss") ? "" : "Владелец", manager: "Менеджер", repair_master: "Мастер" } as Record<string, string>)[r])
+    .filter(Boolean).join(", ");
   return (
     <div className="flex items-center gap-2 text-sm">
       <UserCircle className="h-4 w-4 text-muted-foreground" />
@@ -208,9 +208,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
             <div className="mt-0.5 text-sidebar-foreground/40">
               {roles
                 .map(
-                  (r) => ({ owner: "Владелец", manager: "Менеджер", repair_master: "Мастер" })[r],
+                  (r) => ({ boss: "BOSS CRM", owner: roles.includes("boss") ? "" : "Владелец", manager: "Менеджер", repair_master: "Мастер" } as Record<string, string>)[r],
                 )
-                .join(", ")}
+                .filter(Boolean).join(", ")}
             </div>
           </div>
           <Button

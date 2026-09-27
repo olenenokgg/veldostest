@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 
-export type AppRole = "owner" | "manager" | "repair_master";
+export type AppRole = "boss" | "owner" | "manager" | "repair_master";
 
 interface AuthCtx {
   user: User | null;
@@ -12,6 +12,7 @@ interface AuthCtx {
   rolesLoading: boolean;
   hasRole: (r: AppRole) => boolean;
   isOwner: boolean;
+  isBoss: boolean;
   isManager: boolean;
   isMaster: boolean;
   signOut: () => Promise<void>;
@@ -81,7 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn("[auth] roles load failed", { code: error.code, message: error.message });
         return [];
       }
-      return (data ?? []).map((r) => r.role as AppRole);
+      const list = (data ?? []).map((r) => r.role as AppRole);
+      if (list.includes("boss") && !list.includes("owner")) list.push("owner");
+      return list;
     } catch (e) {
       console.warn("[auth] roles load threw", e);
       return [];
@@ -207,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         rolesLoading,
         hasRole,
         isOwner: hasRole("owner"),
+        isBoss: hasRole("boss"),
         isManager: hasRole("manager"),
         isMaster: hasRole("repair_master"),
         signOut: async () => {

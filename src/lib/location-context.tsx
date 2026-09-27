@@ -25,7 +25,7 @@ const ls = {
 };
 
 export function LocationProvider({ children }: { children: ReactNode }) {
-  const { user, isOwner, loading: authLoading } = useAuth();
+  const { user, isOwner, isBoss, loading: authLoading } = useAuth();
   const [cityId, setCityIdState] = useState<string | null>(() => ls.get("selectedCityId"));
   const [locationId, setLocationIdState] = useState<string | null>(() => ls.get("selectedLocationId"));
 
@@ -60,7 +60,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   const { data: myLocations = [] } = useQuery({
     queryKey: ["my-locations", user?.id],
-    enabled: !!user && !isOwner,
+    enabled: !!user && !isBoss,
     queryFn: async () => {
       const { data, error } = await supabase.from("user_locations" as any).select("location_id").eq("user_id", user!.id);
       if (error) throw error;
@@ -69,17 +69,18 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   });
 
   const visibleLocations = useMemo<Loc[]>(() => {
-    if (isOwner) return allLocations;
+    if (isBoss) return allLocations;
+    if (isOwner) return allLocations.filter((l) => myLocations.includes(l.id));
     // если пунктам сотрудник ещё не назначен — показываем все, иначе он не может работать
     if (myLocations.length === 0) return allLocations;
     return allLocations.filter((l) => myLocations.includes(l.id));
-  }, [isOwner, allLocations, myLocations]);
+  }, [isBoss, isOwner, allLocations, myLocations]);
 
   const visibleCities = useMemo<City[]>(() => {
-    if (isOwner) return cities;
+    if (isBoss) return cities;
     const ids = new Set(visibleLocations.map((l) => l.city_id));
     return cities.filter((c) => ids.has(c.id));
-  }, [isOwner, cities, visibleLocations]);
+  }, [isBoss, cities, visibleLocations]);
 
   // Auto-select if invalid / nothing
   useEffect(() => {
