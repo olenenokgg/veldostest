@@ -22,12 +22,18 @@ import { fmtMoney } from "@/lib/format";
 export const Route = createFileRoute("/profile")({ component: ProfileGate });
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: "Владелец",
+  boss: "BOSS CRM",
+  owner: "Владелец точки",
   manager: "Менеджер",
   repair_master: "Мастер по ремонту",
 };
 
 const PERMISSIONS: Record<AppRole, string[]> = {
+  boss: [
+    "Полный доступ ко всем пунктам и сотрудникам",
+    "Создание городов и пунктов",
+    "Назначение владельцев точек",
+  ],
   owner: [
     "Полный доступ ко всем разделам",
     "Управление сотрудниками и ролями",

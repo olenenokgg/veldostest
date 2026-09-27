@@ -1145,7 +1145,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_boss: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      owner_manages_user: {
+        Args: { _owner: string; _target: string }
+        Returns: boolean
+      }
       prune_rate_limits: { Args: never; Returns: undefined }
       release_repair: { Args: { _repair_id: string }; Returns: undefined }
       revert_audit: { Args: { p_log_id: string }; Returns: undefined }
@@ -1155,7 +1160,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "owner" | "manager" | "repair_master"
+      app_role: "owner" | "manager" | "repair_master" | "boss"
       bike_status: "available" | "rented" | "maintenance" | "retired"
       booking_status: "pending" | "paid" | "cancelled" | "confirmed"
       rental_period: "week_1" | "week_2" | "month_1"
@@ -1288,7 +1293,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["owner", "manager", "repair_master"],
+      app_role: ["owner", "manager", "repair_master", "boss"],
       bike_status: ["available", "rented", "maintenance", "retired"],
       booking_status: ["pending", "paid", "cancelled", "confirmed"],
       rental_period: ["week_1", "week_2", "month_1"],

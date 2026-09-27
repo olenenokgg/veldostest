@@ -9,7 +9,8 @@ export const getStaffEmails = createServerFn({ method: "GET" })
       .from("user_roles")
       .select("role")
       .eq("user_id", context.userId)
-      .eq("role", "owner")
+      .in("role", ["owner", "boss"])
+      .limit(1)
       .maybeSingle();
     if (roleErr) throw new Error("role_check_failed");
     if (!roleRow) throw new Response("Forbidden", { status: 403 });
