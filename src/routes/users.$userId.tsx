@@ -37,7 +37,8 @@ export const Route = createFileRoute("/users/$userId")({
 });
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: "Владелец",
+  boss: "BOSS CRM",
+  owner: "Владелец точки",
   manager: "Менеджер",
   repair_master: "Мастер",
 };
@@ -58,7 +59,7 @@ const ACTION_LABEL: Record<string, string> = {
 
 function UserProfilePage() {
   const { userId } = Route.useParams();
-  const { isOwner, loading } = useAuth();
+  const { isOwner, isBoss, loading } = useAuth();
   const qc = useQueryClient();
   const [balance, setBalanceInput] = useState("");
 
@@ -207,7 +208,8 @@ function UserProfilePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Клиент</SelectItem>
-                <SelectItem value="owner">Владелец</SelectItem>
+                {isBoss && <SelectItem value="boss">BOSS CRM</SelectItem>}
+                {isBoss && <SelectItem value="owner">Владелец точки</SelectItem>}
                 <SelectItem value="manager">Менеджер</SelectItem>
                 <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
               </SelectContent>

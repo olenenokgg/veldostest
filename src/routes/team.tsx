@@ -36,6 +36,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { getStaffEmails } from "@/lib/staff.functions";
+import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/team")({
   component: () => (
@@ -46,15 +47,17 @@ export const Route = createFileRoute("/team")({
 });
 
 const ROLE_LABEL: Record<string, string> = {
-  owner: "Владелец",
+  boss: "BOSS CRM",
+  owner: "Владелец точки",
   manager: "Менеджер",
   repair_master: "Мастер",
 };
 
 function TeamPage() {
-  const { isOwner, loading } = useAuth();
+  const { isOwner, isBoss, loading } = useAuth();
   const qc = useQueryClient();
   const fetchEmails = useServerFn(getStaffEmails);
+  const { locations: myLocs } = useLocationCtx();
 
   const { data: emails = {} } = useQuery({
     queryKey: ["staff-emails"],
@@ -63,18 +66,21 @@ function TeamPage() {
   });
 
   const { data: members } = useQuery({
-    queryKey: ["team"],
+    queryKey: ["team", isBoss, myLocs.map((l) => l.id).join(",")],
     queryFn: async () => {
-      const [{ data: profiles }, { data: roles }] = await Promise.all([
+      const [{ data: profiles }, { data: roles }, { data: ul }] = await Promise.all([
         supabase.from("profiles").select("id,full_name,created_at,master_percent"),
         supabase.from("user_roles").select("user_id,role"),
+        supabase.from("user_locations" as any).select("user_id,location_id"),
       ]);
+      const myIds = new Set(myLocs.map((l) => l.id));
       return (profiles ?? [])
         .map((p) => ({
           ...p,
           roles: (roles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role),
         }))
-        .filter((m) => m.roles.length > 0);
+        .filter((m) => m.roles.length > 0)
+        .filter((m) => isBoss || ((ul ?? []) as any[]).some((r) => r.user_id === m.id && myIds.has(r.location_id)));
     },
     enabled: !!isOwner,
   });
@@ -130,7 +136,7 @@ function TeamPage() {
                     ))}
                   </TableCell>
                   <TableCell>
-                    <Select
+                    {!isBoss && (m.roles.includes("owner") || m.roles.includes("boss")) ? <span className="text-sm text-muted-foreground">—</span> : <Select
                       onValueChange={(v) => setRole(m.id, v === "none" ? "" : v)}
                       defaultValue={m.roles[0] ?? "none"}
                     >
@@ -139,14 +145,15 @@ function TeamPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Снять роль (сделать клиентом)</SelectItem>
-                        <SelectItem value="owner">Владелец</SelectItem>
+                        {isBoss && <SelectItem value="boss">BOSS CRM</SelectItem>}
+                {isBoss && <SelectItem value="owner">Владелец точки</SelectItem>}
                         <SelectItem value="manager">Менеджер</SelectItem>
                         <SelectItem value="repair_master">Мастер по ремонту</SelectItem>
                       </SelectContent>
-                    </Select>
+                    </Select>}
                   </TableCell>
                   <TableCell>
-                    {m.roles.includes("owner") ? (
+                    {m.roles.includes("boss") ? (
                       <span className="text-muted-foreground text-sm">Все пункты</span>
                     ) : (
                       <UserLocationsEditor uid={m.id} />
@@ -177,7 +184,7 @@ function TeamPage() {
         </CardContent>
       </Card>
 
-      <CitiesAndLocationsManager />
+      {isBoss && <CitiesAndLocationsManager />}
     </div>
   );
 }
@@ -224,6 +231,8 @@ function PercentEditor({
 
 function UserLocationsEditor({ uid }: { uid: string }) {
   const qc = useQueryClient();
+  const { isBoss } = useAuth();
+  const { locations: myLocs } = useLocationCtx();
   const { data: locations = [] } = useQuery({
     queryKey: ["locations"],
     queryFn: async () => {
@@ -280,7 +289,7 @@ function UserLocationsEditor({ uid }: { uid: string }) {
 
   return (
     <div className="space-y-1 max-h-40 overflow-y-auto">
-      {locations.map((l: any) => {
+      {locations.filter((l: any) => isBoss || myLocs.some((m) => m.id === l.id)).map((l: any) => {
         const city = cities.find((c: any) => c.id === l.city_id);
         const on = assigned.includes(l.id);
         return (
