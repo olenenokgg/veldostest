@@ -8,6 +8,13 @@
       "when": 1790197259980,
       "tag": "0000_create_sale_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790551568836,
+      "tag": "0001_add_boss_role",
+      "breakpoints": true
     }
   ]
 }
