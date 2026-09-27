@@ -71,137 +71,25 @@ function BikeSalesPage() {
         <div>
           <h1 className="text-3xl font-bold">Продажа велосипедов</h1>
           <p className="text-muted-foreground mt-1">
-            {noLocations ? "Сначала добавьте пункт выдачи" : "Велосипеды, доступные к продаже"}
+            {noLocations ? "Сначала добавьте пункт выдачи" : "Заполните данные — получите договор с актом"}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
         {!noLocations && (locationId || cityLocationIds[0]) && (
           <Dialog open={openQuick} onOpenChange={setOpenQuick}>
-            <DialogTrigger asChild><Button variant="outline"><FileText className="h-4 w-4 mr-1" /> Продать без добавления</Button></DialogTrigger>
+            <DialogTrigger asChild><Button><FileText className="h-4 w-4 mr-1" /> Продать</Button></DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Продажа с договором</DialogTitle></DialogHeader>
               {openQuick && <SellForm item={{ id: null, name: "", price: "", location_id: locationId ?? cityLocationIds[0] }} onDone={() => setOpenQuick(false)} />}
             </DialogContent>
           </Dialog>
         )}
-        {isOwner && !noLocations && (
-          <Dialog open={openNew} onOpenChange={setOpenNew}>
-            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый велосипед</Button></DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Добавить велосипед</DialogTitle></DialogHeader>
-              <NewForm defaultLocationId={locationId} onDone={() => { setOpenNew(false); qc.invalidateQueries({ queryKey: ["sale_bikes"] }); }} />
-            </DialogContent>
-          </Dialog>
-        )}
         </div>
       </div>
 
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по названию или артикулу…" className="pl-9" />
-        {search && (
-          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader><TableRow>
-              {isOwner && !search.trim() && <TableHead className="w-10"></TableHead>}
-              <TableHead>Велосипед</TableHead><TableHead>Артикул</TableHead>
-              {isOwner && <TableHead>Себест.</TableHead>}
-              <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
-            </TableRow></TableHeader>
-            <TableBody>
-              {(items ?? []).map((p: any, idx: number) => {
-                if (search.trim()) {
-                  const s = search.trim().toLowerCase();
-                  if (!((p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s))) return null;
-                }
-                const noStock = p.stock === 0;
-                const critical = p.stock > 0 && p.stock <= 1;
-                const lowStock = p.stock > 1 && p.stock < 5;
-                const rowCls = noStock || critical
-                  ? "bg-red-50 dark:bg-red-950/30"
-                  : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
-                return (
-                <TableRow key={p.id} className={rowCls}>
-                  {isOwner && !search.trim() && (
-                    <TableCell className="p-1">
-                      <div className="flex flex-col">
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={() => move(idx, -1)} title="Выше">
-                          <ArrowUp className="h-3 w-3" />
-                        </Button>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === (items ?? []).length - 1} onClick={() => move(idx, 1)} title="Ниже">
-                          <ArrowDown className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  )}
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      {p.image_url ? (
-                        <button type="button" onClick={() => setZoomImg(p.image_url)} className="shrink-0" title="Увеличить">
-                          <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
-                        </button>
-                      ) : <div className="h-10 w-10 rounded bg-muted" />}
-                      <span>{p.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{p.sku ?? "—"}</TableCell>
-                  {isOwner && <TableCell>{fmtMoney(p.cost)}</TableCell>}
-                  <TableCell>{fmtMoney(p.price)}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={noStock || critical ? "destructive" : lowStock ? "outline" : "secondary"}
-                      className={lowStock ? "border-orange-500 text-orange-700 dark:text-orange-300" : ""}
-                    >
-                      {noStock ? "Нет в наличии" : critical ? `${p.stock} шт. — последний` : lowStock ? `${p.stock} шт. — заканчивается` : `${p.stock} шт.`}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right space-x-1 whitespace-nowrap">
-                    <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
-                      <ShoppingCart className="h-4 w-4 mr-1" /> Продать
-                    </Button>
-                    {isOwner && (
-                      <>
-                        <EditBtn item={p} onSaved={() => qc.invalidateQueries({ queryKey: ["sale_bikes"] })} />
-                        <Button size="icon" variant="ghost" onClick={async () => {
-                          if (!confirm("Удалить велосипед?")) return;
-                          const { error } = await supabase.from("sale_bikes").delete().eq("id", p.id);
-                          if (error) return toast.error(error.message);
-                          qc.invalidateQueries({ queryKey: ["sale_bikes"] });
-                          toast.success("Удалено");
-                        }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                      </>
-                    )}
-                  </TableCell>
-                </TableRow>
-                );
-              })}
-              {(items ?? []).length === 0 && <TableRow><TableCell colSpan={isOwner ? 7 : 5} className="text-center text-muted-foreground py-8">Велосипедов нет</TableCell></TableRow>}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
 
       <SaleContractsArchive locationIds={locationId ? [locationId] : cityLocationIds} canDelete={isOwner} />
 
-      <Dialog open={!!openSell} onOpenChange={(v) => !v && setOpenSell(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Продажа</DialogTitle></DialogHeader>
-          {openSell && <SellForm item={(items ?? []).find((p: any) => p.id === openSell)} onDone={() => { setOpenSell(null); qc.invalidateQueries({ queryKey: ["sale_bikes"] }); }} />}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!zoomImg} onOpenChange={(v) => !v && setZoomImg(null)}>
-        <DialogContent className="max-w-4xl p-2 bg-transparent border-0 shadow-none">
-          {zoomImg && <img src={zoomImg} alt="" className="w-full h-auto max-h-[85vh] object-contain rounded" />}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
