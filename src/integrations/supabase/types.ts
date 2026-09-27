@@ -1145,7 +1145,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_boss: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      owner_manages_user: {
+        Args: { _owner: string; _target: string }
+        Returns: boolean
+      }
       prune_rate_limits: { Args: never; Returns: undefined }
       release_repair: { Args: { _repair_id: string }; Returns: undefined }
       revert_audit: { Args: { p_log_id: string }; Returns: undefined }

@@ -15,6 +15,13 @@
       "when": 1790551568836,
       "tag": "0001_add_boss_role",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790551597638,
+      "tag": "0002_boss_scoped_owner",
+      "breakpoints": true
     }
   ]
 }
