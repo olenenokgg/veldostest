@@ -28,6 +28,7 @@ function BikeSalesPage() {
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
   const [openNew, setOpenNew] = useState(false);
+  const [openQuick, setOpenQuick] = useState(false);
   const [openSell, setOpenSell] = useState<string | null>(null);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -73,6 +74,16 @@ function BikeSalesPage() {
             {noLocations ? "Сначала добавьте пункт выдачи" : "Велосипеды, доступные к продаже"}
           </p>
         </div>
+        <div className="flex gap-2 flex-wrap">
+        {!noLocations && (locationId || cityLocationIds[0]) && (
+          <Dialog open={openQuick} onOpenChange={setOpenQuick}>
+            <DialogTrigger asChild><Button variant="outline"><FileText className="h-4 w-4 mr-1" /> Продать без добавления</Button></DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Продажа с договором</DialogTitle></DialogHeader>
+              {openQuick && <SellForm item={{ id: null, name: "", price: "", location_id: locationId ?? cityLocationIds[0] }} onDone={() => setOpenQuick(false)} />}
+            </DialogContent>
+          </Dialog>
+        )}
         {isOwner && !noLocations && (
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый велосипед</Button></DialogTrigger>
@@ -82,6 +93,7 @@ function BikeSalesPage() {
             </DialogContent>
           </Dialog>
         )}
+        </div>
       </div>
 
       <div className="relative max-w-md">
@@ -267,13 +279,15 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = Number(qty), p = Number(price);
-    if (withContract && !c.buyerName.trim()) return toast.error("Укажите ФИО покупателя");
+    if ((withContract || !item.id) && !c.buyerName.trim()) return toast.error("Укажите ФИО покупателя");
     setBusy(true);
-    const { error } = await (supabase.from("sale_bike_sales") as any).insert({
-      sale_bike_id: item.id, quantity: q, unit_price: p, total: q * p,
-    });
-    if (error) { setBusy(false); return toast.error(error.message); }
-    if (withContract) {
+    if (item.id) {
+      const { error } = await (supabase.from("sale_bike_sales") as any).insert({
+        sale_bike_id: item.id, quantity: q, unit_price: p, total: q * p,
+      });
+      if (error) { setBusy(false); return toast.error(error.message); }
+    }
+    if (withContract || !item.id) {
       try {
         const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
         const { overridesForLocation } = await import("@/lib/contract-templates");
@@ -281,7 +295,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
         const ov = await overridesForLocation(item.location_id);
         const payload = { ...c, date: new Date().toISOString() as any, amount: q * p, seller: ov.lessor ?? DEFAULT_LESSOR };
         const { error: aErr } = await (supabase.from("sale_contracts") as any).insert({
-          location_id: item.location_id, sale_bike_id: item.id, number: c.number || null,
+          location_id: item.location_id, sale_bike_id: item.id || null, number: c.number || null,
           buyer_name: c.buyerName, amount: q * p, data: payload,
         });
         if (aErr) toast.error("Договор не сохранён в архив: " + aErr.message);
@@ -305,17 +319,19 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   );
   return (
     <form onSubmit={submit} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
-      <div className="text-sm text-muted-foreground">{item?.name} · остаток {item?.stock} шт.</div>
+      {item?.id && <div className="text-sm text-muted-foreground">{item?.name} · остаток {item?.stock} шт.</div>}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={item?.stock} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Кол-во</Label><Input type="number" min={1} max={item?.id ? item?.stock : undefined} value={qty} onChange={(e) => setQty(e.target.value)} required /></div>
         <div className="space-y-2"><Label>Цена за шт.</Label><Input type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required /></div>
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</span></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={withContract} onChange={(e) => setWithContract(e.target.checked)} />
-        Оформить договор купли-продажи
-      </label>
-      {withContract && (
+      {item?.id && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={withContract} onChange={(e) => setWithContract(e.target.checked)} />
+          Оформить договор купли-продажи
+        </label>
+      )}
+      {(withContract || !item?.id) && (
         <div className="space-y-3 border rounded-md p-3">
           <div className="font-medium text-sm">Покупатель</div>
           <div className="grid grid-cols-2 gap-3">
@@ -342,7 +358,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
           {F("Документы, передаваемые с товаром (для акта)", "documents")}
         </div>
       )}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : withContract ? "Продать и скачать договор с актом" : "Продать"}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? "..." : (withContract || !item?.id) ? "Продать и скачать договор с актом" : "Продать"}</Button>
     </form>
   );
 }
