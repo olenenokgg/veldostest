@@ -65,6 +65,13 @@ function BatteriesPage() {
     qc.invalidateQueries({ queryKey: ["batteries"] });
   };
 
+  const saveNotes = async (id: string, notes: string) => {
+    const { error } = await (supabase as any).from("batteries").update({ notes: notes || null }).eq("id", id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["batteries"] });
+    toast.success("Заметка сохранена");
+  };
+
   const nextSuggestedNumber = () => {
     const max = (items ?? []).reduce((m: number, b: any) => {
       const n = parseInt(String(b.number).replace(/\D/g, ""), 10);
@@ -152,7 +159,16 @@ function BatteriesPage() {
                       </SelectContent>
                     </Select>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{b.notes ?? ""}</TableCell>
+                  <TableCell className="text-sm">
+                    <Input
+                      key={b.id + (b.notes ?? "")}
+                      defaultValue={b.notes ?? ""}
+                      placeholder="Добавить заметку…"
+                      className="h-8 min-w-[180px]"
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== (b.notes ?? "")) saveNotes(b.id, v); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                    />
+                  </TableCell>
                   <TableCell className="text-right">
                     <Badge variant={b.status === "available" ? "secondary" : "outline"} className="mr-2">
                       {STATUS_LABEL[b.status] ?? b.status}
