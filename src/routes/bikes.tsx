@@ -118,6 +118,7 @@ function BikesPage() {
                             {b.motor_number && <div>Мотор: {b.motor_number}</div>}
                             {b.iot_module && <div>IoT: {b.iot_module}</div>}
                           </div>
+                          {b.notes && <div className="text-xs mt-1 italic text-muted-foreground">{b.notes}</div>}
                           {b.status === "maintenance" && b.repair_note && (
                             <div className="text-xs mt-2 p-2 rounded bg-orange-100 dark:bg-orange-950/50 text-orange-900 dark:text-orange-100 flex gap-1">
                               <Wrench className="h-3 w-3 flex-shrink-0 mt-0.5" /><span>{b.repair_note}</span>
@@ -395,6 +396,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
   const [motor, setMotor] = useState(bike?.motor_number ?? "");
   const [iot, setIot] = useState(bike?.iot_module ?? "");
   const [repairNote, setRepairNote] = useState(bike?.repair_note ?? "");
+  const [bikeNotes, setBikeNotes] = useState(bike?.notes ?? "");
   const [status, setStatus] = useState(bike?.status ?? "available");
   const [pw1, setPw1] = useState(String(bike?.price_week_1 ?? ""));
   const [pw2, setPw2] = useState(String(bike?.price_week_2 ?? ""));
@@ -413,7 +415,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
     const payload: any = {
       model, serial_number: serial || null, image_url: imageUrl, status,
       frame_number: frame || null, motor_number: motor || null,
-      iot_module: iot || null, repair_note: repairNote || null,
+      iot_module: iot || null, repair_note: repairNote || null, notes: bikeNotes || null,
       price_week_1: Number(pw1) || 0, price_week_2: Number(pw2) || 0, price_month_1: Number(pm1) || 0,
       color: color || null,
       estimated_value: Number(estValue) || 0,
@@ -462,6 +464,7 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
           </SelectContent>
         </Select>
       </div>
+      <div className="space-y-2"><Label>Заметки</Label><Textarea value={bikeNotes} onChange={(e) => setBikeNotes(e.target.value)} rows={2} placeholder="Особенности, комплектация…" /></div>
       {status === "maintenance" && (
         <div className="space-y-2"><Label>Описание требуемого ремонта (видит мастер)</Label><Textarea value={repairNote} onChange={(e) => setRepairNote(e.target.value)} rows={2} /></div>
       )}
