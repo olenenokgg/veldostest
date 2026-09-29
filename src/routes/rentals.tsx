@@ -65,7 +65,14 @@ function RentalsPage() {
       }
       const { data, error } = await q;
       if (error) throw error;
-      return data ?? [];
+      const rows: any[] = data ?? [];
+      const allIds = Array.from(new Set(rows.flatMap((r: any) => Array.isArray(r.battery_ids) ? r.battery_ids : [])));
+      if (allIds.length) {
+        const { data: batts } = await (supabase as any).from("batteries").select("id,number,type").in("id", allIds);
+        const m = new Map((batts ?? []).map((b: any) => [b.id, b]));
+        rows.forEach((r: any) => { r.batteries = (r.battery_ids ?? []).map((id: string) => m.get(id)).filter(Boolean); });
+      }
+      return rows;
     },
   });
 
@@ -192,7 +199,7 @@ function RentalsPage() {
                           {r.customer?.full_name ?? "Клиент с сайта"}
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                         </TableCell>
-                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
+                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.created_at)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
@@ -254,7 +261,7 @@ function RentalsPage() {
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                           {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
                         </TableCell>
-                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div></TableCell>
+                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.start_date)}</TableCell>
                         <TableCell className="text-xs">
@@ -1142,7 +1149,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                     {(editableBatteries ?? []).length === 0 && (
                       <span className="text-xs text-muted-foreground">Нет доступных аккумуляторов.</span>
                     )}
-                    {(editableBatteries ?? []).map((b: any) => {
+                    {(editableBatteries ?? []).filter((b: any) => !batteryType || b.type === batteryType || selectedBatteryIds.includes(b.id)).map((b: any) => {
                       const checked = selectedBatteryIds.includes(b.id);
                       return (
                         <button
@@ -1852,7 +1859,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           {(availableBatteries ?? []).length === 0 && (
             <span className="text-xs text-muted-foreground">Нет доступных аккумуляторов. Добавьте их в разделе «Аккумуляторы».</span>
           )}
-          {(availableBatteries ?? []).map((b: any) => {
+          {(availableBatteries ?? []).filter((b: any) => !batteryType || b.type === batteryType || selectedBatteryIds.includes(b.id)).map((b: any) => {
             const checked = selectedBatteryIds.includes(b.id);
             return (
               <button
