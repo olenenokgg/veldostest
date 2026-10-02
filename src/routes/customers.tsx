@@ -26,6 +26,7 @@ export const Route = createFileRoute("/customers")({ component: () => <AppShell>
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про" },
   { value: "qr", label: "QR" },
+  { value: "card", label: "Банковская карта" },
   { value: "transfer", label: "Перевод" },
   { value: "cash", label: "Наличные" },
 ];

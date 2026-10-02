@@ -107,12 +107,12 @@ function ReportsPage() {
             itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
             rentalsTotal: 0, damageTotal: 0, otherChargeTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, qrCommission: 0,
-            rentalsYandexCommission: 0, rentalsQrCommission: 0,
-            repairsYandexCommission: 0, repairsQrCommission: 0,
+            rentalsYandexCommission: 0, rentalsQrCommission: 0, rentalsCardCommission: 0,
+            repairsYandexCommission: 0, repairsQrCommission: 0, repairsCardCommission: 0, cardCommission: 0,
             rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
-            totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0,
+            totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0, incomeCard: 0,
             expensesTotal: 0, expensesCount: 0, perExpense: [],
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
             bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
@@ -220,6 +220,7 @@ function ReportsPage() {
       // Комиссии: Яндекс.Про — 5%, QR — 0.8%
       const yandexProCommissionRate = 0.05;
       const qrCommissionRate = 0.008;
+      const cardCommissionRate = 0.023;
 
       const rentalsByPS = (src: string) =>
         rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0);
@@ -231,16 +232,20 @@ function ReportsPage() {
       const rentalsQrCommission = rentalsByPS("qr") * qrCommissionRate;
       const repairsYandexCommission = repairsByPS("yandex_pro") * yandexProCommissionRate;
       const repairsQrCommission = repairsByPS("qr") * qrCommissionRate;
+      const rentalsCardCommission = rentalsByPS("card") * cardCommissionRate;
+      const repairsCardCommission = repairsByPS("card") * cardCommissionRate;
+      const cardCommission = rentalsCardCommission + repairsCardCommission;
       const yandexCommission = rentalsYandexCommission + repairsYandexCommission;
       const qrCommission = rentalsQrCommission + repairsQrCommission;
 
-      const rentalsNet = rentalsTotal - rentalsYandexCommission - rentalsQrCommission;
-      const repairsProfit = repairsRevenue - repairsParts - masterPayouts - repairsYandexCommission - repairsQrCommission;
+      const rentalsNet = rentalsTotal - rentalsYandexCommission - rentalsQrCommission - rentalsCardCommission;
+      const repairsProfit = repairsRevenue - repairsParts - masterPayouts - repairsYandexCommission - repairsQrCommission - repairsCardCommission;
 
       // Income by payment method (rentals + repairs)
       const incomeQR = rentalsByPS("qr") + repairsByPS("qr");
       const incomeCash = rentalsByPS("cash") + repairsByPS("cash");
       const incomeYandex = rentalsByPS("yandex_pro") + repairsByPS("yandex_pro");
+      const incomeCard = rentalsByPS("card") + repairsByPS("card");
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
@@ -292,12 +297,12 @@ function ReportsPage() {
         itemsSold, salesTotal, salesCost, salesProfit,
         rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
-        rentalsYandexCommission, rentalsQrCommission,
-        repairsYandexCommission, repairsQrCommission,
+        rentalsYandexCommission, rentalsQrCommission, rentalsCardCommission,
+        repairsYandexCommission, repairsQrCommission, repairsCardCommission, cardCommission,
         rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
-        totalProfit, incomeQR, incomeCash, incomeYandex,
+        totalProfit, incomeQR, incomeCash, incomeYandex, incomeCard,
         expensesTotal, expensesCount: expenseRows.length, perExpense: Object.values(perExpenseMap),
         perProduct: Object.values(perProduct),
         products: productsRows,
@@ -395,6 +400,7 @@ function ReportsPage() {
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
                 row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
                 row("Комиссия QR (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
+                row("Комиссия банк. карта (2.3%)", "− " + fmtMoney(data.rentalsCardCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
                 row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
@@ -473,6 +479,7 @@ function ReportsPage() {
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
                 row("Комиссия QR (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
+                row("Комиссия банк. карта (2.3%)", "− " + fmtMoney(data.repairsCardCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
               ],
             },
@@ -485,6 +492,7 @@ function ReportsPage() {
               body: [
                 [sectionHeader("Приходы по форме оплаты (аренда + ремонты)"), {}],
                 row("QR", fmtMoney(data.incomeQR)),
+                row("Банковская карта", fmtMoney(data.incomeCard)),
                 row("Наличные", fmtMoney(data.incomeCash)),
                 row("Яндекс.Про", fmtMoney(data.incomeYandex)),
               ],
@@ -757,6 +765,7 @@ function ReportsPage() {
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
             <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
             <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
+            <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.rentalsCardCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
@@ -811,11 +820,13 @@ function ReportsPage() {
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
             <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
+            <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.repairsCardCommission)} muted />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
           <BlockCard title="Приходы по форме оплаты" subtitle="аренда + ремонты" accent="primary">
             <Line label="QR" value={fmtMoney(data.incomeQR)} />
+            <Line label="Банковская карта" value={fmtMoney(data.incomeCard)} />
             <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
             <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>

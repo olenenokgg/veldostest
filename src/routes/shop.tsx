@@ -274,6 +274,7 @@ function NewProductForm({ defaultLocationId, onDone }: { defaultLocationId: stri
 const SHOP_PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
   { value: "qr", label: "QR (−0.8%)" },
+  { value: "card", label: "Банковская карта (−2.3%)" },
   { value: "cash", label: "Наличные" },
 ];
 
