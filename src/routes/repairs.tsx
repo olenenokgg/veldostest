@@ -37,6 +37,7 @@ function statusBadge(r: any) {
 
 function paymentLabel(src: string | null | undefined) {
   if (src === "qr") return "QR";
+  if (src === "card") return "Банковская карта";
   if (src === "yandex_pro") return "Яндекс.Про";
   if (src === "cash") return "Наличные";
   return "—";
@@ -696,6 +697,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="card">Банковская карта (−2.3%)</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>
@@ -864,6 +866,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="qr">QR</SelectItem>
+                <SelectItem value="card">Банковская карта (−2.3%)</SelectItem>
                 <SelectItem value="cash">Наличные</SelectItem>
               </SelectContent>
             </Select>

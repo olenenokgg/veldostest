@@ -21,6 +21,7 @@ import { toast } from "sonner";
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про" },
   { value: "qr", label: "QR" },
+  { value: "card", label: "Банковская карта" },
   { value: "cash", label: "Наличные" },
 ];
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
@@ -136,6 +137,7 @@ function Dashboard() {
       const commissionAmount = (src: string | null | undefined, amount: number) => {
         if (src === "yandex_pro") return amount * 0.05;
         if (src === "qr") return amount * 0.008;
+        if (src === "card") return amount * 0.023;
         return 0;
       };
       const rentalsCommission = rentals.reduce(
@@ -532,6 +534,7 @@ function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: 
                 <SelectContent>
                   <SelectItem value="cash">Наличные</SelectItem>
                   <SelectItem value="qr">QR</SelectItem>
+                  <SelectItem value="card">Банковская карта</SelectItem>
                 </SelectContent>
               </Select>
             </div>

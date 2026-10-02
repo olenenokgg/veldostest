@@ -27,6 +27,7 @@ export const Route = createFileRoute("/rentals")({ component: () => <AppShell><R
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
   { value: "qr", label: "QR (−0.8%)" },
+  { value: "card", label: "Банковская карта (−2.3%)" },
   { value: "cash", label: "Наличные" },
 ];
 
@@ -483,6 +484,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
                 <SelectContent>
                   <SelectItem value="cash">Наличные</SelectItem>
                   <SelectItem value="qr">QR</SelectItem>
+                  <SelectItem value="card">Банковская карта</SelectItem>
                 </SelectContent>
               </Select>
             </div>
