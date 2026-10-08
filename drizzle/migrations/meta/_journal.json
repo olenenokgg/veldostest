@@ -29,6 +29,13 @@
       "when": 1791448774725,
       "tag": "0003_shift_reports_cash",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791450484221,
+      "tag": "0004_contract_templates_return_overrides",
+      "breakpoints": true
     }
   ]
 }

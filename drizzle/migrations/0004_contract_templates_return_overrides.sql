@@ -1,0 +1,1 @@
+ALTER TABLE public.contract_templates ADD COLUMN IF NOT EXISTS return_overrides jsonb NOT NULL DEFAULT '{}'::jsonb;
