@@ -54,6 +54,7 @@ function ContractTemplatesPage() {
     handover: Block[];
     introContract: string;
     introHandover: string;
+    returnAct: Block[];
   } | null>(null);
 
   const [lessor, setLessor] = useState<LessorForm>({ name: "", address: "", phone: "", email: "", signLabel: "" });
@@ -61,6 +62,7 @@ function ContractTemplatesPage() {
   const [introHandover, setIntroHandover] = useState("");
   const [contractOv, setContractOv] = useState<Record<string, string>>({});
   const [handoverOv, setHandoverOv] = useState<Record<string, string>>({});
+  const [returnOv, setReturnOv] = useState<Record<string, string>>({});
   const [extraContract, setExtraContract] = useState<Block[]>([]);
   const [extraHandover, setExtraHandover] = useState<Block[]>([]);
   const [busy, setBusy] = useState(false);
@@ -82,6 +84,7 @@ function ContractTemplatesPage() {
         handover: mod.DEFAULT_HANDOVER_BLOCKS as Block[],
         introContract: mod.DEFAULT_CONTRACT_INTRO,
         introHandover: mod.DEFAULT_HANDOVER_INTRO,
+        returnAct: mod.DEFAULT_RETURN_BLOCKS as Block[],
       };
       if (cancelled) return;
       setDefaults(base);
@@ -107,6 +110,7 @@ function ContractTemplatesPage() {
       setIntroHandover(tpl?.intro_handover ?? base.introHandover);
       setContractOv(tpl?.contract_overrides ?? {});
       setHandoverOv(tpl?.handover_overrides ?? {});
+      setReturnOv(tpl?.return_overrides ?? {});
       setExtraContract(Array.isArray(tpl?.extra_contract) ? tpl.extra_contract : []);
       setExtraHandover(Array.isArray(tpl?.extra_handover) ? tpl.extra_handover : []);
       setLoading(false);
@@ -128,6 +132,7 @@ function ContractTemplatesPage() {
         lessor,
         contract_overrides: contractOv,
         handover_overrides: handoverOv,
+        return_overrides: returnOv,
         extra_contract: extraContract,
         extra_handover: extraHandover,
         intro_contract: introContract || null,
@@ -164,6 +169,7 @@ function ContractTemplatesPage() {
         setIntroHandover(defaults.introHandover);
         setContractOv({});
         setHandoverOv({});
+        setReturnOv({});
         setExtraContract([]);
         setExtraHandover([]);
       }
@@ -313,6 +319,7 @@ function ContractTemplatesPage() {
             <TabsTrigger value="contract">Пункты договора</TabsTrigger>
             <TabsTrigger value="extra">Новые пункты</TabsTrigger>
             <TabsTrigger value="handover">Акт приёма-передачи</TabsTrigger>
+            <TabsTrigger value="return">Акт возврата</TabsTrigger>
           </TabsList>
 
           <TabsContent value="lessor" className="space-y-4 pt-4">
@@ -384,6 +391,16 @@ function ContractTemplatesPage() {
           <TabsContent value="handover" className="pt-4">
             <Card>
               <CardContent className="pt-6">{blockEditor(defaults.handover, handoverOv, setHandoverOv)}</CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="return" className="pt-4">
+            <Card>
+              <CardContent className="pt-6 space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Подстановки: {"{{contract}}"} — номер договора, {"{{date}}"} — дата договора, {"{{deposit}}"} — возврат залога, {"{{total}}"} — сумма удержаний, {"{{accessories}}"} — принадлежности, {"{{days}}"} — срок оплаты. Пункты «_ok» — без повреждений, «_issues» — с повреждениями.
+                </p>
+                {blockEditor(defaults.returnAct, returnOv, setReturnOv)}
+              </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
