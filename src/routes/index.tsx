@@ -373,6 +373,12 @@ function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: 
       payment_source: payment,
       notes: mergedNotes || null,
     }).eq("id", rental.id);
+    if (!error) {
+      await (supabase.from("rental_extensions") as any).insert({
+        rental_id: rental.id, location_id: rental.bike?.location_id ?? null,
+        days: Number(days) || 0, amount: Number(extra) || 0, payment_source: payment,
+      });
+    }
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success(`Продлено на ${days} дн.`);
