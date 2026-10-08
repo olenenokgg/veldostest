@@ -369,7 +369,10 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
             const { data: batts } = await supabase.from("batteries").select("id,number").in("id", battIds);
             battNumbers = (batts ?? []).map((b: any) => b.number).filter(Boolean);
           }
-          const ov = ((full as any).document_overrides ?? {}) as any;
+          const { overridesForLocation } = await import("@/lib/contract-templates");
+          const tplOv = await overridesForLocation((full as any).bike?.location_id);
+          const rentalOv = ((full as any).document_overrides ?? {}) as any;
+          const ov = { ...tplOv, ...rentalOv, lessor: tplOv.lessor ?? rentalOv.lessor } as any;
           const { buildReturnActPdfBlob } = await import("@/lib/contract-pdf");
           const startDate = (full as any).start_date ? new Date((full as any).start_date) : new Date((full as any).created_at);
           const endDate = (full as any).end_date ? new Date((full as any).end_date) : returnedAt;
