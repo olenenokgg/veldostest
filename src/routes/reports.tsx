@@ -140,7 +140,7 @@ function ReportsPage() {
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
-        .select("id,parts_cost,labor_cost,parts_qty,payment_source,created_at,completed_at,status,master_id,bike_id,product:products(name,cost)")
+        .select("id,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
@@ -159,13 +159,13 @@ function ReportsPage() {
       if (bikeIds !== null) {
         rentalsQ.in("bike_id", bikeIds);
         returnedQ.in("bike_id", bikeIds);
-        repairsQ.in("bike_id", bikeIds);
       }
       if (saleBikeIds !== null) {
         bikeSalesQ.in("sale_bike_id", saleBikeIds);
       }
       if (locFilter !== null) {
         expensesQ.in("location_id", locFilter);
+        repairsQ.in("location_id", locFilter);
       }
 
       // Active deposit (separate, no period filter)
@@ -204,8 +204,19 @@ function ReportsPage() {
 
 
       const repairsRows = (repairs.data ?? []) as any[];
-      const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + Number(r.labor_cost || 0) + Number(r.parts_cost || 0), 0);
-      const repairsParts = repairsRows.reduce((s: number, r: any) => s + Number(r.product?.cost || 0) * Number(r.parts_qty || 0), 0);
+      // Итог ремонта: ручная сумма, иначе (работа + детали) со скидкой
+      const repairTotal = (r: any) => {
+        if (r.total_override != null) return Number(r.total_override);
+        const sub = Number(r.parts_cost || 0) + Number(r.labor_cost || 0);
+        return Math.max(0, sub * (1 - Number(r.discount || 0) / 100));
+      };
+      const repairsRevenue = repairsRows.reduce((s: number, r: any) => s + repairTotal(r), 0);
+      const repairPartsCost = (r: any) => {
+        const parts = Array.isArray(r.parts) ? r.parts : [];
+        if (parts.length) return parts.reduce((a: number, p: any) => a + Number(p.qty || 0) * Number(p.unit_cost || 0), 0);
+        return Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
+      };
+      const repairsParts = repairsRows.reduce((s: number, r: any) => s + repairPartsCost(r), 0);
 
       const masterIds = Array.from(new Set(repairsRows.map((r: any) => r.master_id).filter(Boolean))) as string[];
       let percentMap: Record<string, number> = {};
@@ -226,7 +237,7 @@ function ReportsPage() {
         rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0);
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
-          s + (r.payment_source === src ? (Number(r.labor_cost || 0) + Number(r.parts_cost || 0)) : 0), 0);
+          s + (r.payment_source === src ? repairTotal(r) : 0), 0);
 
       const rentalsYandexCommission = rentalsByPS("yandex_pro") * yandexProCommissionRate;
       const rentalsQrCommission = rentalsByPS("qr") * qrCommissionRate;
@@ -475,7 +486,7 @@ function ReportsPage() {
               body: [
                 [sectionHeader("Ремонты"), {}],
                 row("Количество ремонтов", String(data.repairsCount)),
-                row("Выручка (работа + детали)", fmtMoney(data.repairsRevenue)),
+                row("Выручка (итог с учётом скидок)", fmtMoney(data.repairsRevenue)),
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
                 row("Комиссия QR (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
@@ -816,7 +827,7 @@ function ReportsPage() {
 
           <BlockCard title="Ремонты">
             <Line label="Количество ремонтов" value={String(data.repairsCount)} />
-            <Line label="Выручка (работа + детали)" value={fmtMoney(data.repairsRevenue)} />
+            <Line label="Выручка (итог с учётом скидок)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
             <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
