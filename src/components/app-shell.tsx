@@ -22,6 +22,7 @@ import {
   PackagePlus,
   Wallet,
   FileSignature,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +46,7 @@ const items = [
   { to: "/repairs", label: "Ремонты", icon: Wrench, roles: ["owner", "manager", "repair_master"] },
   { to: "/customers", label: "Клиенты", icon: Users, roles: ["owner", "manager"] },
   { to: "/expenses", label: "Прочие расходы", icon: Wallet, roles: ["owner", "manager"] },
+  { to: "/shift-report", label: "Отчёт за смену", icon: ClipboardCheck, roles: ["owner", "manager"] },
   { to: "/reports", label: "Отчёты", icon: FileText, roles: ["owner"] },
   { to: "/contract-templates", label: "Шаблоны договоров", icon: FileSignature, roles: ["owner"] },
 

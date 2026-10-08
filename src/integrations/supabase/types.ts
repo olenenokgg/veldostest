@@ -221,6 +221,44 @@ export type Database = {
           },
         ]
       }
+      cash_movements: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          location_id: string
+          note: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          location_id: string
+          note?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          location_id?: string
+          note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_movements_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cities: {
         Row: {
           created_at: string
@@ -639,6 +677,54 @@ export type Database = {
         }
         Relationships: []
       }
+      rental_extensions: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          days: number
+          id: string
+          location_id: string | null
+          payment_source: string | null
+          rental_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          days?: number
+          id?: string
+          location_id?: string | null
+          payment_source?: string | null
+          rental_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          days?: number
+          id?: string
+          location_id?: string | null
+          payment_source?: string | null
+          rental_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rental_extensions_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rental_extensions_rental_id_fkey"
+            columns: ["rental_id"]
+            isOneToOne: false
+            referencedRelation: "rentals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rentals: {
         Row: {
           amount_paid: number
@@ -1022,6 +1108,47 @@ export type Database = {
             columns: ["sale_bike_id"]
             isOneToOne: false
             referencedRelation: "sale_bikes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shift_reports: {
+        Row: {
+          cash_balance: number
+          created_at: string
+          created_by: string | null
+          data: Json
+          id: string
+          location_id: string
+          report_date: string
+          revenue: number
+        }
+        Insert: {
+          cash_balance?: number
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          location_id: string
+          report_date: string
+          revenue?: number
+        }
+        Update: {
+          cash_balance?: number
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          location_id?: string
+          report_date?: string
+          revenue?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_reports_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
             referencedColumns: ["id"]
           },
         ]
