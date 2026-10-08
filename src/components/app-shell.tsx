@@ -22,6 +22,7 @@ import {
   PackagePlus,
   Wallet,
   FileSignature,
+  ClipboardCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
