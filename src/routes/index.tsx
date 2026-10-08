@@ -96,7 +96,7 @@ function Dashboard() {
         </p>
       </div>
 
-      {!staff && (
+      {isMaster && !staff && (
         <Card>
           <CardHeader><CardTitle>Ваши ремонты</CardTitle></CardHeader>
           <CardContent>
