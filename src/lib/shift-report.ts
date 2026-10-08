@@ -119,3 +119,45 @@ export const moscowDayStart = (d = new Date()) => {
   const iso = msk.toISOString().slice(0, 10);
   return { date: iso, fromIso: new Date(`${iso}T00:00:00+03:00`).toISOString() };
 };
+
+const emptyShift = (): ShiftData => ({
+  issues: { count: 0, amount: 0 },
+  returns: { count: 0, amount: 0 },
+  extensions: { count: 0, amount: 0 },
+  repairs: { count: 0, amount: 0 },
+  partSales: { count: 0, amount: 0 },
+  bikeSales: { count: 0, amount: 0 },
+  expenses: { count: 0, amount: 0 },
+  pay: emptyPay(),
+  revenue: 0,
+});
+
+const addCount = (a: { count: number; amount: number }, b: { count: number; amount: number }) =>
+  ({ count: a.count + b.count, amount: a.amount + b.amount });
+
+/** Сводка за день по нескольким пунктам сразу (город или все пункты). */
+export async function computeShiftMulti(locationIds: string[], fromIso: string, toIso: string): Promise<ShiftData> {
+  const parts = await Promise.all(locationIds.map((id) => computeShift(id, fromIso, toIso)));
+  const acc = emptyShift();
+  for (const p of parts) {
+    acc.issues = addCount(acc.issues, p.issues);
+    acc.returns = addCount(acc.returns, p.returns);
+    acc.extensions = addCount(acc.extensions, p.extensions);
+    acc.repairs = addCount(acc.repairs, p.repairs);
+    acc.partSales = addCount(acc.partSales, p.partSales);
+    acc.bikeSales = addCount(acc.bikeSales, p.bikeSales);
+    acc.expenses = addCount(acc.expenses, p.expenses);
+    acc.pay.qr += p.pay.qr;
+    acc.pay.card += p.pay.card;
+    acc.pay.cash += p.pay.cash;
+    acc.pay.other += p.pay.other;
+    acc.revenue += p.revenue;
+  }
+  return acc;
+}
+
+/** Наличные в кассе по всем пунктам суммы. */
+export async function computeCashBalanceMulti(locationIds: string[]): Promise<number> {
+  const parts = await Promise.all(locationIds.map((id) => computeCashBalance(id)));
+  return parts.reduce((s, p) => s + p.balance, 0);
+}
