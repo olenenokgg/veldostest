@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fmtMoney } from "@/lib/format";
 
 export type PayBuckets = { qr: number; card: number; cash: number; other: number };
 export type ShiftData = {
@@ -160,4 +161,140 @@ export async function computeShiftMulti(locationIds: string[], fromIso: string, 
 export async function computeCashBalanceMulti(locationIds: string[]): Promise<number> {
   const parts = await Promise.all(locationIds.map((id) => computeCashBalance(id)));
   return parts.reduce((s, p) => s + p.balance, 0);
+}
+
+export type ShiftDetailRow = {
+  time: string | null;
+  title: string;
+  sub?: string;
+  amount: number;
+  pay?: string | null;
+};
+
+export type ShiftDetails = {
+  active: ShiftDetailRow[];
+  issues: ShiftDetailRow[];
+  returns: ShiftDetailRow[];
+  extensions: ShiftDetailRow[];
+  repairs: ShiftDetailRow[];
+  partSales: ShiftDetailRow[];
+  bikeSales: ShiftDetailRow[];
+  expenses: ShiftDetailRow[];
+};
+
+export const payLabel = (s?: string | null) =>
+  ({ yandex_pro: "Яндекс.Про", qr: "QR", card: "Карта", cash: "Наличные" }[s ?? "cash"] ?? (s || "Наличные"));
+
+const fmtT = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+
+const bikeTitle = (b: any) =>
+  `Вел. №${b?.serial_number ?? "—"}${b?.model ? ` · ${b.model}` : ""}`;
+
+/** Подробности всех операций дня по пунктам (для кнопки «Подробнее» на дашборде). */
+export async function fetchShiftDetails(locationIds: string[], fromIso: string, toIso: string): Promise<ShiftDetails> {
+  const none = ["00000000-0000-0000-0000-000000000000"];
+  const ids = locationIds.length ? locationIds : none;
+  const inIds = locationIds.length ? locationIds : none;
+
+  const [issuesQ, returnsQ, extQ, repairsQ, salesQ, bikeSalesQ, expensesQ, activeQ] = await Promise.all([
+    sb.from("rentals").select("id,amount_paid,payment_source,contract_number,created_at,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+      .in("bike.location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
+    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,contract_number,returned_at,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+      .in("bike.location_id", inIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso).order("returned_at"),
+    sb.from("rental_extensions").select("rental_id,amount,payment_source,created_at,rental:rentals(contract_number,bike:bikes(serial_number,model))")
+      .in("location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
+    sb.from("repairs").select("repair_number,bike_label,bike_id,description,parts_cost,labor_cost,discount,total_override,payment_source,completed_at,customer:customers(full_name)")
+      .in("location_id", inIds).in("status", ["completed", "paid_out"]).gte("completed_at", fromIso).lte("completed_at", toIso).order("completed_at"),
+    sb.from("product_sales").select("quantity,total,unit_price,payment_source,created_at,product:products!inner(location_id,name)")
+      .in("product.location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
+    sb.from("sale_contracts").select("number,buyer_name,amount,created_at")
+      .in("location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
+    sb.from("expenses").select("amount,note,category,spent_at,created_by")
+      .in("location_id", inIds).gte("spent_at", fromIso).lte("spent_at", toIso).order("spent_at"),
+    sb.from("rentals").select("id,amount_paid,contract_number,end_date,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+      .eq("status", "active").in("bike.location_id", inIds).order("end_date"),
+  ]);
+
+  // Доплаты за продления внутри суммы выдачи — как в сводке
+  let extByRental: Record<string, number> = {};
+  const issuedRows = issuesQ.data ?? [];
+  if (issuedRows.length) {
+    const { data: allExt } = await sb.from("rental_extensions").select("rental_id,amount").in("rental_id", issuedRows.map((r: any) => r.id));
+    for (const e of allExt ?? []) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
+  }
+
+  // Авторы расходов
+  const creatorIds = [...new Set((expensesQ.data ?? []).map((e: any) => e.created_by).filter(Boolean))] as string[];
+  const profMap: Record<string, string> = {};
+  if (creatorIds.length) {
+    const { data: profs } = await sb.from("profiles").select("id,full_name").in("id", creatorIds);
+    for (const p of profs ?? []) profMap[p.id] = p.full_name ?? "";
+  }
+
+  const issues = issuedRows.map((r: any) => ({
+    time: fmtT(r.created_at),
+    title: bikeTitle(r.bike),
+    sub: `Договор №${r.contract_number ?? "—"}${r.customer?.full_name ? ` · ${r.customer.full_name}` : ""}`,
+    amount: Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0)),
+    pay: r.payment_source,
+  }));
+
+  const returns = (returnsQ.data ?? []).map((r: any) => ({
+    time: fmtT(r.returned_at),
+    title: bikeTitle(r.bike),
+    sub: `Договор №${r.contract_number ?? "—"}${r.customer?.full_name ? ` · ${r.customer.full_name}` : ""}`,
+    amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0),
+    pay: r.damage_payment_source,
+  }));
+
+  const extensions = (extQ.data ?? []).map((e: any) => ({
+    time: fmtT(e.created_at),
+    title: `Договор №${e.rental?.contract_number ?? "—"}${e.rental?.bike ? ` · ${bikeTitle(e.rental.bike)}` : ""}`,
+    sub: undefined,
+    amount: Number(e.amount || 0),
+    pay: e.payment_source,
+  }));
+
+  const repairs = (repairsQ.data ?? []).map((r: any) => ({
+    time: fmtT(r.completed_at),
+    title: `Ремонт №${r.repair_number ?? "—"}${r.bike_label ? ` · ${r.bike_label}` : ""}`,
+    sub: [r.customer?.full_name, r.description].filter(Boolean).join(" · "),
+    amount: repairTotal(r),
+    pay: r.payment_source,
+  }));
+
+  const partSales = (salesQ.data ?? []).map((s: any) => ({
+    time: fmtT(s.created_at),
+    title: s.product?.name ?? "Товар",
+    sub: `${s.quantity} шт. × ${fmtMoney(s.unit_price)}`,
+    amount: Number(s.total || 0),
+    pay: s.payment_source,
+  }));
+
+  const bikeSales = (bikeSalesQ.data ?? []).map((s: any) => ({
+    time: fmtT(s.created_at),
+    title: `Договор №${s.number ?? "—"}`,
+    sub: s.buyer_name || undefined,
+    amount: Number(s.amount || 0),
+    pay: "cash",
+  }));
+
+  const expenses = (expensesQ.data ?? []).map((e: any) => ({
+    time: fmtT(e.spent_at),
+    title: e.note || e.category || "Расход",
+    sub: e.created_by ? profMap[e.created_by] : undefined,
+    amount: Number(e.amount || 0),
+    pay: null,
+  }));
+
+  const active = (activeQ.data ?? []).map((r: any) => ({
+    time: null,
+    title: bikeTitle(r.bike),
+    sub: `Договор №${r.contract_number ?? "—"}${r.customer?.full_name ? ` · ${r.customer.full_name}` : ""} · до ${fmtT(r.end_date)}`,
+    amount: 0,
+    pay: null,
+  }));
+
+  return { active, issues, returns, extensions, repairs, partSales, bikeSales, expenses };
 }
