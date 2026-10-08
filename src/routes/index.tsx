@@ -86,7 +86,7 @@ function Dashboard() {
           .select("total,quantity,unit_price,created_at,product:products(location_id,cost)")
           .gte("created_at", start30),
         supabase.from("repairs")
-          .select("parts_cost,labor_cost,master_id,parts_qty,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id)")
+          .select("parts_cost,labor_cost,master_id,parts_qty,discount,total_override,payment_source,location_id,completed_at,product:products(cost),bike:bikes(location_id),parts:repair_parts(qty,unit_cost)")
           .in("status", ["completed", "paid_out"]).gte("completed_at", start30),
         supabase.from("rentals")
           .select("id,bike:bikes(location_id)").eq("status", "active"),
@@ -125,12 +125,20 @@ function Dashboard() {
         const { data: profs } = await supabase.from("profiles").select("id,master_percent").in("id", masterIds);
         percentMap = Object.fromEntries((profs ?? []).map((p: any) => [p.id, Number(p.master_percent || 0)]));
       }
-      const repairsRevenue = repairs.reduce((s, r: any) => s + Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0), 0);
+      const repairTotal = (r: any) => {
+        if (r.total_override != null) return Number(r.total_override);
+        const sub = Number(r.parts_cost || 0) + Number(r.labor_cost || 0);
+        return Math.max(0, sub * (1 - Number(r.discount || 0) / 100));
+      };
+      const repairPartsCost = (r: any) => {
+        const parts = Array.isArray(r.parts) ? r.parts : [];
+        if (parts.length) return parts.reduce((a: number, p: any) => a + Number(p.qty || 0) * Number(p.unit_cost || 0), 0);
+        return Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
+      };
+      const repairsRevenue = repairs.reduce((s, r: any) => s + repairTotal(r), 0);
       const repairsProfitRaw = repairs.reduce((s, r: any) => {
-        const partCost = Number(r.product?.cost || 0) * Number(r.parts_qty || 0);
-        const partsMargin = Number(r.parts_cost || 0) - partCost;
-        const laborMargin = Number(r.labor_cost || 0) * (1 - (percentMap[r.master_id] ?? 0) / 100);
-        return s + partsMargin + laborMargin;
+        const master = Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100;
+        return s + repairTotal(r) - repairPartsCost(r) - master;
       }, 0);
 
       // Комиссии: Яндекс.Про — 5%, QR — 0.8%
@@ -144,7 +152,7 @@ function Dashboard() {
         (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.amount_paid ?? 0)), 0,
       );
       const repairsCommission = repairs.reduce(
-        (s: number, r: any) => s + commissionAmount(r.payment_source, Number(r.parts_cost ?? 0) + Number(r.labor_cost ?? 0)), 0,
+        (s: number, r: any) => s + commissionAmount(r.payment_source, repairTotal(r)), 0,
       );
       const rentalsNet30 = rentals30 - rentalsCommission;
       const repairsProfit = repairsProfitRaw - repairsCommission;
