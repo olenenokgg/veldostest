@@ -289,6 +289,7 @@ export type Database = {
           intro_handover: string | null
           lessor: Json
           location_id: string
+          return_overrides: Json
           updated_at: string
         }
         Insert: {
@@ -302,6 +303,7 @@ export type Database = {
           intro_handover?: string | null
           lessor?: Json
           location_id: string
+          return_overrides?: Json
           updated_at?: string
         }
         Update: {
@@ -315,6 +317,7 @@ export type Database = {
           intro_handover?: string | null
           lessor?: Json
           location_id?: string
+          return_overrides?: Json
           updated_at?: string
         }
         Relationships: [

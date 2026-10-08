@@ -12,6 +12,7 @@ export type ContractTemplate = {
   extra_handover: ExtraBlock[] | null;
   intro_contract: string | null;
   intro_handover: string | null;
+  return_overrides?: Record<string, string> | null;
 };
 
 const isFilledLessor = (l: any): l is Lessor =>
@@ -38,6 +39,7 @@ export function templateToOverrides(tpl: ContractTemplate | null): Partial<Docum
   if (Array.isArray(tpl.extra_handover) && tpl.extra_handover.length > 0) out.extraHandover = tpl.extra_handover;
   if (tpl.intro_contract) out.introContract = tpl.intro_contract;
   if (tpl.intro_handover) out.introHandover = tpl.intro_handover;
+  if (tpl.return_overrides && Object.keys(tpl.return_overrides).length > 0) out.returnAct = tpl.return_overrides;
   return out;
 }
 

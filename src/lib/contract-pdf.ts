@@ -88,6 +88,7 @@ export type DocumentOverrides = {
   introHandover?: string;
   extraContract?: ExtraBlock[];
   extraHandover?: ExtraBlock[];
+  returnAct?: Record<string, string>;
   bikeBatteryCount?: number;
   bikeBatteryType?: string;
   bikeBatteryNumbers?: string[];
@@ -740,6 +741,19 @@ export type ReturnActData = {
   notes?: string | null;
 };
 
+/** Тексты акта возврата. Подстановки: {{contract}}, {{date}}, {{total}}, {{deposit}}, {{accessories}}, {{days}}. */
+export const DEFAULT_RETURN_BLOCKS: Block[] = [
+  { id: "r_title", type: "h", text: "Акт возврата Велосипеда" },
+  { id: "r_intro", type: "p", text: DEFAULT_HANDOVER_INTRO },
+  { id: "r1", type: "p", text: "1. В целях исполнения Договора аренды электрического Велосипеда № {{contract}} от {{date}} г. Арендатор возвратил, а Арендодатель принял следующий электрический Велосипед (далее — Велосипед):" },
+  { id: "r2_ok", type: "p", text: "2. Велосипед возвращается Арендатором и принимается Арендодателем в технически исправном состоянии, в соответствующей комплектации, имеет чистый внешний вид." },
+  { id: "r2_issues", type: "p", text: "2. Велосипед возвращается со следующими повреждениями / нарушениями условий аренды, зафиксированными Сторонами:" },
+  { id: "r3", type: "p", text: "3. Вместе с Велосипедом возвращаются следующие принадлежности: {{accessories}}" },
+  { id: "r4_ok", type: "p", text: "4. Арендодатель возвращает Арендатору обеспечительный платёж (залог) в размере {{deposit}} руб. Стороны взаимных претензий не имеют." },
+  { id: "r4_issues", type: "p", text: "4. Арендатор признаёт итоговую сумму денежных обязательств, указанных в п. 2 Акта ({{total}} руб.), и обязуется погасить её в течение {{days}} календарных дней с момента подписания Акта. Возврат залога Арендатору: {{deposit}} руб." },
+  { id: "r5", type: "p", text: "5. Настоящий Акт составлен в 2 (двух) экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон." },
+];
+
 function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: DocumentOverrides): any {
   const d = applyBikeOverrides(dRaw, overrides);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
@@ -783,6 +797,19 @@ function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: D
   ]);
 
   const hasIssues = damageRows.length > 1;
+  const rv: Record<string, string> = {
+    contract: String(d.contractNumber || "—"),
+    date: fmtDateRu(d.date),
+    total: total.toLocaleString("ru-RU"),
+    deposit: ret.depositReturned.toLocaleString("ru-RU"),
+    accessories,
+    days: String(ret.paymentDays ?? 3),
+  };
+  const R = (id: string) => {
+    const base = overrides?.returnAct?.[id] ?? DEFAULT_RETURN_BLOCKS.find((b) => b.id === id)!.text;
+    return base.replace(/\{\{(contract|date|total|deposit|accessories|days)\}\}/g, (_, k) => rv[k]);
+  };
+  const returnIntro = overrides?.returnAct?.r_intro ?? overrides?.introHandover ?? DEFAULT_HANDOVER_INTRO;
 
   return {
     pageSize: "A4",
@@ -793,7 +820,7 @@ function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: D
         text: `Приложение №3\nк Договору аренды электрического велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`,
         alignment: "right", fontSize: 8, margin: [0, 0, 0, 10],
       },
-      { text: "Акт возврата Велосипеда", bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
+      { text: R("r_title"), bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
       {
         columns: [
           { text: `г. ${d.city || "Москва"}`, alignment: "left" },
@@ -801,16 +828,14 @@ function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: D
         ],
         margin: [0, 0, 0, 8],
       },
-      renderIntro(DEFAULT_HANDOVER_INTRO, customerText, tokens(d)),
+      renderIntro(returnIntro, customerText, tokens(d)),
       {
-        text: `1. В целях исполнения Договора аренды электрического Велосипеда № ${d.contractNumber || "—"} от ${fmtDateRu(d.date)} г. Арендатор возвратил, а Арендодатель принял следующий электрический Велосипед (далее — Велосипед):`,
+        text: R("r1"),
         margin: [0, 0, 0, 4],
       },
       bikeTable(d, true),
       {
-        text: hasIssues
-          ? "2. Велосипед возвращается со следующими повреждениями / нарушениями условий аренды, зафиксированными Сторонами:"
-          : "2. Велосипед возвращается Арендатором и принимается Арендодателем в технически исправном состоянии, в соответствующей комплектации, имеет чистый внешний вид.",
+        text: hasIssues ? R("r2_issues") : R("r2_ok"),
         margin: [0, 6, 0, 4],
       },
       hasIssues
@@ -830,17 +855,15 @@ function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: D
             margin: [0, 0, 0, 6],
           }
         : { text: "", margin: [0, 0, 0, 0] },
-      { text: `3. Вместе с Велосипедом возвращаются следующие принадлежности: ${accessories}`, margin: [0, 4, 0, 4] },
+      { text: R("r3"), margin: [0, 4, 0, 4] },
       {
-        text: hasIssues
-          ? `4. Арендатор признаёт итоговую сумму денежных обязательств, указанных в п. 2 Акта (${total.toLocaleString("ru-RU")} руб.), и обязуется погасить её в течение ${ret.paymentDays ?? 3} календарных дней с момента подписания Акта. Возврат залога Арендатору: ${ret.depositReturned.toLocaleString("ru-RU")} руб.`
-          : `4. Арендодатель возвращает Арендатору обеспечительный платёж (залог) в размере ${ret.depositReturned.toLocaleString("ru-RU")} руб. Стороны взаимных претензий не имеют.`,
+        text: hasIssues ? R("r4_issues") : R("r4_ok"),
         margin: [0, 4, 0, 4],
       },
       ret.notes
         ? { text: `Примечания: ${ret.notes}`, italics: true, margin: [0, 2, 0, 4] }
         : { text: "" },
-      { text: "5. Настоящий Акт составлен в 2 (двух) экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон.", margin: [0, 4, 0, 8] },
+      { text: R("r5"), margin: [0, 4, 0, 8] },
       signaturesBlock(d, lessor, true),
     ],
   };
