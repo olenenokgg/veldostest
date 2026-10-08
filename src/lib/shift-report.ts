@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fmtMoney } from "@/lib/format";
 
 export type PayBuckets = { qr: number; card: number; cash: number; other: number };
 export type ShiftData = {

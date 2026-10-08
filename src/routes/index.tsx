@@ -34,7 +34,6 @@ import {
   QrCode,
   Receipt,
   RotateCcw,
-  ShoppingCart,
   Tag,
   Wallet,
   Wrench,
