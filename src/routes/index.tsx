@@ -321,6 +321,7 @@ function Dashboard() {
                 ) : dueSoon.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Нет аренд, истекающих в течение 24 часов.</p>
                 ) : (
+                  <>
                   <div>
                     {dueSoon.slice((duePage - 1) * PAGE, duePage * PAGE).map((r) => {
                       const overdue = r.end_date ? new Date(r.end_date).getTime() < Date.now() : false;
@@ -356,6 +357,7 @@ function Dashboard() {
                     })}
                   </div>
                   <Pager page={duePage} total={dueSoon.length} onChange={setDuePage} />
+                  </>
                 )}
               </CardContent>
             </Card>
@@ -375,6 +377,7 @@ function Dashboard() {
                 ) : lowStock.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Все позиции в достатке.</p>
                 ) : (
+                  <>
                   <div>
                     {lowStock.slice((stockPage - 1) * PAGE, stockPage * PAGE).map((p) => (
                       <div key={p.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
@@ -389,6 +392,7 @@ function Dashboard() {
                     ))}
                   </div>
                   <Pager page={stockPage} total={lowStock.length} onChange={setStockPage} />
+                  </>
                 )}
               </CardContent>
             </Card>
