@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QuickExtendDialog, QuickReturnDialog } from "@/components/dashboard-rental-actions";
+import { RentalDetailsDialog } from "@/routes/rentals";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -75,6 +77,23 @@ function Dashboard() {
   const { isOwner, isManager, isMaster } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
   const [detailKey, setDetailKey] = useState<keyof ShiftDetails | null>(null);
+  const qc = useQueryClient();
+  const [extending, setExtending] = useState<any | null>(null);
+  const [returning, setReturning] = useState<any | null>(null);
+  const [rentalDetailsId, setRentalDetailsId] = useState<string | null>(null);
+  const { data: rentalDetails } = useQuery({
+    queryKey: ["dashboard-rental-details", rentalDetailsId],
+    enabled: !!rentalDetailsId,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("rentals")
+        .select("*, bike:bikes(*), customer:customers(*)")
+        .eq("id", rentalDetailsId!)
+        .maybeSingle();
+      return data;
+    },
+  });
+  const refreshAll = () => qc.invalidateQueries();
 
   // Scope: выбранный пункт → он один; иначе город → все его пункты; иначе все видимые пункты
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
@@ -130,6 +149,14 @@ function Dashboard() {
     refetchInterval: 60_000,
     queryFn: async () => {
       const in24h = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const { data: rows } = await supabase
+        .from("rentals")
+        .select("id,bike_id,contract_number,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name,phone)")
+        .eq("status", "active")
+        .in("bike.location_id", scopeIds)
+        .lte("end_date", in24h)
+        .order("end_date");
+      if (rows) return rows as any[];
       const { data } = await supabase
         .from("rentals")
         .select("id,contract_number,end_date,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
@@ -298,13 +325,25 @@ function Dashboard() {
                       return (
                         <div key={r.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium truncate">
+                            <button
+                              type="button"
+                              onClick={() => setRentalDetailsId(r.id)}
+                              className="text-sm font-medium text-left hover:underline hover:text-primary"
+                            >
+                              {r.customer?.full_name ?? "—"}
+                            </button>
+                            <div className="text-xs text-muted-foreground">
                               Вел. №{r.bike?.serial_number ?? "—"}{r.bike?.model ? ` · ${r.bike.model}` : ""}
-                              {r.customer?.full_name ? ` · ${r.customer.full_name}` : ""}
+                              {r.customer?.phone ? ` · ${r.customer.phone}` : ""}
                             </div>
                             <div className={`text-xs ${overdue ? "text-destructive font-medium" : "text-muted-foreground"}`}>
                               Договор №{r.contract_number ?? "—"} ·{" "}
                               {overdue ? "просрочена" : `до ${fmtDue(r.end_date)}`}
+                            </div>
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              <Button size="sm" variant="outline" onClick={() => setExtending(r)}>Продлить</Button>
+                              <Button size="sm" variant="outline" onClick={() => setReturning(r)}>Завершить</Button>
+                              <Button size="sm" variant="ghost" onClick={() => setRentalDetailsId(r.id)}>Договор</Button>
                             </div>
                           </div>
                           <div className="text-right shrink-0 text-xs text-muted-foreground whitespace-nowrap">
@@ -361,6 +400,11 @@ function Dashboard() {
           loading={!!detailKey && details === undefined}
           onClose={() => setDetailKey(null)}
         />
+      )}
+      <QuickExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); refreshAll(); }} />
+      <QuickReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); refreshAll(); }} />
+      {rentalDetailsId && rentalDetails && (
+        <RentalDetailsDialog rental={rentalDetails} onClose={() => setRentalDetailsId(null)} />
       )}
     </div>
   );
