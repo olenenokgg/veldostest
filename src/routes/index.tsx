@@ -116,6 +116,41 @@ function Dashboard() {
     },
   });
 
+  // Скоро возврат: аренды, истекающие в течение 24 часов (включая просроченные)
+  const { data: dueSoon } = useQuery({
+    queryKey: ["dashboard-due-soon", scopeIds.join(",")],
+    enabled: staff && scopeIds.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const in24h = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const { data } = await supabase
+        .from("rentals")
+        .select("id,contract_number,end_date,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+        .eq("status", "active")
+        .in("bike.location_id", scopeIds)
+        .lte("end_date", in24h)
+        .order("end_date");
+      return (data ?? []) as any[];
+    },
+  });
+
+  // Остатки по складу: товары с низким остатком (≤ 2 шт.)
+  const { data: lowStock } = useQuery({
+    queryKey: ["dashboard-low-stock", scopeIds.join(",")],
+    enabled: staff && scopeIds.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("products")
+        .select("id,name,sku,stock,location_id")
+        .in("location_id", scopeIds)
+        .lte("stock", 2)
+        .order("stock")
+        .order("name");
+      return (data ?? []) as any[];
+    },
+  });
+
   const d = data?.shift;
   const busy = isLoading || !d;
   const detailRows: ShiftDetailRow[] | undefined = detailKey ? details?.[detailKey] : undefined;
