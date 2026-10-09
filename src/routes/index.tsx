@@ -24,6 +24,7 @@ import {
   type ShiftDetailRow,
 } from "@/lib/shift-report";
 import {
+  AlarmClock,
   Banknote,
   ChevronRight,
   ClipboardCheck,
@@ -31,6 +32,7 @@ import {
   CreditCard,
   KeyRound,
   Package,
+  PackageSearch,
   QrCode,
   Receipt,
   RotateCcw,
@@ -38,6 +40,11 @@ import {
   Wallet,
   Wrench,
 } from "lucide-react";
+
+const fmtDue = (iso: string | null | undefined) =>
+  iso
+    ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "—";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -113,6 +120,41 @@ function Dashboard() {
     queryFn: async () => {
       const { fromIso } = moscowDayStart();
       return fetchShiftDetails(scopeIds, fromIso, new Date().toISOString());
+    },
+  });
+
+  // Скоро возврат: аренды, истекающие в течение 24 часов (включая просроченные)
+  const { data: dueSoon } = useQuery({
+    queryKey: ["dashboard-due-soon", scopeIds.join(",")],
+    enabled: staff && scopeIds.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const in24h = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const { data } = await supabase
+        .from("rentals")
+        .select("id,contract_number,end_date,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+        .eq("status", "active")
+        .in("bike.location_id", scopeIds)
+        .lte("end_date", in24h)
+        .order("end_date");
+      return (data ?? []) as any[];
+    },
+  });
+
+  // Остатки по складу: товары с низким остатком (≤ 2 шт.)
+  const { data: lowStock } = useQuery({
+    queryKey: ["dashboard-low-stock", scopeIds.join(",")],
+    enabled: staff && scopeIds.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("products")
+        .select("id,name,sku,stock,location_id")
+        .in("location_id", scopeIds)
+        .lte("stock", 2)
+        .order("stock")
+        .order("name");
+      return (data ?? []) as any[];
     },
   });
 
@@ -230,6 +272,81 @@ function Dashboard() {
                 <Row label="Выручка сегодня" value={fmtMoney(d?.revenue ?? 0)} bold />
                 <Row label="Иные расходы" value={`−${fmtMoney(d?.expenses.amount ?? 0)}`} />
                 <Row label="Остаток в кассовом ящике" value={fmtMoney(data?.cash ?? 0)} bold />
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <AlarmClock className="h-4 w-4" /> Скоро возврат
+                  <span className="ml-1 text-sm font-normal text-muted-foreground">
+                    {dueSoon ? `${dueSoon.length} шт.` : ""}
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!dueSoon ? (
+                  <p className="text-sm text-muted-foreground">Загрузка…</p>
+                ) : dueSoon.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Нет аренд, истекающих в течение 24 часов.</p>
+                ) : (
+                  <div>
+                    {dueSoon.map((r) => {
+                      const overdue = r.end_date ? new Date(r.end_date).getTime() < Date.now() : false;
+                      return (
+                        <div key={r.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium truncate">
+                              Вел. №{r.bike?.serial_number ?? "—"}{r.bike?.model ? ` · ${r.bike.model}` : ""}
+                              {r.customer?.full_name ? ` · ${r.customer.full_name}` : ""}
+                            </div>
+                            <div className={`text-xs ${overdue ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                              Договор №{r.contract_number ?? "—"} ·{" "}
+                              {overdue ? "просрочена" : `до ${fmtDue(r.end_date)}`}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 text-xs text-muted-foreground whitespace-nowrap">
+                            {payLabel(r.payment_source)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <PackageSearch className="h-4 w-4" /> Остатки по складу
+                  <span className="ml-1 text-sm font-normal text-muted-foreground">
+                    {lowStock ? `${lowStock.length} позиц.` : ""}
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!lowStock ? (
+                  <p className="text-sm text-muted-foreground">Загрузка…</p>
+                ) : lowStock.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Все позиции в достатке.</p>
+                ) : (
+                  <div>
+                    {lowStock.map((p) => (
+                      <div key={p.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium truncate">{p.name}</div>
+                          {p.sku && <div className="text-xs text-muted-foreground">Артикул: {p.sku}</div>}
+                        </div>
+                        <div className={`text-sm font-medium shrink-0 whitespace-nowrap ${Number(p.stock) === 0 ? "text-destructive" : ""}`}>
+                          {Number(p.stock) === 0 ? "нет в наличии" : `${p.stock} шт.`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
