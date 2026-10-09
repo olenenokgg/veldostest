@@ -80,6 +80,8 @@ function Dashboard() {
   const qc = useQueryClient();
   const [extending, setExtending] = useState<any | null>(null);
   const [returning, setReturning] = useState<any | null>(null);
+  const [duePage, setDuePage] = useState(1);
+  const [stockPage, setStockPage] = useState(1);
   const [rentalDetailsId, setRentalDetailsId] = useState<string | null>(null);
   const { data: rentalDetails } = useQuery({
     queryKey: ["dashboard-rental-details", rentalDetailsId],
@@ -320,7 +322,7 @@ function Dashboard() {
                   <p className="text-sm text-muted-foreground">Нет аренд, истекающих в течение 24 часов.</p>
                 ) : (
                   <div>
-                    {dueSoon.map((r) => {
+                    {dueSoon.slice((duePage - 1) * PAGE, duePage * PAGE).map((r) => {
                       const overdue = r.end_date ? new Date(r.end_date).getTime() < Date.now() : false;
                       return (
                         <div key={r.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
@@ -353,6 +355,7 @@ function Dashboard() {
                       );
                     })}
                   </div>
+                  <Pager page={duePage} total={dueSoon.length} onChange={setDuePage} />
                 )}
               </CardContent>
             </Card>
@@ -373,7 +376,7 @@ function Dashboard() {
                   <p className="text-sm text-muted-foreground">Все позиции в достатке.</p>
                 ) : (
                   <div>
-                    {lowStock.map((p) => (
+                    {lowStock.slice((stockPage - 1) * PAGE, stockPage * PAGE).map((p) => (
                       <div key={p.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
                         <div className="min-w-0">
                           <div className="text-sm font-medium truncate">{p.name}</div>
@@ -385,6 +388,7 @@ function Dashboard() {
                       </div>
                     ))}
                   </div>
+                  <Pager page={stockPage} total={lowStock.length} onChange={setStockPage} />
                 )}
               </CardContent>
             </Card>
@@ -518,6 +522,26 @@ function Row({
         {label}
       </span>
       <span>{value}</span>
+    </div>
+  );
+}
+
+const PAGE = 15;
+
+function Pager({ page, total, onChange }: { page: number; total: number; onChange: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  if (pages <= 1) return null;
+  const cur = Math.min(page, pages);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+      <span className="text-xs text-muted-foreground">Стр. {cur} из {pages} · всего {total}</span>
+      <div className="flex flex-wrap gap-1">
+        <Button size="sm" variant="outline" disabled={cur <= 1} onClick={() => onChange(cur - 1)}>‹</Button>
+        {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+          <Button key={n} size="sm" variant={n === cur ? "default" : "outline"} onClick={() => onChange(n)}>{n}</Button>
+        ))}
+        <Button size="sm" variant="outline" disabled={cur >= pages} onClick={() => onChange(cur + 1)}>›</Button>
+      </div>
     </div>
   );
 }
