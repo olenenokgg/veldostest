@@ -187,6 +187,44 @@ function Dashboard() {
     },
   });
 
+
+  // Месячная статистика для менеджера (как было раньше)
+  const managerOnly = isManager && !isOwner;
+  const { data: monthly } = useQuery({
+    queryKey: ["dashboard-monthly", scopeIds.join(",")],
+    enabled: managerOnly && scopeIds.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const now = new Date();
+      const startToday = moscowDayStart().fromIso;
+      const start7 = new Date(now.getTime() - 7 * 86400_000).toISOString();
+      const start30 = new Date(now.getTime() - 30 * 86400_000).toISOString();
+      const set = new Set(scopeIds);
+      const [rq, sq, pq] = await Promise.all([
+        supabase.from("rentals").select("amount_paid,damage_charge,other_charge,created_at,bike:bikes(location_id)").gte("created_at", start30),
+        supabase.from("product_sales").select("total,product:products(location_id)").gte("created_at", start30),
+        supabase.from("repairs").select("parts_cost,labor_cost,discount,total_override,location_id,bike:bikes(location_id)").in("status", ["completed", "paid_out"]).gte("completed_at", start30),
+      ]);
+      const rentals = (rq.data ?? []).filter((r: any) => set.has(r.bike?.location_id));
+      const sales = (sq.data ?? []).filter((r: any) => set.has(r.product?.location_id));
+      const repairs = (pq.data ?? []).filter((r: any) => set.has(r.location_id ?? r.bike?.location_id));
+      const sum = (rows: any[], since?: string) => rows.filter((r) => !since || r.created_at >= since).reduce((a, r) => a + Number(r.amount_paid ?? 0), 0);
+      const rentals30 = sum(rentals);
+      const extra30 = rentals.reduce((a: number, r: any) => a + Number(r.damage_charge ?? 0) + Number(r.other_charge ?? 0), 0);
+      const sales30 = sales.reduce((a: number, r: any) => a + Number(r.total ?? 0), 0);
+      const repairs30 = repairs.reduce((a: number, r: any) => {
+        if (r.total_override != null) return a + Number(r.total_override);
+        const sub = Number(r.parts_cost || 0) + Number(r.labor_cost || 0);
+        return a + Math.max(0, sub * (1 - Number(r.discount || 0) / 100));
+      }, 0);
+      return {
+        rentalsToday: sum(rentals, startToday), rentals7: sum(rentals, start7), rentals30,
+        rentalsCount30: rentals.length, sales30, repairs30, repairsCount30: repairs.length,
+        turnover30: rentals30 + extra30 + sales30 + repairs30,
+      };
+    },
+  });
+
   const d = data?.shift;
   const busy = isLoading || !d;
   const detailRows: ShiftDetailRow[] | undefined = detailKey ? details?.[detailKey] : undefined;
@@ -213,8 +251,26 @@ function Dashboard() {
         </Card>
       )}
 
+      {managerOnly && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Сегодня (аренда)" value={fmtMoney(monthly?.rentalsToday ?? 0)} icon={KeyRound} />
+            <StatCard label="Аренда 7 дней" value={fmtMoney(monthly?.rentals7 ?? 0)} icon={KeyRound} />
+            <StatCard label="Аренда 30 дней" value={fmtMoney(monthly?.rentals30 ?? 0)} icon={KeyRound} hint={`${monthly?.rentalsCount30 ?? 0} договоров`} />
+            <StatCard label="Активных аренд" value={String(data?.activeInScope ?? 0)} icon={KeyRound} onDetails={() => setDetailKey("active")} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Продажи 30 дней" value={fmtMoney(monthly?.sales30 ?? 0)} icon={Package} />
+            <StatCard label="Ремонты 30 дней" value={fmtMoney(monthly?.repairs30 ?? 0)} icon={Wrench} hint={`${monthly?.repairsCount30 ?? 0} шт.`} />
+            <StatCard label="Оборот 30 дней" value={fmtMoney(monthly?.turnover30 ?? 0)} icon={Coins} hint="аренда + продажи + ремонты" />
+            <StatCard label="Низкий остаток" value={String(lowStock?.length ?? 0)} icon={PackageSearch} />
+          </div>
+        </>
+      )}
+
       {staff && (
         <>
+          {!managerOnly && (<>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Активных аренд"
@@ -304,6 +360,7 @@ function Dashboard() {
               </CardContent>
             </Card>
           </div>
+          </>)}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
