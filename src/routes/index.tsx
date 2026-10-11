@@ -28,6 +28,7 @@ import {
 import {
   AlarmClock,
   Banknote,
+  CalendarClock,
   ChevronRight,
   ClipboardCheck,
   Coins,
@@ -170,7 +171,7 @@ function Dashboard() {
     },
   });
 
-  // Остатки по складу: товары с низким остатком (≤ 2 шт.)
+  // Остатки по складу: 0 шт. — красным, 3 и меньше — жёлтым
   const { data: lowStock } = useQuery({
     queryKey: ["dashboard-low-stock", scopeIds.join(",")],
     enabled: staff && scopeIds.length > 0,
@@ -180,7 +181,7 @@ function Dashboard() {
         .from("products")
         .select("id,name,sku,stock,location_id")
         .in("location_id", scopeIds)
-        .lte("stock", 2)
+        .lte("stock", 3)
         .order("stock")
         .order("name");
       return (data ?? []) as any[];
@@ -396,9 +397,12 @@ function Dashboard() {
                               Вел. №{r.bike?.serial_number ?? "—"}{r.bike?.model ? ` · ${r.bike.model}` : ""}
                               {r.customer?.phone ? ` · ${r.customer.phone}` : ""}
                             </div>
-                            <div className={`text-xs ${overdue ? "text-destructive font-medium" : "text-muted-foreground"}`}>
-                              Договор №{r.contract_number ?? "—"} ·{" "}
-                              {overdue ? "просрочена" : `до ${fmtDue(r.end_date)}`}
+                            <div className="text-xs text-muted-foreground">
+                              Договор №{r.contract_number ?? "—"}
+                            </div>
+                            <div className={`mt-1 flex items-center gap-1.5 text-xs font-medium ${overdue ? "text-destructive" : "text-foreground"}`}>
+                              <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                              <span>{overdue ? "Возврат просрочен" : "Возврат"}: {fmtDue(r.end_date)}</span>
                             </div>
                             <div className="flex flex-wrap gap-2 mt-2">
                               <Button size="sm" variant="outline" onClick={() => setExtending(r)}>Продлить</Button>
@@ -436,17 +440,26 @@ function Dashboard() {
                 ) : (
                   <>
                   <div>
-                    {lowStock.slice((stockPage - 1) * PAGE, stockPage * PAGE).map((p) => (
-                      <div key={p.id} className="flex items-start justify-between gap-3 py-2 border-b last:border-0">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">{p.name}</div>
-                          {p.sku && <div className="text-xs text-muted-foreground">Артикул: {p.sku}</div>}
+                    {lowStock.slice((stockPage - 1) * PAGE, stockPage * PAGE).map((p) => {
+                      const qty = Number(p.stock) || 0;
+                      const tone =
+                        qty === 0
+                          ? "border-destructive/40 bg-destructive/15 text-destructive"
+                          : qty <= 3
+                            ? "border-warning/50 bg-warning/25 text-warning-foreground"
+                            : "border-border bg-muted text-muted-foreground";
+                      return (
+                        <div key={p.id} className={`flex items-start justify-between gap-3 rounded-md border-b border-l-2 px-2 py-2 last:border-0 ${qty === 0 ? "border-l-destructive bg-destructive/5" : qty <= 3 ? "border-l-warning bg-warning/10" : "border-l-transparent"}`}>
+                          <div className="min-w-0">
+                            <div className={`text-sm font-medium truncate ${qty === 0 ? "text-destructive" : ""}`}>{p.name}</div>
+                            {p.sku && <div className="text-xs text-muted-foreground">Артикул: {p.sku}</div>}
+                          </div>
+                          <div className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold ${tone}`}>
+                            {qty === 0 ? "нет в наличии" : `${qty} шт.`}
+                          </div>
                         </div>
-                        <div className={`text-sm font-medium shrink-0 whitespace-nowrap ${Number(p.stock) === 0 ? "text-destructive" : ""}`}>
-                          {Number(p.stock) === 0 ? "нет в наличии" : `${p.stock} шт.`}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <Pager page={stockPage} total={lowStock.length} onChange={setStockPage} />
                   </>
