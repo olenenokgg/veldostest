@@ -264,7 +264,7 @@ function Dashboard() {
             <StatCard label="Продажи 30 дней" value={fmtMoney(monthly?.sales30 ?? 0)} icon={Package} />
             <StatCard label="Ремонты 30 дней" value={fmtMoney(monthly?.repairs30 ?? 0)} icon={Wrench} hint={`${monthly?.repairsCount30 ?? 0} шт.`} />
             <StatCard label="Оборот 30 дней" value={fmtMoney(monthly?.turnover30 ?? 0)} icon={Coins} hint="аренда + продажи + ремонты" />
-            <StatCard label="Низкий остаток" value={String(lowStock?.length ?? 0)} icon={PackageSearch} />
+            <StatCard label="Низкий остаток" value={String(lowStock?.length ?? 0)} icon={PackageSearch} hint="0 — нет в наличии, ≤3 — заканчивается" valueClass={(lowStock ?? []).some((p) => Number(p.stock) === 0) ? "text-destructive" : "text-warning"} />
           </div>
         </>
       )}
@@ -494,12 +494,14 @@ function StatCard({
   hint,
   icon: Icon,
   onDetails,
+  valueClass,
 }: {
   label: string;
   value: string;
   hint?: string;
   icon: any;
   onDetails?: () => void;
+  valueClass?: string;
 }) {
   return (
     <Card>
@@ -508,7 +510,7 @@ function StatCard({
           <span className="text-sm text-muted-foreground">{label}</span>
           <Icon className="h-4 w-4 text-muted-foreground" />
         </div>
-        <div className="mt-2 text-2xl font-bold">{value}</div>
+        <div className={`mt-2 text-2xl font-bold ${valueClass ?? ""}`}>{value}</div>
         {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
         {onDetails && (
           <Button
