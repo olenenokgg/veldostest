@@ -322,7 +322,7 @@ function RepairsPage() {
   );
 }
 
-function RepairDetailsDialog({ repair, onClose }: { repair: any; onClose: () => void }) {
+function RepairDetailsDialog({ repair, masterName, onClose }: { repair: any; masterName?: string; onClose: () => void }) {
   const { data: parts } = useQuery({
     queryKey: ["repair-details-parts", repair.id],
     queryFn: async () => {
