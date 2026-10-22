@@ -389,7 +389,7 @@ function RepairDetailsDialog({ repair, masterName, onClose }: { repair: any; mas
             </div>
             <div>
               <div className="text-xs text-muted-foreground">Мастер</div>
-              <div>{repair.master_id ? "назначен" : "—"}</div>
+              <div>{masterName ?? "—"}</div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground">Оплата</div>
