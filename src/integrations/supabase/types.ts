@@ -108,6 +108,7 @@ export type Database = {
           battery_count: number
           color: string | null
           created_at: string
+          deleted_at: string | null
           estimated_value: number
           frame_number: string | null
           id: string
@@ -128,6 +129,7 @@ export type Database = {
           battery_count?: number
           color?: string | null
           created_at?: string
+          deleted_at?: string | null
           estimated_value?: number
           frame_number?: string | null
           id?: string
@@ -148,6 +150,7 @@ export type Database = {
           battery_count?: number
           color?: string | null
           created_at?: string
+          deleted_at?: string | null
           estimated_value?: number
           frame_number?: string | null
           id?: string
