@@ -42,7 +42,7 @@ function BikesPage() {
   const { data: bikes } = useQuery({
     queryKey: ["bikes", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      let q = (supabase.from("bikes") as any).select("*").order("model");
+      let q = (supabase.from("bikes") as any).select("*").is("deleted_at", null).order("model");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
@@ -55,9 +55,15 @@ function BikesPage() {
   const noLocations = locations.length === 0;
 
   const remove = async (id: string) => {
-    if (!confirm("Удалить велосипед?")) return;
+    if (!confirm("Удалить велосипед? История аренд и ремонтов сохранится в отчётах.")) return;
     const { error } = await supabase.from("bikes").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      // Has rental/repair history: hide instead of deleting so statistics remain
+      const { error: e2 } = await (supabase.from("bikes") as any)
+        .update({ deleted_at: new Date().toISOString(), status: "retired" })
+        .eq("id", id);
+      if (e2) return toast.error(e2.message);
+    }
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Удалено");
   };
