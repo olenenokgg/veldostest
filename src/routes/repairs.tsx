@@ -55,6 +55,7 @@ function RepairsPage() {
   const [search, setSearch] = useState("");
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
   const [statusTab, setStatusTab] = useState<"active" | "completed">("active");
+  const [details, setDetails] = useState<any | null>(null);
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -282,6 +283,9 @@ function RepairsPage() {
                     {r.status === "completed" && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
+                    {r.status === "paid_out" && (isOwner || isManager || r.master_id === user?.id) && (
+                      <Button size="sm" variant="outline" onClick={() => setDetails(r)}>Подробнее</Button>
+                    )}
                     {((isOwner || isManager) && r.status !== "paid_out") && (
                       <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
                     )}
@@ -313,7 +317,144 @@ function RepairsPage() {
         </CardContent>
       </Card>
       {editing && <EditRepairDialog key={editing.id} repair={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />}
+      {details && <RepairDetailsDialog key={details.id} repair={details} onClose={() => setDetails(null)} />}
     </div>
+  );
+}
+
+function RepairDetailsDialog({ repair, onClose }: { repair: any; onClose: () => void }) {
+  const { data: parts } = useQuery({
+    queryKey: ["repair-details-parts", repair.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("repair_parts" as any)
+        .select("qty, unit_cost, unit_price, product:products(name)")
+        .eq("repair_id", repair.id);
+      if (error) throw error;
+      return data as any[];
+    },
+  });
+
+  const { data: legacyProduct } = useQuery({
+    queryKey: ["repair-details-legacy", repair.id],
+    queryFn: async () => {
+      if (!repair.product_id) return null;
+      const { data, error } = await supabase
+        .from("products" as any)
+        .select("name")
+        .eq("id", repair.product_id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+  });
+
+  const partsList: { name: string; qty: number; cost: number; price: number }[] = [
+    ...((parts ?? []).map((p: any) => ({
+      name: p.product?.name ?? "Товар",
+      qty: p.qty,
+      cost: Number(p.unit_cost ?? 0),
+      price: Number(p.unit_price ?? 0),
+    }))),
+    ...((parts ?? []).length === 0 && repair.product_id && repair.parts_qty > 0
+      ? [{ name: legacyProduct?.name ?? "Товар", qty: repair.parts_qty, cost: 0, price: 0 }]
+      : []),
+  ];
+
+  const total = computeTotal(repair);
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Ремонт {repair.repair_number ?? ""}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <div className="text-xs text-muted-foreground">Дата</div>
+              <div>{fmtDate(repair.created_at)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Завершён</div>
+              <div>{repair.completed_at ? fmtDate(repair.completed_at) : "—"}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Велосипед</div>
+              <div>{repair.bike?.model ?? repair.bike_label ?? "Внешний"}{repair.bike?.serial_number ? ` · №${repair.bike.serial_number}` : ""}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Клиент</div>
+              <div>{repair.customer?.full_name ?? "—"}{repair.customer_phone || repair.customer?.phone ? ` · ${repair.customer_phone ?? repair.customer?.phone}` : ""}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Мастер</div>
+              <div>{repair.master_id ? "назначен" : "—"}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Оплата</div>
+              <div>{paymentLabel(repair.payment_source)}</div>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs text-muted-foreground">Что сделать</div>
+            <div className="rounded border px-2 py-1">{repair.description || "—"}</div>
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground">Что сделано</div>
+            <div className="rounded border border-primary/30 bg-primary/5 px-2 py-1">{repair.master_note || "—"}</div>
+          </div>
+
+          <div>
+            <div className="text-xs text-muted-foreground mb-1">Списанные запчасти</div>
+            {partsList.length === 0 ? (
+              <div className="text-muted-foreground">Запчасти не списывались</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Запчасть</TableHead>
+                    <TableHead>Кол-во</TableHead>
+                    <TableHead>Цена</TableHead>
+                    <TableHead>Сумма</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {partsList.map((p, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{p.name}</TableCell>
+                      <TableCell>{p.qty}</TableCell>
+                      <TableCell>{p.price > 0 ? fmtMoney(p.price) : "—"}</TableCell>
+                      <TableCell>{p.price > 0 ? fmtMoney(p.price * p.qty) : "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 border-t pt-3">
+            <div>
+              <div className="text-xs text-muted-foreground">Детали</div>
+              <div>{fmtMoney(repair.parts_cost)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Работа</div>
+              <div>{fmtMoney(repair.labor_cost)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Скидка</div>
+              <div>{Number(repair.discount) > 0 ? `${repair.discount}%` : "—"}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Итого</div>
+              <div className="font-semibold">{fmtMoney(total)}</div>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
