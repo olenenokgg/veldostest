@@ -317,7 +317,7 @@ function RepairsPage() {
         </CardContent>
       </Card>
       {editing && <EditRepairDialog key={editing.id} repair={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />}
-      {details && <RepairDetailsDialog key={details.id} repair={details} onClose={() => setDetails(null)} />}
+      {details && <RepairDetailsDialog key={details.id} repair={details} masterName={details.master_id ? (masterById.get(details.master_id) ?? "—") : "—"} onClose={() => setDetails(null)} />}
     </div>
   );
 }
