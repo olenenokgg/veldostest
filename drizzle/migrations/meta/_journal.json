@@ -64,6 +64,13 @@
       "when": 1793026748472,
       "tag": "0008_customer_lead_contact_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793039705471,
+      "tag": "0009_cron_tokens",
+      "breakpoints": true
     }
   ]
 }
