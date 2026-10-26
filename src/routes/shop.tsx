@@ -24,8 +24,9 @@ export const Route = createFileRoute("/shop")({ component: () => <AppShell><Shop
 
 function ShopPage() {
   const qc = useQueryClient();
-  const { isOwner, isManager } = useAuth();
+  const { isOwner, isManager, isBoss } = useAuth();
   const canAddProduct = isOwner || isManager;
+  const canEditStock = isOwner || isBoss;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
@@ -158,12 +159,14 @@ function ShopPage() {
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
+                    {(isOwner || isBoss) && (
+                      <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
+                        <AlertTriangle className="h-4 w-4 mr-1" /> Списать
+                      </Button>
+                    )}
                     {canAddProduct && (
                       <>
-                        <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
-                          <AlertTriangle className="h-4 w-4 mr-1" /> Списать
-                        </Button>
-                        <EditProductButton product={p} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
+                        <EditProductButton product={p} canEditStock={canEditStock} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
                       </>
                     )}
                     {isOwner && (
@@ -366,7 +369,7 @@ function WriteoffForm({ product, onDone }: { product: any; onDone: () => void })
   );
 }
 
-function EditProductButton({ product, onSaved }: { product: any; onSaved: () => void }) {
+function EditProductButton({ product, canEditStock, onSaved }: { product: any; canEditStock: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(product.name);
   const [sku, setSku] = useState(product.sku ?? "");
@@ -383,7 +386,8 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
     const cover = imageUrl ?? images[0] ?? null;
     const { error } = await (supabase.from("products") as any).update({
       name, sku: sku || null, image_url: cover, images: images as any,
-      price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      price: Number(price) || 0, cost: Number(cost) || 0,
+      ...(canEditStock ? { stock: Number(stock) || 0 } : {}),
       location_id: locId,
     }).eq("id", product.id);
     setBusy(false);
@@ -403,7 +407,7 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
           <div className="space-y-2"><Label>Пункт выдачи</Label><LocationPicker value={locId} onChange={setLocId} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Артикул</Label><Input value={sku} onChange={(e) => setSku(e.target.value)} /></div>
-            <div className="space-y-2"><Label>Остаток</Label><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} required /></div>
+            {canEditStock && <div className="space-y-2"><Label>Остаток</Label><Input type="number" value={stock} onChange={(e) => setStock(e.target.value)} required /></div>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2"><Label>Себест.</Label><Input type="number" step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
