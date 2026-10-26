@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
 import { useLocationCtx } from "@/lib/location-context";
+import { HistoryDialog } from "./customers";
 // PDF helpers loaded lazily to avoid SSR issues
 
 export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
@@ -72,6 +73,7 @@ function RentalsPage() {
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
+  const [viewingCustomer, setViewingCustomer] = useState<any | null>(null);
   const [searchQ, setSearchQ] = useState("");
 
   const { data: rentals } = useQuery({
@@ -321,8 +323,14 @@ function RentalsPage() {
                     return (
                       <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
-                        <TableCell>
-                          <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
+                        <TableCell onClick={async (e) => {
+                          const cid = r.customer_id ?? r.customer?.id;
+                          if (!cid) return;
+                          e.stopPropagation();
+                          const { data } = await supabase.from("customers").select("*").eq("id", cid).maybeSingle();
+                          setViewingCustomer(data ?? r.customer);
+                        }}>
+                          <div className="font-medium hover:underline">{r.customer?.full_name ?? "Клиент"}</div>
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                           {shownNotes && <div className="text-xs italic text-amber-600 mt-1">📝 {shownNotes}</div>}
                         </TableCell>
