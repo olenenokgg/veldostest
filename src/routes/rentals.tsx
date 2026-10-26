@@ -335,7 +335,7 @@ function RentalsPage() {
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                           {shownNotes && <div className="text-xs italic text-amber-600 mt-1">📝 {shownNotes}</div>}
                         </TableCell>
-                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
+                        <TableCell onClick={(e) => { const bid = r.bike_id ?? r.bike?.id; if (!bid) return; e.stopPropagation(); setViewingBikeId(bid); }}><span className="hover:underline">{r.bike?.model}</span><div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.start_date)}</TableCell>
                         <TableCell className="text-xs">
