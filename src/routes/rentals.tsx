@@ -38,6 +38,19 @@ const toLocalInput = (d: Date) => {
 };
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
+// Продления пишутся в заметки строками "[Продление ...]". В списке они не показываются —
+// только в карточке аренды. Возвращаем заметки клиента без строк продлений.
+const clientNotes = (notes?: string | null) => {
+  if (!notes) return null;
+  const kept = notes
+    .split("\n")
+    .filter((l) => !/^\s*\[Продление\b/.test(l))
+    .map((l) => l.replace(/\[Продление[^\]]*\]/g, "").replace(/\s{2,}/g, " ").trimEnd())
+    .join("\n")
+    .trim();
+  return kept || null;
+};
+
 function RentalsPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
@@ -300,13 +313,14 @@ function RentalsPage() {
                 <TableBody>
                   {list.map((r: any) => {
                     const overdue = r.status === "active" && new Date(r.end_date) < new Date();
+                    const shownNotes = clientNotes(r.notes);
                     return (
                       <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                         <TableCell className="font-mono text-xs">{r.contract_number ?? "—"}</TableCell>
                         <TableCell>
                           <div className="font-medium">{r.customer?.full_name ?? "Клиент"}</div>
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
-                          {r.notes && <div className="text-xs italic text-amber-600 mt-1">📝 {r.notes}</div>}
+                          {shownNotes && <div className="text-xs italic text-amber-600 mt-1">📝 {shownNotes}</div>}
                         </TableCell>
                         <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
