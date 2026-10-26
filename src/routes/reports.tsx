@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useLocationCtx } from "@/lib/location-context";
@@ -17,6 +18,57 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/reports")({
   component: () => <AppShell><ReportsPage /></AppShell>,
 });
+
+type RentPayment = { date: string; kind: string; contract: string; bike: string; customer: string; amount: number; source: string | null };
+type DetailRow = { date: string; title: string; sub?: string; amount: number; source: string | null; net?: number };
+const PS_LABEL: Record<string, string> = { qr: "QR", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс.Про" };
+const DETAIL_TITLES: Record<string, string> = {
+  rent: "Аренда: выдачи и продления", charges: "Удержания за ущерб и прочее", deposits: "Залоги",
+  sales: "Продажи запчастей", bikeSales: "Продажа велосипедов", repairs: "Ремонты", expenses: "Прочие расходы",
+};
+
+function DetailsDialog({ k, rows, onClose }: { k: string | null; rows: DetailRow[]; onClose: () => void }) {
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  const hasNet = rows.some((r) => r.net != null);
+  const net = rows.reduce((s, r) => s + (r.net ?? r.amount), 0);
+  const bySrc: Record<string, number> = {};
+  for (const r of rows) if (r.source) bySrc[r.source] = (bySrc[r.source] ?? 0) + r.amount;
+  return (
+    <Dialog open={!!k} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{k ? DETAIL_TITLES[k] : ""}</DialogTitle></DialogHeader>
+        <div className="text-sm space-y-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>Записей: <b>{rows.length}</b></span>
+            <span>Сумма: <b>{fmtMoney(total)}</b></span>
+            {hasNet && <span>После комиссий: <b>{fmtMoney(net)}</b></span>}
+          </div>
+          {Object.keys(bySrc).length > 0 && (
+            <div className="flex flex-wrap gap-x-4 text-muted-foreground">
+              {Object.entries(bySrc).map(([s, v]) => <span key={s}>{PS_LABEL[s] ?? s}: {fmtMoney(v)}</span>)}
+            </div>
+          )}
+        </div>
+        <div className="divide-y border rounded-md">
+          {rows.length === 0 && <div className="p-3 text-sm text-muted-foreground">Нет записей за период</div>}
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-start justify-between gap-3 p-2 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium">{r.title}</div>
+                {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
+                <div className="text-xs text-muted-foreground">{r.date ? new Date(r.date).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "—"}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-semibold">{fmtMoney(r.amount)}</div>
+                {r.source && <div className="text-xs text-muted-foreground">{PS_LABEL[r.source] ?? r.source}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 type Preset = "day" | "week" | "month" | "year" | "all" | "custom";
 
@@ -44,6 +96,7 @@ function ReportsPage() {
   const [to, setTo] = useState<string>("");
   // scope: "all" | city:<id> | loc:<id>
   const [scope, setScope] = useState<string>(locationId ? `loc:${locationId}` : "all");
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const scopeTouched = useRef(false);
 
   // По умолчанию показываем отчёт по пункту, выбранному в шапке
@@ -129,18 +182,23 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,unit_cost,total,created_at,product_id,product:products(name,cost,price,location_id)")
-        .gte("created_at", fromIso).lte("created_at", toIso);
+        .select("id,quantity,unit_price,unit_cost,total,payment_source,created_at,product_id,product:products(name,cost,price,location_id)")
+        .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived")
-        .gte("created_at", fromIso).lte("created_at", toIso);
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
+        .neq("status", "pending")
+        .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
+      // Продления — по дате оплаты продления
+      const extQ = (supabase.from("rental_extensions") as any)
+        .select("id,rental_id,amount,payment_source,created_at,location_id,rental:rentals(contract_number,status,bike_id,bike:bikes(serial_number,model),customer:customers(full_name))")
+        .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Возвраты залога — по дате возврата, а не по дате создания договора
       const returnedQ = supabase.from("rentals")
         .select("id,deposit,deposit_returned,returned_at,bike_id")
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
-        .select("id,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
+        .select("id,repair_number,bike_label,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
@@ -166,6 +224,7 @@ function ReportsPage() {
       if (locFilter !== null) {
         expensesQ.in("location_id", locFilter);
         repairsQ.in("location_id", locFilter);
+        extQ.in("location_id", locFilter);
       }
 
       // Active deposit (separate, no period filter)
@@ -173,23 +232,48 @@ function ReportsPage() {
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ]);
 
       const unitCostOf = (r: any) =>
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
-      // Выручка по товару = кол-во × цена товара на складе
-      const unitPriceOf = (r: any) =>
-        Number(r.product?.price ?? r.unit_price ?? 0);
-      const rowRevenue = (r: any) => unitPriceOf(r) * Number(r.quantity || 0);
+      // Выручка = фактически полученная сумма продажи (кол-во × цена продажи)
+      const rowRevenue = (r: any) =>
+        r.total != null ? Number(r.total) : Number(r.unit_price ?? r.product?.price ?? 0) * Number(r.quantity || 0);
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + rowRevenue(r), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const salesProfit = salesTotal - salesCost;
 
-      const rentalsRows = rentals.data ?? [];
-      const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
+      const rentalsRows = (rentals.data ?? []) as any[];
+      const extRows = ((extRes.data ?? []) as any[]).filter((e) => e.rental?.status !== "pending");
+      // Продления, уже включённые в «Оплачено» договоров периода — вычитаем, чтобы считать их по дате оплаты
+      const extByRental: Record<string, number> = {};
+      if (rentalsRows.length) {
+        const ids = rentalsRows.map((r) => r.id);
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data: allExt } = await (supabase.from("rental_extensions") as any).select("rental_id,amount").in("rental_id", ids.slice(i, i + 200));
+          for (const e of allExt ?? []) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
+        }
+      }
+      const rentPayments: RentPayment[] = [
+        ...rentalsRows.map((r) => ({
+          date: r.created_at, kind: "Выдача", contract: r.contract_number ?? "—",
+          bike: r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—",
+          customer: r.customer?.full_name ?? "—",
+          amount: Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0)),
+          source: r.payment_source ?? null,
+        })),
+        ...extRows.map((e) => ({
+          date: e.created_at, kind: "Продление", contract: e.rental?.contract_number ?? "—",
+          bike: e.rental?.bike ? `№${e.rental.bike.serial_number ?? "—"} ${e.rental.bike.model ?? ""}` : "—",
+          customer: e.rental?.customer?.full_name ?? "—",
+          amount: Number(e.amount || 0),
+          source: e.payment_source ?? null,
+        })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      const rentalsTotal = rentPayments.reduce((s, p) => s + p.amount, 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
       const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
@@ -234,7 +318,7 @@ function ReportsPage() {
       const cardCommissionRate = 0.023;
 
       const rentalsByPS = (src: string) =>
-        rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0);
+        rentPayments.reduce((s: number, p) => s + (p.source === src ? p.amount : 0), 0);
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
           s + (r.payment_source === src ? repairTotal(r) : 0), 0);
@@ -323,6 +407,38 @@ function ReportsPage() {
         bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
         bikeSaleCount: bikeSaleRows.length,
         perBikeSale: Object.values(perBikeSaleMap),
+        details: {
+          rent: rentPayments.map((p) => ({
+            date: p.date, title: `${p.kind} · дог. ${p.contract}`, sub: `${p.customer} · ${p.bike}`,
+            amount: p.amount, source: p.source,
+            net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
+          })),
+          charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).map((r) => ({
+            date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `Ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
+            amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0), source: null,
+          })),
+          deposits: [
+            ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
+            ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: "Закрытие договора", sub: `Возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
+          ],
+          sales: (salesRows as any[]).map((s) => ({
+            date: s.created_at, title: s.product?.name ?? "—",
+            sub: `${s.quantity} шт. × ${fmtMoney(Number(s.unit_price || 0))} · себест. ${fmtMoney(unitCostOf(s) * Number(s.quantity || 0))}`,
+            amount: rowRevenue(s), source: s.payment_source ?? null,
+          })),
+          bikeSales: bikeSaleRows.map((r) => ({
+            date: r.created_at, title: r.sale_bike?.name ?? "—", sub: `${r.quantity} шт. · себест. ${fmtMoney(unitCostOf(r) * Number(r.quantity || 0))}`,
+            amount: Number(r.total || 0), source: null,
+          })),
+          repairs: repairsRows.map((r) => ({
+            date: r.completed_at, title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
+            sub: `Работа ${fmtMoney(Number(r.labor_cost || 0))} · детали ${fmtMoney(Number(r.parts_cost || 0))}${Number(r.discount || 0) ? ` · скидка ${r.discount}%` : ""}`,
+            amount: repairTotal(r), source: r.payment_source ?? null,
+          })),
+          expenses: expenseRows.map((e) => ({
+            date: e.spent_at, title: e.category?.trim() || "Без категории", sub: e.note ?? "", amount: Number(e.amount || 0), source: null,
+          })),
+        } as Record<string, DetailRow[]>,
       };
     },
     enabled: isOwner,
@@ -769,9 +885,10 @@ function ReportsPage() {
         </CardContent>
       </Card>
 
+      <DetailsDialog k={detailKey} rows={(data as any)?.details?.[detailKey ?? ""] ?? []} onClose={() => setDetailKey(null)} />
       {data && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <BlockCard title="Аренда" accent="primary">
+          <BlockCard title="Аренда" accent="primary" onDetails={() => setDetailKey("rent")}>
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
             <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
@@ -779,11 +896,12 @@ function ReportsPage() {
             <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.rentalsCardCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
+            <button type="button" className="text-xs text-primary underline" onClick={() => setDetailKey("charges")}>Подробнее об удержаниях</button>
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
           </BlockCard>
 
-          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
+          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted" onDetails={() => setDetailKey("deposits")}>
             <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
             <div className="text-xs text-muted-foreground pt-2">Внесено — по договорам периода, возвраты — по дате закрытия:</div>
             <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
@@ -791,7 +909,7 @@ function ReportsPage() {
             <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
-          <BlockCard title="Продажи">
+          <BlockCard title="Продажи" onDetails={() => setDetailKey("sales")}>
             <Line label="Продано единиц" value={String(data.itemsSold)} />
             <Line label="Количество продаж" value={String(data.salesCount)} />
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
@@ -799,7 +917,7 @@ function ReportsPage() {
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
           </BlockCard>
 
-          <BlockCard title="Продажа велосипедов" accent="primary">
+          <BlockCard title="Продажа велосипедов" accent="primary" onDetails={() => setDetailKey("bikeSales")}>
             <Line label="Продано велосипедов" value={String(data.bikeSaleItems)} />
             <Line label="Количество продаж" value={String(data.bikeSaleCount)} />
             <Line label="Выручка" value={fmtMoney(data.bikeSaleTotal)} />
@@ -825,7 +943,7 @@ function ReportsPage() {
             <Line label="Стоимость остатков (розница)" value={fmtMoney(data.stockValueRetail)} muted />
           </BlockCard>
 
-          <BlockCard title="Ремонты">
+          <BlockCard title="Ремонты" onDetails={() => setDetailKey("repairs")}>
             <Line label="Количество ремонтов" value={String(data.repairsCount)} />
             <Line label="Выручка (итог с учётом скидок)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
@@ -842,7 +960,7 @@ function ReportsPage() {
             <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>
 
-          <BlockCard title="Прочие расходы" subtitle="траты из кассы">
+          <BlockCard title="Прочие расходы" subtitle="траты из кассы" onDetails={() => setDetailKey("expenses")}>
             <Line label="Количество расходов" value={String(data.expensesCount)} />
             {(data.perExpense as any[]).map((e) => (
               <Line key={e.name} label={e.name} value={fmtMoney(e.amount)} muted />
@@ -865,8 +983,8 @@ function ReportsPage() {
 }
 
 function BlockCard({
-  title, subtitle, accent, children,
-}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode }) {
+  title, subtitle, accent, children, onDetails,
+}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode; onDetails?: () => void }) {
   const headerClass =
     accent === "success" ? "border-l-4 border-green-600" :
     accent === "primary" ? "border-l-4 border-primary" :
@@ -878,6 +996,7 @@ function BlockCard({
         <CardTitle className="text-base flex items-baseline gap-2">
           {title}
           {subtitle && <span className="text-xs font-normal text-muted-foreground">· {subtitle}</span>}
+          {onDetails && <Button type="button" variant="outline" size="sm" className="ml-auto h-7" onClick={onDetails}>Подробнее</Button>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
