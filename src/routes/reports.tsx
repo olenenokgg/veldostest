@@ -171,6 +171,7 @@ function ReportsPage() {
       if (locFilter !== null) {
         expensesQ.in("location_id", locFilter);
         repairsQ.in("location_id", locFilter);
+        extQ.in("location_id", locFilter);
       }
 
       // Active deposit (separate, no period filter)
@@ -178,23 +179,48 @@ function ReportsPage() {
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ]);
 
       const unitCostOf = (r: any) =>
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       const salesRows = sales.data ?? [];
-      // Выручка по товару = кол-во × цена товара на складе
-      const unitPriceOf = (r: any) =>
-        Number(r.product?.price ?? r.unit_price ?? 0);
-      const rowRevenue = (r: any) => unitPriceOf(r) * Number(r.quantity || 0);
+      // Выручка = фактически полученная сумма продажи (кол-во × цена продажи)
+      const rowRevenue = (r: any) =>
+        r.total != null ? Number(r.total) : Number(r.unit_price ?? r.product?.price ?? 0) * Number(r.quantity || 0);
       const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
       const salesTotal = salesRows.reduce((s, r: any) => s + rowRevenue(r), 0);
       const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
       const salesProfit = salesTotal - salesCost;
 
-      const rentalsRows = rentals.data ?? [];
-      const rentalsTotal = rentalsRows.reduce((s, r: any) => s + Number(r.amount_paid || 0), 0);
+      const rentalsRows = (rentals.data ?? []) as any[];
+      const extRows = ((extRes.data ?? []) as any[]).filter((e) => e.rental?.status !== "pending");
+      // Продления, уже включённые в «Оплачено» договоров периода — вычитаем, чтобы считать их по дате оплаты
+      const extByRental: Record<string, number> = {};
+      if (rentalsRows.length) {
+        const ids = rentalsRows.map((r) => r.id);
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data: allExt } = await (supabase.from("rental_extensions") as any).select("rental_id,amount").in("rental_id", ids.slice(i, i + 200));
+          for (const e of allExt ?? []) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
+        }
+      }
+      const rentPayments: RentPayment[] = [
+        ...rentalsRows.map((r) => ({
+          date: r.created_at, kind: "Выдача", contract: r.contract_number ?? "—",
+          bike: r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—",
+          customer: r.customer?.full_name ?? "—",
+          amount: Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0)),
+          source: r.payment_source ?? null,
+        })),
+        ...extRows.map((e) => ({
+          date: e.created_at, kind: "Продление", contract: e.rental?.contract_number ?? "—",
+          bike: e.rental?.bike ? `№${e.rental.bike.serial_number ?? "—"} ${e.rental.bike.model ?? ""}` : "—",
+          customer: e.rental?.customer?.full_name ?? "—",
+          amount: Number(e.amount || 0),
+          source: e.payment_source ?? null,
+        })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      const rentalsTotal = rentPayments.reduce((s, p) => s + p.amount, 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
       const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
