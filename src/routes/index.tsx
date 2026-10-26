@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QuickExtendDialog, QuickReturnDialog } from "@/components/dashboard-rental-actions";
+import { ManagerDashboard } from "@/components/manager-dashboard";
 import { RentalDetailsDialog } from "@/routes/rentals";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -229,6 +230,25 @@ function Dashboard() {
   const d = data?.shift;
   const busy = isLoading || !d;
   const detailRows: ShiftDetailRow[] | undefined = detailKey ? details?.[detailKey] : undefined;
+
+  if (managerOnly && !noScope) {
+    return (
+      <>
+        <ManagerDashboard
+          scopeIds={scopeIds}
+          scopeLabel={scopeLabel}
+          onOpenRental={setRentalDetailsId}
+          onExtend={setExtending}
+          onReturn={setReturning}
+        />
+        <QuickExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); refreshAll(); }} />
+        <QuickReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); refreshAll(); }} />
+        {rentalDetailsId && rentalDetails && (
+          <RentalDetailsDialog rental={rentalDetails} onClose={() => setRentalDetailsId(null)} />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="space-y-6">
