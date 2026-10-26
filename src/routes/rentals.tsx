@@ -915,7 +915,6 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [notesEdit, setNotesEdit] = useState<string>(rental.notes ?? "");
   const [paymentSourceEdit, setPaymentSourceEdit] = useState<string>(rental.payment_source ?? "cash");
   const isCustomPassport = passportType !== "Паспорт РФ";
-  const ec = (k: string) => (errors.has(k) ? "border-destructive ring-1 ring-destructive" : "");
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
     queryKey: ["battery-types"],
@@ -1515,6 +1514,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [workAddress, setWorkAddress] = useState("");
   const [errors, setErrors] = useState<Set<string>>(new Set());
   const [amountTouched, setAmountTouched] = useState(false);
+  const ec = (k: string) => (errors.has(k) ? "border-destructive ring-1 ring-destructive" : "");
   const [contractNumber, setContractNumber] = useState("");
   const [bikeId, setBikeId] = useState("");
   const [period, setPeriod] = useState("week_1");
