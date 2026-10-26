@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,30 @@ function ReceivingPage() {
     },
   });
 
+  const groups = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const r of receipts ?? []) {
+      const key = new Date(r.created_at).toLocaleDateString("ru-RU");
+      const arr = map.get(key) ?? [];
+      arr.push(r);
+      map.set(key, arr);
+    }
+    return Array.from(map.entries()).map(([date, items]) => {
+      const times = items.map((r: any) =>
+        new Date(r.created_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+      );
+      const first = times[0];
+      const last = times[times.length - 1];
+      return {
+        date,
+        time: first === last ? first : `${last}–${first}`,
+        items,
+        totalQty: items.reduce((s: number, r: any) => s + (Number(r.qty) || 0), 0),
+      };
+    });
+  }, [receipts]);
+
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -105,30 +129,40 @@ function ReceivingPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(receipts ?? []).length === 0 && (
+              {groups.length === 0 && (
                 <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Приёмок пока нет</TableCell></TableRow>
               )}
-              {(receipts ?? []).map((r: any) => {
-                const img = r.product?.image_url ?? (Array.isArray(r.product?.images) ? r.product.images[0] : null) ?? null;
-                return (
-                  <TableRow key={r.id}>
-                    <TableCell>{new Date(r.created_at).toLocaleString("ru-RU")}</TableCell>
-                    <TableCell>
-                      {img ? (
-                        <button type="button" onClick={() => setZoomImg(img)} title="Увеличить">
-                          <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
-                        </button>
-                      ) : (
-                        <div className="h-10 w-10 rounded bg-muted" />
-                      )}
-                    </TableCell>
-                    <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
-                    <TableCell>+{r.qty}</TableCell>
-                    <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
-                  </TableRow>
-                );
-              })}
+              {groups.map((g) => (
+                <Fragment key={g.date}>
+                  {g.items.map((r: any, i: number) => {
+                    const img = r.product?.image_url ?? (Array.isArray(r.product?.images) ? r.product.images[0] : null) ?? null;
+                    return (
+                      <TableRow key={r.id} className={i === 0 ? "border-t-2 border-border" : ""}>
+                        {i === 0 && (
+                          <TableCell rowSpan={g.items.length} className="align-top whitespace-nowrap py-3">
+                            <div className="font-medium">{g.date}</div>
+                            <div className="text-xs text-muted-foreground mt-1">{g.time}</div>
+                            <div className="text-xs text-muted-foreground mt-2">{g.items.length} поз. · +{g.totalQty} шт.</div>
+                          </TableCell>
+                        )}
+                        <TableCell>
+                          {img ? (
+                            <button type="button" onClick={() => setZoomImg(img)} title="Увеличить">
+                              <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
+                            </button>
+                          ) : (
+                            <div className="h-10 w-10 rounded bg-muted" />
+                          )}
+                        </TableCell>
+                        <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
+                        <TableCell>+{r.qty}</TableCell>
+                        <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </TableBody>
           </Table>
         </CardContent>
