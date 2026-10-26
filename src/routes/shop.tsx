@@ -369,7 +369,7 @@ function WriteoffForm({ product, onDone }: { product: any; onDone: () => void })
   );
 }
 
-function EditProductButton({ product, onSaved }: { product: any; onSaved: () => void }) {
+function EditProductButton({ product, canEditStock, onSaved }: { product: any; canEditStock: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(product.name);
   const [sku, setSku] = useState(product.sku ?? "");
@@ -386,7 +386,8 @@ function EditProductButton({ product, onSaved }: { product: any; onSaved: () => 
     const cover = imageUrl ?? images[0] ?? null;
     const { error } = await (supabase.from("products") as any).update({
       name, sku: sku || null, image_url: cover, images: images as any,
-      price: Number(price) || 0, cost: Number(cost) || 0, stock: Number(stock) || 0,
+      price: Number(price) || 0, cost: Number(cost) || 0,
+      ...(canEditStock ? { stock: Number(stock) || 0 } : {}),
       location_id: locId,
     }).eq("id", product.id);
     setBusy(false);
