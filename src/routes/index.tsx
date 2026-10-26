@@ -194,7 +194,7 @@ function Dashboard() {
   const managerOnly = isManager && !isOwner;
   const { data: monthly } = useQuery({
     queryKey: ["dashboard-monthly", scopeIds.join(",")],
-    enabled: managerOnly && scopeIds.length > 0,
+    enabled: false,
     refetchInterval: 60_000,
     queryFn: async () => {
       const now = new Date();
