@@ -33,6 +33,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as UsersUserIdRouteImport } from './routes/users.$userId'
 import { Route as ApiPublicHooksBackupRouteImport } from './routes/api/public/hooks/backup'
+import { Route as ApiPublicHooksShiftAutocloseRouteImport } from './routes/api/public/hooks/shift-autoclose'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -154,6 +155,12 @@ const ApiPublicHooksBackupRoute = ApiPublicHooksBackupRouteImport.update({
   path: '/api/public/hooks/backup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksShiftAutocloseRoute =
+  ApiPublicHooksShiftAutocloseRouteImport.update({
+    id: '/api/public/hooks/shift-autoclose',
+    path: '/api/public/hooks/shift-autoclose',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -180,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/api/public/hooks/backup': typeof ApiPublicHooksBackupRoute
+  '/api/public/hooks/shift-autoclose': typeof ApiPublicHooksShiftAutocloseRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -206,6 +214,7 @@ export interface FileRoutesByTo {
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/api/public/hooks/backup': typeof ApiPublicHooksBackupRoute
+  '/api/public/hooks/shift-autoclose': typeof ApiPublicHooksShiftAutocloseRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -233,6 +242,7 @@ export interface FileRoutesById {
   '/team': typeof TeamRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/api/public/hooks/backup': typeof ApiPublicHooksBackupRoute
+  '/api/public/hooks/shift-autoclose': typeof ApiPublicHooksShiftAutocloseRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/users/$userId'
     | '/api/public/hooks/backup'
+    | '/api/public/hooks/shift-autoclose'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/users/$userId'
     | '/api/public/hooks/backup'
+    | '/api/public/hooks/shift-autoclose'
   id:
     | '__root__'
     | '/'
@@ -313,6 +325,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/users/$userId'
     | '/api/public/hooks/backup'
+    | '/api/public/hooks/shift-autoclose'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -340,6 +353,7 @@ export interface RootRouteChildren {
   TeamRoute: typeof TeamRoute
   UsersUserIdRoute: typeof UsersUserIdRoute
   ApiPublicHooksBackupRoute: typeof ApiPublicHooksBackupRoute
+  ApiPublicHooksShiftAutocloseRoute: typeof ApiPublicHooksShiftAutocloseRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -512,6 +526,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBackupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/shift-autoclose': {
+      id: '/api/public/hooks/shift-autoclose'
+      path: '/api/public/hooks/shift-autoclose'
+      fullPath: '/api/public/hooks/shift-autoclose'
+      preLoaderRoute: typeof ApiPublicHooksShiftAutocloseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -540,6 +561,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeamRoute: TeamRoute,
   UsersUserIdRoute: UsersUserIdRoute,
   ApiPublicHooksBackupRoute: ApiPublicHooksBackupRoute,
+  ApiPublicHooksShiftAutocloseRoute: ApiPublicHooksShiftAutocloseRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
