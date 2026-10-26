@@ -423,9 +423,13 @@ export type Database = {
           additional_phone_owner: string | null
           birth_date: string | null
           city_id: string | null
+          contact_channel: string | null
+          contact_login: string | null
           created_at: string
+          extra_phones: Json
           full_name: string
           id: string
+          lead_source: string | null
           notes: string | null
           passport_issued_by: string | null
           passport_issued_date: string | null
@@ -433,6 +437,7 @@ export type Database = {
           passport_type: string | null
           phone: string | null
           registration_address: string | null
+          work_address: string | null
         }
         Insert: {
           actual_address?: string | null
@@ -440,9 +445,13 @@ export type Database = {
           additional_phone_owner?: string | null
           birth_date?: string | null
           city_id?: string | null
+          contact_channel?: string | null
+          contact_login?: string | null
           created_at?: string
+          extra_phones?: Json
           full_name: string
           id?: string
+          lead_source?: string | null
           notes?: string | null
           passport_issued_by?: string | null
           passport_issued_date?: string | null
@@ -450,6 +459,7 @@ export type Database = {
           passport_type?: string | null
           phone?: string | null
           registration_address?: string | null
+          work_address?: string | null
         }
         Update: {
           actual_address?: string | null
@@ -457,9 +467,13 @@ export type Database = {
           additional_phone_owner?: string | null
           birth_date?: string | null
           city_id?: string | null
+          contact_channel?: string | null
+          contact_login?: string | null
           created_at?: string
+          extra_phones?: Json
           full_name?: string
           id?: string
+          lead_source?: string | null
           notes?: string | null
           passport_issued_by?: string | null
           passport_issued_date?: string | null
@@ -467,6 +481,7 @@ export type Database = {
           passport_type?: string | null
           phone?: string | null
           registration_address?: string | null
+          work_address?: string | null
         }
         Relationships: [
           {
