@@ -743,7 +743,27 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
     },
   });
 
+  const { data: extra } = useQuery({
+    queryKey: ["rental-details-extra", rental?.id, (rental?.battery_ids ?? []).join(",")],
+    enabled: !!rental,
+    queryFn: async () => {
+      const sb = supabase as any;
+      const ids: string[] = rental.battery_ids ?? [];
+      const [c, b, e] = await Promise.all([
+        rental.customer_id ? sb.from("customers").select("additional_phone,additional_phone_owner,lead_source,contact_channel,contact_login").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+        ids.length ? sb.from("batteries").select("number").in("id", ids) : Promise.resolve({ data: [] }),
+        sb.from("rental_extensions").select("amount").eq("rental_id", rental.id),
+      ]);
+      return {
+        customer: c.data,
+        batteries: (b.data ?? []).map((x: any) => x.number),
+        extTotal: (e.data ?? []).reduce((s: number, x: any) => s + Number(x.amount || 0), 0),
+      };
+    },
+  });
+
   if (!rental) return null;
+  const fmtShort = (d: string) => d ? new Date(d).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "—";
   const docs: DocItem[] = Array.isArray(rental.documents) ? rental.documents : [];
   const isImage = (name: string) => /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(name);
 
@@ -768,25 +788,30 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
   return (
     <Dialog open={!!rental} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Аренда {rental.contract_number ? `№ ${rental.contract_number}` : ""}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2 flex-wrap">
+          Аренда {rental.contract_number ? `№ ${rental.contract_number}` : ""}
+          <Badge variant={rental.status === "returned" ? "secondary" : "default"} className="rounded-full">
+            {rental.status === "returned" ? "Возвращён" : rental.status === "pending" ? "В процессе" : "Активна"}
+          </Badge>
+        </DialogTitle></DialogHeader>
         <div className="space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-3">
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
             <Info label="Телефон" value={rental.customer?.phone ?? "—"} />
-            {rental.customer?.additional_phone && (
+            {(extra?.customer?.additional_phone ?? rental.customer?.additional_phone) && (
               <Info
-                label={`Доп. телефон${rental.customer?.additional_phone_owner ? ` · ${rental.customer.additional_phone_owner}` : ""}`}
-                value={rental.customer.additional_phone}
+                label={`Доп. телефон${(extra?.customer?.additional_phone_owner ?? rental.customer?.additional_phone_owner) ? ` · ${extra?.customer?.additional_phone_owner ?? rental.customer?.additional_phone_owner}` : ""}`}
+                value={extra?.customer?.additional_phone ?? rental.customer?.additional_phone}
               />
             )}
-            <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}`} />
-            <Info label="Период" value={periodLabel(rental.period)} />
-            <Info label="Начало" value={fmtDateTime(rental.start_date)} />
-            <Info label="Возврат до" value={fmtDateTime(rental.end_date)} />
+            <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}${extra?.batteries?.length ? ` · АКБ ${extra.batteries.join(", ")}` : ""}`} />
+            <Info label="Период" value={`${periodLabel(rental.period)} · ${fmtShort(rental.start_date)}–${fmtShort(rental.end_date)}`} />
+            <Info label="Стоимость аренды" value={fmtMoney(Math.max(0, Number(rental.amount_paid ?? 0) - Number(extra?.extTotal ?? 0)))} />
             <Info label="Оплачено" value={fmtMoney(rental.amount_paid)} />
             <Info label="Залог" value={fmtMoney(rental.deposit)} />
             <Info label="Источник оплаты" value={sourceLabel(rental.payment_source)} />
-            <Info label="Статус" value={rental.status === "returned" ? "Возвращён" : "Активна"} />
+            <Info label="Канал связи" value={[extra?.customer?.contact_channel, extra?.customer?.contact_login].filter(Boolean).join(" · ") || "—"} />
+            <Info label="Откуда пришёл" value={extra?.customer?.lead_source || "—"} />
             {rental.status === "returned" && <>
               <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />
               <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
