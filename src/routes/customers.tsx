@@ -306,7 +306,7 @@ function EditCustomerDialog({ customer, cityId, onClose, onDone }: { customer: a
   );
 }
 
-function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => void }) {
+export function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => void }) {
   const { isOwner } = useAuth();
   const { data } = useQuery({
     queryKey: ["customer-history", customer?.id],
