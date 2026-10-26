@@ -159,12 +159,14 @@ function ShopPage() {
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
+                    {(isOwner || isBoss) && (
+                      <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
+                        <AlertTriangle className="h-4 w-4 mr-1" /> Списать
+                      </Button>
+                    )}
                     {canAddProduct && (
                       <>
-                        <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
-                          <AlertTriangle className="h-4 w-4 mr-1" /> Списать
-                        </Button>
-                        <EditProductButton product={p} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
+                        <EditProductButton product={p} canEditStock={canEditStock} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
                       </>
                     )}
                     {isOwner && (
