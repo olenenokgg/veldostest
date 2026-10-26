@@ -32,7 +32,8 @@ const repairTotal = (r: any) => {
   return Math.max(0, sub * (1 - Number(r.discount || 0) / 100));
 };
 
-export async function computeShift(locationId: string, fromIso: string, toIso: string): Promise<ShiftData> {
+export async function computeShift(locationId: string, fromIso: string, toIso: string, client: any = supabase): Promise<ShiftData> {
+  const sb = client;
   const [{ data: bikes }, { data: products }] = await Promise.all([
     sb.from("bikes").select("id").eq("location_id", locationId),
     sb.from("products").select("id").eq("location_id", locationId),
@@ -100,14 +101,15 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
 }
 
 /** Остаток наличных: последняя установка + наличные приходы − расходы − изъятия + внесения */
-export async function computeCashBalance(locationId: string): Promise<{ balance: number; since: string | null }> {
+export async function computeCashBalance(locationId: string, client: any = supabase): Promise<{ balance: number; since: string | null }> {
+  const sb = client;
   const { data: setRow } = await sb.from("cash_movements").select("amount,created_at").eq("location_id", locationId)
     .eq("kind", "set").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!setRow) return { balance: 0, since: null };
   const since = setRow.created_at as string;
   const now = new Date().toISOString();
   const [shift, { data: moves }] = await Promise.all([
-    computeShift(locationId, since, now),
+    computeShift(locationId, since, now, client),
     sb.from("cash_movements").select("kind,amount").eq("location_id", locationId).neq("kind", "set").gt("created_at", since),
   ]);
   let bal = Number(setRow.amount || 0) + shift.pay.cash - shift.expenses.amount;
