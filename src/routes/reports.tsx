@@ -96,6 +96,7 @@ function ReportsPage() {
   const [to, setTo] = useState<string>("");
   // scope: "all" | city:<id> | loc:<id>
   const [scope, setScope] = useState<string>(locationId ? `loc:${locationId}` : "all");
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const scopeTouched = useRef(false);
 
   // По умолчанию показываем отчёт по пункту, выбранному в шапке
@@ -884,9 +885,10 @@ function ReportsPage() {
         </CardContent>
       </Card>
 
+      <DetailsDialog k={detailKey} rows={(data as any)?.details?.[detailKey ?? ""] ?? []} onClose={() => setDetailKey(null)} />
       {data && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <BlockCard title="Аренда" accent="primary">
+          <BlockCard title="Аренда" accent="primary" onDetails={() => setDetailKey("rent")}>
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
             <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
@@ -894,11 +896,12 @@ function ReportsPage() {
             <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.rentalsCardCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
+            <button type="button" className="text-xs text-primary underline" onClick={() => setDetailKey("charges")}>Подробнее об удержаниях</button>
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
           </BlockCard>
 
-          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted">
+          <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted" onDetails={() => setDetailKey("deposits")}>
             <Line label="Действующий залог (текущие договоры)" value={fmtMoney(data.activeDepositTotal)} bold />
             <div className="text-xs text-muted-foreground pt-2">Внесено — по договорам периода, возвраты — по дате закрытия:</div>
             <Line label="Внесено за период" value={fmtMoney(data.depositIn)} />
@@ -906,7 +909,7 @@ function ReportsPage() {
             <Line label="Удержано за период" value={fmtMoney(data.depositWithheld)} bold />
           </BlockCard>
 
-          <BlockCard title="Продажи">
+          <BlockCard title="Продажи" onDetails={() => setDetailKey("sales")}>
             <Line label="Продано единиц" value={String(data.itemsSold)} />
             <Line label="Количество продаж" value={String(data.salesCount)} />
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
@@ -914,7 +917,7 @@ function ReportsPage() {
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
           </BlockCard>
 
-          <BlockCard title="Продажа велосипедов" accent="primary">
+          <BlockCard title="Продажа велосипедов" accent="primary" onDetails={() => setDetailKey("bikeSales")}>
             <Line label="Продано велосипедов" value={String(data.bikeSaleItems)} />
             <Line label="Количество продаж" value={String(data.bikeSaleCount)} />
             <Line label="Выручка" value={fmtMoney(data.bikeSaleTotal)} />
@@ -940,7 +943,7 @@ function ReportsPage() {
             <Line label="Стоимость остатков (розница)" value={fmtMoney(data.stockValueRetail)} muted />
           </BlockCard>
 
-          <BlockCard title="Ремонты">
+          <BlockCard title="Ремонты" onDetails={() => setDetailKey("repairs")}>
             <Line label="Количество ремонтов" value={String(data.repairsCount)} />
             <Line label="Выручка (итог с учётом скидок)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
@@ -957,7 +960,7 @@ function ReportsPage() {
             <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>
 
-          <BlockCard title="Прочие расходы" subtitle="траты из кассы">
+          <BlockCard title="Прочие расходы" subtitle="траты из кассы" onDetails={() => setDetailKey("expenses")}>
             <Line label="Количество расходов" value={String(data.expensesCount)} />
             {(data.perExpense as any[]).map((e) => (
               <Line key={e.name} label={e.name} value={fmtMoney(e.amount)} muted />
@@ -980,8 +983,8 @@ function ReportsPage() {
 }
 
 function BlockCard({
-  title, subtitle, accent, children,
-}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode }) {
+  title, subtitle, accent, children, onDetails,
+}: { title: string; subtitle?: string; accent?: "primary" | "muted" | "success"; children: ReactNode; onDetails?: () => void }) {
   const headerClass =
     accent === "success" ? "border-l-4 border-green-600" :
     accent === "primary" ? "border-l-4 border-primary" :
@@ -993,6 +996,7 @@ function BlockCard({
         <CardTitle className="text-base flex items-baseline gap-2">
           {title}
           {subtitle && <span className="text-xs font-normal text-muted-foreground">· {subtitle}</span>}
+          {onDetails && <Button type="button" variant="outline" size="sm" className="ml-auto h-7" onClick={onDetails}>Подробнее</Button>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1.5 text-sm">{children}</CardContent>
