@@ -59,6 +59,30 @@ function ReceivingPage() {
     },
   });
 
+  const groups = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const r of receipts ?? []) {
+      const key = new Date(r.created_at).toLocaleDateString("ru-RU");
+      const arr = map.get(key) ?? [];
+      arr.push(r);
+      map.set(key, arr);
+    }
+    return Array.from(map.entries()).map(([date, items]) => {
+      const times = items.map((r: any) =>
+        new Date(r.created_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+      );
+      const first = times[0];
+      const last = times[times.length - 1];
+      return {
+        date,
+        time: first === last ? first : `${last}–${first}`,
+        items,
+        totalQty: items.reduce((s: number, r: any) => s + (Number(r.qty) || 0), 0),
+      };
+    });
+  }, [receipts]);
+
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
