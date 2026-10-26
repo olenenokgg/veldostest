@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone, normalizePhone } from "@/lib/format";
-import { Plus, Check, Trash2, Clock, FileText, Search, X } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText, Search, X, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
@@ -44,7 +44,14 @@ function RentalsPage() {
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"active" | "pending" | "archive">("active");
+  const [tab, setTab] = useState<"all" | "active" | "pending" | "archive">("active");
+  const [sortKey, setSortKey] = useState<string>("default");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [statusFilter, setStatusFilter] = useState<string>("any");
+  const [payFilter, setPayFilter] = useState<string>("any");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [issuing, setIssuing] = useState<any | null>(null);
+  const [issuePay, setIssuePay] = useState("cash");
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
@@ -117,28 +124,63 @@ function RentalsPage() {
       (r.bike?.serial_number ?? "").toLowerCase().includes(s)
     );
   };
-  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
-  const baseList = (tab === "archive" ? sortByReturnDate : sortByContract)(
+  const statusOf = (r: any) => r.status === "pending" ? "pending"
+    : r.status === "returned" || r.archived ? "returned"
+    : new Date(r.end_date) < new Date() ? "overdue" : "active";
+  const extraFilter = (r: any) =>
+    (statusFilter === "any" || statusOf(r) === statusFilter) &&
+    (payFilter === "any" || (r.payment_source ?? "") === payFilter);
+  const applySort = (rows: any[]) => {
+    if (sortKey === "default") return rows;
+    const val = (r: any): any => {
+      switch (sortKey) {
+        case "contract": return (r.contract_number ?? "").toString();
+        case "start": return new Date(r.start_date ?? 0).getTime();
+        case "end": return new Date(r.status === "returned" && r.returned_at ? r.returned_at : r.end_date ?? 0).getTime();
+        case "created": return new Date(r.created_at ?? 0).getTime();
+        case "amount": return Number(r.amount_paid) || 0;
+        case "deposit": return Number(r.deposit) || 0;
+        case "status": return statusOf(r);
+        case "customer": return r.customer?.full_name ?? "";
+        case "bike": return `${r.bike?.model ?? ""} ${r.bike?.serial_number ?? ""}`;
+        default: return 0;
+      }
+    };
+    const k = sortDir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = val(a), y = val(b);
+      const c = typeof x === "number" ? x - y : naturalCmp(String(x), String(y));
+      return c * k;
+    });
+  };
+  const pendingList = applySort((rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch).filter(extraFilter));
+  const baseList = (tab === "archive" ? sortByReturnDate : tab === "all"
+    ? (rows: any[]) => [...rows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    : sortByContract)(
     (rentals ?? []).filter((r: any) =>
-      tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
-    ).filter(filterBySearch)
+      tab === "all" ? true : tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+    ).filter(filterBySearch).filter(extraFilter)
   );
-  const list = baseList;
+  const list = applySort(baseList);
+  const filtersActive = sortKey !== "default" || statusFilter !== "any" || payFilter !== "any";
 
-  const confirmPending = async (r: any) => {
+  const confirmPending = async (r: any, pay: string) => {
+    const now = new Date();
+    const dur = Math.max(0, new Date(r.end_date).getTime() - new Date(r.start_date).getTime());
     const { error } = await supabase
       .from("rentals")
-      .update({ status: "active", start_date: new Date().toISOString() })
+      .update({ status: "active", payment_source: pay, start_date: now.toISOString(), end_date: new Date(now.getTime() + dur).toISOString() })
       .eq("id", r.id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
-    toast.success("Подтверждено — перенесено в активные");
+    toast.success("Оплачено, велосипед выдан — аренда активна");
+    setIssuing(null);
     setTab("active");
   };
 
   const cancelPending = async (r: any) => {
-    if (!confirm("Отменить бронирование?")) return;
+    if (!confirm("Отменить договор в процессе?")) return;
     const { error } = await supabase.from("rentals").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
     await supabase.from("bikes").update({ status: "available" }).eq("id", r.bike_id);
@@ -173,10 +215,14 @@ function RentalsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
+          <TabsTrigger value="all">Все</TabsTrigger>
           <TabsTrigger value="active">Активные</TabsTrigger>
           <TabsTrigger value="pending">В процессе{pendingList.length > 0 ? ` (${pendingList.length})` : ""}</TabsTrigger>
           <TabsTrigger value="archive">Архив</TabsTrigger>
         </TabsList>
+        <Button variant={filtersActive ? "default" : "outline"} size="sm" className="ml-2" onClick={() => setFilterOpen(true)}>
+          <Filter className="h-4 w-4 mr-1" />Фильтр{filtersActive ? " •" : ""}
+        </Button>
         <TabsContent value={tab} className="mt-4">
           {tab === "pending" ? (
             <Card>
@@ -206,8 +252,8 @@ function RentalsPage() {
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
                         <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
                         <TableCell className="text-right space-x-1 whitespace-nowrap">
-                          <Button size="sm" onClick={() => confirmPending(r)}>
-                            <Check className="h-4 w-4 mr-1" />Подтвердить
+                          <Button size="sm" onClick={() => { setIssuePay("cash"); setIssuing(r); }}>
+                            <Check className="h-4 w-4 mr-1" />Выдать велосипед
                           </Button>
                           <Button size="icon" variant="ghost" onClick={() => cancelPending(r)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -216,7 +262,7 @@ function RentalsPage() {
                       </TableRow>
                     ))}
                     {pendingList.length === 0 && (
-                      <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Нет броней в процессе</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Нет договоров в процессе</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -286,7 +332,8 @@ function RentalsPage() {
                         </TableCell>
                         <TableCell className="text-xs">{sourceLabel(r.payment_source)}</TableCell>
                         <TableCell>
-                          {r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
+                          {r.status === "pending" ? <Badge variant="outline">В процессе</Badge>
+                            : r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
                             : overdue ? <Badge variant="destructive">Просрочка</Badge>
                             : <Badge>Активна</Badge>}
                         </TableCell>
@@ -314,7 +361,7 @@ function RentalsPage() {
                     );
                   })}
                   {list.length === 0 && (
-                    <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">{tab === "archive" ? "Архив пуст" : "Активных аренд нет"}</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">{tab === "archive" ? "Архив пуст" : tab === "all" ? "Договоров нет" : "Активных аренд нет"}</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -324,6 +371,91 @@ function RentalsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!issuing} onOpenChange={(o) => !o && setIssuing(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Выдача велосипеда</DialogTitle></DialogHeader>
+          {issuing && (
+            <div className="space-y-3">
+              <div className="text-sm">
+                Договор №{issuing.contract_number ?? "—"} · {issuing.customer?.full_name ?? ""}<br />
+                {issuing.bike?.model} №{issuing.bike?.serial_number} · к оплате {fmtMoney(issuing.amount_paid)}
+              </div>
+              <div className="space-y-2">
+                <Label>Форма оплаты</Label>
+                <Select value={issuePay} onValueChange={setIssuePay}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <Button className="w-full" onClick={() => confirmPending(issuing, issuePay)}>Выдать велосипед</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Фильтр и сортировка</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label>Сортировать по</Label>
+              <Select value={sortKey} onValueChange={setSortKey}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">По умолчанию</SelectItem>
+                  <SelectItem value="contract">Номеру договора</SelectItem>
+                  <SelectItem value="created">Дате создания</SelectItem>
+                  <SelectItem value="start">Дате аренды</SelectItem>
+                  <SelectItem value="end">Дате возврата</SelectItem>
+                  <SelectItem value="amount">Сумме</SelectItem>
+                  <SelectItem value="deposit">Залогу</SelectItem>
+                  <SelectItem value="status">Статусу</SelectItem>
+                  <SelectItem value="customer">Клиенту</SelectItem>
+                  <SelectItem value="bike">Велосипеду</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Порядок</Label>
+              <Select value={sortDir} onValueChange={(v) => setSortDir(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">По убыванию</SelectItem>
+                  <SelectItem value="asc">По возрастанию</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Статус</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Любой</SelectItem>
+                  <SelectItem value="pending">В процессе</SelectItem>
+                  <SelectItem value="active">Активна</SelectItem>
+                  <SelectItem value="overdue">Просрочка</SelectItem>
+                  <SelectItem value="returned">Возвращён</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Форма оплаты</Label>
+              <Select value={payFilter} onValueChange={setPayFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Любая</SelectItem>
+                  {PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => { setSortKey("default"); setSortDir("desc"); setStatusFilter("any"); setPayFilter("any"); }}>Сбросить</Button>
+              <Button className="flex-1" onClick={() => setFilterOpen(false)}>Готово</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <ReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
       <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
@@ -1375,11 +1507,15 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   const [passportIssuedDate, setPassportIssuedDate] = useState("");
   const [regAddress, setRegAddress] = useState("");
   const [actualAddress, setActualAddress] = useState("");
-  const [additionalPhone, setAdditionalPhone] = useState("");
-  const [additionalPhoneOwner, setAdditionalPhoneOwner] = useState("");
-  const [freeDays, setFreeDays] = useState("0");
+  const [extraPhones, setExtraPhones] = useState<{ phone: string; owner: string }[]>([{ phone: "", owner: "" }]);
+  const [leadSource, setLeadSource] = useState("");
+  const [contactChannel, setContactChannel] = useState("");
+  const [contactLogin, setContactLogin] = useState("");
+  const [workAddress, setWorkAddress] = useState("");
+  const [errors, setErrors] = useState<Set<string>>(new Set());
+  const [amountTouched, setAmountTouched] = useState(false);
+  const ec = (k: string) => (errors.has(k) ? "border-destructive ring-1 ring-destructive" : "");
   const [contractNumber, setContractNumber] = useState("");
-  const [paymentSource, setPaymentSource] = useState("cash");
   const [bikeId, setBikeId] = useState("");
   const [period, setPeriod] = useState("week_1");
   const [amount, setAmount] = useState("");
@@ -1432,7 +1568,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     queryKey: ["bikes-available", locationId ?? cityId],
     queryFn: async () => {
       // Показываем только реально доступные велосипеды — даже для исторических договоров.
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status").eq("status", "available");
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status,price_week_1,price_week_2,price_month_1").eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
@@ -1455,8 +1591,17 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner").order("full_name")).data ?? [],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner,lead_source,contact_channel,contact_login,work_address,extra_phones").order("full_name")).data ?? [],
   });
+
+  // Автоподстановка стоимости периода в «Оплачено» (можно изменить вручную)
+  useEffect(() => {
+    if (amountTouched) return;
+    const b: any = (bikes ?? []).find((x: any) => x.id === bikeId);
+    if (!b) return;
+    const price = period === "week_1" ? b.price_week_1 : period === "week_2" ? b.price_week_2 : b.price_month_1;
+    if (price != null) setAmount(String(Number(price) || 0));
+  }, [bikeId, period, bikes, amountTouched]);
 
   // Автонумерация: следующий номер договора считаем отдельно по каждому пункту проката
   useEffect(() => {
@@ -1512,8 +1657,14 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (!passportIssuedDate && found.passport_issued_date) setPassportIssuedDate(found.passport_issued_date);
       if (!regAddress && found.registration_address) setRegAddress(found.registration_address);
       if (!actualAddress && found.actual_address) setActualAddress(found.actual_address);
-      if (!additionalPhone && found.additional_phone) setAdditionalPhone(found.additional_phone);
-      if (!additionalPhoneOwner && found.additional_phone_owner) setAdditionalPhoneOwner(found.additional_phone_owner);
+      const fx: any = found;
+      const list = Array.isArray(fx.extra_phones) && fx.extra_phones.length ? fx.extra_phones
+        : fx.additional_phone ? [{ phone: fx.additional_phone, owner: fx.additional_phone_owner ?? "" }] : [];
+      if (list.length && !extraPhones.some((x) => x.phone)) setExtraPhones(list.map((x: any) => ({ phone: x.phone ?? "", owner: x.owner ?? "" })));
+      if (!leadSource && fx.lead_source) setLeadSource(fx.lead_source);
+      if (!contactChannel && fx.contact_channel) setContactChannel(fx.contact_channel);
+      if (!contactLogin && fx.contact_login) setContactLogin(fx.contact_login);
+      if (!workAddress && fx.work_address) setWorkAddress(fx.work_address);
     }
   }, [customerPhone, customers]);
 
@@ -1565,8 +1716,16 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const req: Record<string, string> = {
+      contractNumber, customerName, birthDate, passportSn, passportIssuedBy, passportIssuedDate,
+      regAddress, actualAddress, customerPhone, leadSource, contactChannel, contactLogin, workAddress, bikeId, amount,
+    };
+    const missing = new Set(Object.entries(req).filter(([, v]) => !String(v ?? "").trim()).map(([k]) => k));
+    setErrors(missing);
+    if (missing.size) { toast.error("Заполните все обязательные поля (выделены красным)"); return; }
     setBusy(true);
     try {
+      const phonesClean = extraPhones.map((x) => ({ phone: normalizePhone(x.phone), owner: x.owner.trim() })).filter((x) => x.phone);
       const customerPayload: any = {
         full_name: customerName,
         phone: normalizePhone(customerPhone),
@@ -1577,8 +1736,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         passport_issued_date: passportIssuedDate || null,
         registration_address: regAddress || null,
         actual_address: actualAddress || null,
-        additional_phone: normalizePhone(additionalPhone),
-        additional_phone_owner: additionalPhoneOwner.trim() || null,
+        additional_phone: phonesClean[0]?.phone ?? null,
+        additional_phone_owner: phonesClean[0]?.owner || null,
+        extra_phones: phonesClean,
+        lead_source: leadSource || null,
+        contact_channel: contactChannel || null,
+        contact_login: contactLogin.trim() || null,
+        work_address: workAddress.trim() || null,
         city_id: cityId,
       };
       const { data: openRepair } = await supabase
@@ -1608,12 +1772,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
       const bike = (bikes ?? []).find((b: any) => b.id === bikeId);
       const startDate = isHistorical ? new Date(historicalStart) : new Date();
-      const freeDaysNum = Math.max(0, Number(freeDays) || 0);
       const endDate = isHistorical
         ? new Date(historicalEnd)
         : (returnAt
             ? new Date(returnAt)
-            : new Date(startDate.getTime() + (periodDays(period) + freeDaysNum) * 86400_000));
+            : new Date(startDate.getTime() + periodDays(period) * 86400_000));
 
       if (isHistorical && endDate < startDate) {
         throw new Error("Дата окончания должна быть позже даты начала");
@@ -1665,7 +1828,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         end_date: endDate.toISOString(),
         amount_paid: Number(amount) || 0,
         contract_number: contractNumber || null,
-        payment_source: paymentSource,
+        payment_source: isHistorical ? "cash" : null,
         deposit: Number(deposit) || 0,
         notes: notes || null,
         documents: docs as any,
@@ -1679,6 +1842,9 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         insertPayload.deposit_returned = Number(deposit) || 0;
       } else if (isHistorical && historicalStillActive) {
         insertPayload.status = "active";
+      } else {
+        // Договор сформирован, ждёт оплаты и выдачи велосипеда
+        insertPayload.status = "pending";
       }
 
       const { data: rental, error: rErr } = await supabase.from("rentals").insert(insertPayload).select("id").single();
@@ -1696,7 +1862,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
 
       try {
         await generateAndAttachDocuments(rental.id, docs, contractData, bikeBrand, overridesObj);
-        toast.success("Аренда оформлена, PDF документы добавлены");
+        toast.success("Договор сформирован — выдайте велосипед во вкладке «В процессе»");
       } catch (pdfErr: any) {
         console.error("PDF generation failed", pdfErr);
         toast.error("Аренда создана, но PDF не сформированы: " + (pdfErr?.message ?? String(pdfErr)));
@@ -1730,23 +1896,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         </>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} placeholder="например, 2026-001" /></div>
-        <div className="space-y-2">
-          <Label>Источник оплаты</Label>
-          <Select value={paymentSource} onValueChange={setPaymentSource}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Телефон клиента</Label><Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+7..." /></div>
-        <div className="space-y-2"><Label>ФИО клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required /></div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Дата рождения</Label><Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
+        <div className="space-y-2"><Label>№ договора</Label><Input className={ec("contractNumber")} value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} placeholder="например, 2026-001" /></div>
         <div className="space-y-2">
           <Label>Тип документа</Label>
           <Select
@@ -1765,26 +1915,61 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2"><Label>Название документа</Label><Input value={passportType} onChange={(e) => setPassportType(e.target.value)} placeholder="напр., Загранпаспорт, водит. удостоверение" /></div>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>{passportType || "Документ"} (серия и номер)</Label><Input value={passportSn} onChange={(e) => setPassportSn(e.target.value)} placeholder="0000 000000" /></div>
-        <div className="space-y-2"><Label>Кем выдан</Label><Input value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} placeholder="Кем выдан" /></div>
+        <div className="space-y-2"><Label>ФИО клиента</Label><Input className={ec("customerName")} value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Дата рождения</Label><Input className={ec("birthDate")} type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Когда выдан</Label><Input type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Адрес регистрации</Label><Input value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
+        <div className="space-y-2"><Label>{passportType || "Документ"} (серия и номер)</Label><Input className={ec("passportSn")} value={passportSn} onChange={(e) => setPassportSn(e.target.value)} placeholder="0000 000000" /></div>
+        <div className="space-y-2"><Label>Кем выдан</Label><Input className={ec("passportIssuedBy")} value={passportIssuedBy} onChange={(e) => setPassportIssuedBy(e.target.value)} placeholder="Кем выдан" /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
-        <div className="space-y-2"><Label>Доп. телефон</Label><Input value={additionalPhone} onChange={(e) => setAdditionalPhone(e.target.value)} placeholder="+7..." /></div>
+        <div className="space-y-2"><Label>Когда выдан</Label><Input className={ec("passportIssuedDate")} type="date" value={passportIssuedDate} onChange={(e) => setPassportIssuedDate(e.target.value)} /></div>
+        <div className="space-y-2"><Label>Адрес регистрации</Label><Input className={ec("regAddress")} value={regAddress} onChange={(e) => setRegAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2"><Label>Имя владельца доп. телефона</Label><Input value={additionalPhoneOwner} onChange={(e) => setAdditionalPhoneOwner(e.target.value)} placeholder="напр. Жена, отец, Иван" /></div>
-        <div></div>
+        <div className="space-y-2"><Label>Фактический адрес проживания</Label><Input className={ec("actualAddress")} value={actualAddress} onChange={(e) => setActualAddress(e.target.value)} placeholder="г. ..., ул. ..." /></div>
+        <div className="space-y-2"><Label>Телефон клиента</Label><Input className={ec("customerPhone")} value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="+7..." /></div>
+      </div>
+      <div className="space-y-2">
+        <Label>Доп. телефоны</Label>
+        {extraPhones.map((x, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+            <Input value={x.phone} onChange={(e) => setExtraPhones((p) => p.map((y, j) => j === i ? { ...y, phone: e.target.value } : y))} placeholder="+7..." />
+            <Input value={x.owner} onChange={(e) => setExtraPhones((p) => p.map((y, j) => j === i ? { ...y, owner: e.target.value } : y))} placeholder="Имя / владелец (жена, отец…)" />
+            <Button type="button" variant="ghost" size="icon" onClick={() => setExtraPhones((p) => p.length > 1 ? p.filter((_, j) => j !== i) : [{ phone: "", owner: "" }])}><X className="h-4 w-4" /></Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" onClick={() => setExtraPhones((p) => [...p, { phone: "", owner: "" }])}><Plus className="h-3.5 w-3.5 mr-1" />Добавить доп. телефон</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label>Откуда пришёл клиент</Label>
+          <Select value={leadSource} onValueChange={setLeadSource}>
+            <SelectTrigger className={ec("leadSource")}><SelectValue placeholder="Выберите" /></SelectTrigger>
+            <SelectContent>
+              {["Авито", "Яндекс Про", "Сарафанное радио", "Яндекс карты"].map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2"><Label>Работа (даркстор, адрес)</Label><Input className={ec("workAddress")} value={workAddress} onChange={(e) => setWorkAddress(e.target.value)} placeholder="напр. Самокат, ул. Люблинская, 10" /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label>Канал связи</Label>
+          <Select value={contactChannel} onValueChange={setContactChannel}>
+            <SelectTrigger className={ec("contactChannel")}><SelectValue placeholder="Выберите" /></SelectTrigger>
+            <SelectContent>
+              {["Телеграм", "Вотсап", "Макс", "СМС"].map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2"><Label>Логин / номер в мессенджере</Label><Input className={ec("contactLogin")} value={contactLogin} onChange={(e) => setContactLogin(e.target.value)} placeholder="@login" /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label>Велосипед</Label>
-          <Select value={bikeId} onValueChange={setBikeId} required>
-            <SelectTrigger><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+          <Select value={bikeId} onValueChange={setBikeId}>
+            <SelectTrigger className={ec("bikeId")}><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
             <SelectContent>
               {(bikes ?? []).map((b: any) => (
                 <SelectItem key={b.id} value={b.id}>
@@ -1820,18 +2005,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-2"><Label>Оплачено, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
+        <div className="space-y-2"><Label>Оплачено, ₽</Label><Input className={ec("amount")} type="number" value={amount} onChange={(e) => { setAmount(e.target.value); setAmountTouched(true); }} /></div>
         <div className="space-y-2"><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
       </div>
       {!isHistorical && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label>Бесплатные дни (бонус клиенту)</Label>
-            <Input type="number" min="0" value={freeDays} onChange={(e) => setFreeDays(e.target.value)} placeholder="0" />
-            <p className="text-xs text-muted-foreground">Сдвинут дату возврата на N дней вперёд (если ниже не указана точная дата).</p>
-          </div>
-          <div className="space-y-2">
-            <Label>Дата и время возврата (точное, перекрывает период и бонус)</Label>
+            <Label>Дата и время возврата (точное, перекрывает период)</Label>
             <div className="flex gap-2">
               <Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} />
               {returnAt && <Button type="button" variant="outline" size="sm" onClick={() => setReturnAt("")}>Сбросить</Button>}
@@ -1853,14 +2033,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
                 )}
               </SelectContent>
             </Select>
-            <Button type="button" variant="outline" size="sm" onClick={async () => {
-              const name = prompt("Новый тип АКБ (напр., 60V21Ah)")?.trim();
-              if (!name) return;
-              const { error } = await supabase.from("battery_types").insert({ name });
-              if (error) return toast.error(error.message);
-              setBatteryType(name);
-              refetchBatteryTypes();
-            }}>+</Button>
+
           </div>
         </div>
       </div>
@@ -1893,7 +2066,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <Label>Документы (паспорт, договор)</Label>
         <DocsUpload value={docs} onChange={setDocs} folder="rentals" />
       </div>
-      <Button type="submit" disabled={busy || !bikeId} className="w-full">{busy ? "..." : "Оформить аренду"}</Button>
+      <Button type="submit" disabled={busy} className="w-full">{busy ? "..." : isHistorical ? "Добавить аренду" : "Сформировать договор"}</Button>
     </form>
   );
 }
