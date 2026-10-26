@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { fmtMoney, fmtDateTime, periodLabel, periodDays, maskPhone, normalizePhone } from "@/lib/format";
-import { Plus, Check, Trash2, Clock, FileText, Search, X } from "lucide-react";
+import { Plus, Check, Trash2, Clock, FileText, Search, X, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { DocsUpload, type DocItem } from "@/components/docs-upload";
@@ -44,7 +44,14 @@ function RentalsPage() {
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"active" | "pending" | "archive">("active");
+  const [tab, setTab] = useState<"all" | "active" | "pending" | "archive">("active");
+  const [sortKey, setSortKey] = useState<string>("default");
+  const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
+  const [statusFilter, setStatusFilter] = useState<string>("any");
+  const [payFilter, setPayFilter] = useState<string>("any");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [issuing, setIssuing] = useState<any | null>(null);
+  const [issuePay, setIssuePay] = useState("cash");
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
@@ -117,28 +124,63 @@ function RentalsPage() {
       (r.bike?.serial_number ?? "").toLowerCase().includes(s)
     );
   };
-  const pendingList = (rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch);
-  const baseList = (tab === "archive" ? sortByReturnDate : sortByContract)(
+  const statusOf = (r: any) => r.status === "pending" ? "pending"
+    : r.status === "returned" || r.archived ? "returned"
+    : new Date(r.end_date) < new Date() ? "overdue" : "active";
+  const extraFilter = (r: any) =>
+    (statusFilter === "any" || statusOf(r) === statusFilter) &&
+    (payFilter === "any" || (r.payment_source ?? "") === payFilter);
+  const applySort = (rows: any[]) => {
+    if (sortKey === "default") return rows;
+    const val = (r: any): any => {
+      switch (sortKey) {
+        case "contract": return (r.contract_number ?? "").toString();
+        case "start": return new Date(r.start_date ?? 0).getTime();
+        case "end": return new Date(r.status === "returned" && r.returned_at ? r.returned_at : r.end_date ?? 0).getTime();
+        case "created": return new Date(r.created_at ?? 0).getTime();
+        case "amount": return Number(r.amount_paid) || 0;
+        case "deposit": return Number(r.deposit) || 0;
+        case "status": return statusOf(r);
+        case "customer": return r.customer?.full_name ?? "";
+        case "bike": return `${r.bike?.model ?? ""} ${r.bike?.serial_number ?? ""}`;
+        default: return 0;
+      }
+    };
+    const k = sortDir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = val(a), y = val(b);
+      const c = typeof x === "number" ? x - y : naturalCmp(String(x), String(y));
+      return c * k;
+    });
+  };
+  const pendingList = applySort((rentals ?? []).filter((r: any) => r.status === "pending" && !r.archived).filter(filterBySearch).filter(extraFilter));
+  const baseList = (tab === "archive" ? sortByReturnDate : tab === "all"
+    ? (rows: any[]) => [...rows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    : sortByContract)(
     (rentals ?? []).filter((r: any) =>
-      tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
-    ).filter(filterBySearch)
+      tab === "all" ? true : tab === "archive" ? r.archived : (!r.archived && r.status !== "pending")
+    ).filter(filterBySearch).filter(extraFilter)
   );
-  const list = baseList;
+  const list = applySort(baseList);
+  const filtersActive = sortKey !== "default" || statusFilter !== "any" || payFilter !== "any";
 
-  const confirmPending = async (r: any) => {
+  const confirmPending = async (r: any, pay: string) => {
+    const now = new Date();
+    const dur = Math.max(0, new Date(r.end_date).getTime() - new Date(r.start_date).getTime());
     const { error } = await supabase
       .from("rentals")
-      .update({ status: "active", start_date: new Date().toISOString() })
+      .update({ status: "active", payment_source: pay, start_date: now.toISOString(), end_date: new Date(now.getTime() + dur).toISOString() })
       .eq("id", r.id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
-    toast.success("Подтверждено — перенесено в активные");
+    toast.success("Оплачено, велосипед выдан — аренда активна");
+    setIssuing(null);
     setTab("active");
   };
 
   const cancelPending = async (r: any) => {
-    if (!confirm("Отменить бронирование?")) return;
+    if (!confirm("Отменить договор в процессе?")) return;
     const { error } = await supabase.from("rentals").delete().eq("id", r.id);
     if (error) return toast.error(error.message);
     await supabase.from("bikes").update({ status: "available" }).eq("id", r.bike_id);
@@ -173,10 +215,14 @@ function RentalsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
+          <TabsTrigger value="all">Все</TabsTrigger>
           <TabsTrigger value="active">Активные</TabsTrigger>
           <TabsTrigger value="pending">В процессе{pendingList.length > 0 ? ` (${pendingList.length})` : ""}</TabsTrigger>
           <TabsTrigger value="archive">Архив</TabsTrigger>
         </TabsList>
+        <Button variant={filtersActive ? "default" : "outline"} size="sm" className="ml-2" onClick={() => setFilterOpen(true)}>
+          <Filter className="h-4 w-4 mr-1" />Фильтр{filtersActive ? " •" : ""}
+        </Button>
         <TabsContent value={tab} className="mt-4">
           {tab === "pending" ? (
             <Card>
@@ -206,8 +252,8 @@ function RentalsPage() {
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
                         <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
                         <TableCell className="text-right space-x-1 whitespace-nowrap">
-                          <Button size="sm" onClick={() => confirmPending(r)}>
-                            <Check className="h-4 w-4 mr-1" />Подтвердить
+                          <Button size="sm" onClick={() => { setIssuePay("cash"); setIssuing(r); }}>
+                            <Check className="h-4 w-4 mr-1" />Выдать велосипед
                           </Button>
                           <Button size="icon" variant="ghost" onClick={() => cancelPending(r)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -216,7 +262,7 @@ function RentalsPage() {
                       </TableRow>
                     ))}
                     {pendingList.length === 0 && (
-                      <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Нет броней в процессе</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">Нет договоров в процессе</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -286,7 +332,8 @@ function RentalsPage() {
                         </TableCell>
                         <TableCell className="text-xs">{sourceLabel(r.payment_source)}</TableCell>
                         <TableCell>
-                          {r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
+                          {r.status === "pending" ? <Badge variant="outline">В процессе</Badge>
+                            : r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
                             : overdue ? <Badge variant="destructive">Просрочка</Badge>
                             : <Badge>Активна</Badge>}
                         </TableCell>
@@ -314,7 +361,7 @@ function RentalsPage() {
                     );
                   })}
                   {list.length === 0 && (
-                    <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">{tab === "archive" ? "Архив пуст" : "Активных аренд нет"}</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground py-8">{tab === "archive" ? "Архив пуст" : tab === "all" ? "Договоров нет" : "Активных аренд нет"}</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -324,6 +371,91 @@ function RentalsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={!!issuing} onOpenChange={(o) => !o && setIssuing(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Выдача велосипеда</DialogTitle></DialogHeader>
+          {issuing && (
+            <div className="space-y-3">
+              <div className="text-sm">
+                Договор №{issuing.contract_number ?? "—"} · {issuing.customer?.full_name ?? ""}<br />
+                {issuing.bike?.model} №{issuing.bike?.serial_number} · к оплате {fmtMoney(issuing.amount_paid)}
+              </div>
+              <div className="space-y-2">
+                <Label>Форма оплаты</Label>
+                <Select value={issuePay} onValueChange={setIssuePay}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <Button className="w-full" onClick={() => confirmPending(issuing, issuePay)}>Выдать велосипед</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Фильтр и сортировка</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label>Сортировать по</Label>
+              <Select value={sortKey} onValueChange={setSortKey}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">По умолчанию</SelectItem>
+                  <SelectItem value="contract">Номеру договора</SelectItem>
+                  <SelectItem value="created">Дате создания</SelectItem>
+                  <SelectItem value="start">Дате аренды</SelectItem>
+                  <SelectItem value="end">Дате возврата</SelectItem>
+                  <SelectItem value="amount">Сумме</SelectItem>
+                  <SelectItem value="deposit">Залогу</SelectItem>
+                  <SelectItem value="status">Статусу</SelectItem>
+                  <SelectItem value="customer">Клиенту</SelectItem>
+                  <SelectItem value="bike">Велосипеду</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Порядок</Label>
+              <Select value={sortDir} onValueChange={(v) => setSortDir(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">По убыванию</SelectItem>
+                  <SelectItem value="asc">По возрастанию</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Статус</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Любой</SelectItem>
+                  <SelectItem value="pending">В процессе</SelectItem>
+                  <SelectItem value="active">Активна</SelectItem>
+                  <SelectItem value="overdue">Просрочка</SelectItem>
+                  <SelectItem value="returned">Возвращён</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Форма оплаты</Label>
+              <Select value={payFilter} onValueChange={setPayFilter}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Любая</SelectItem>
+                  {PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => { setSortKey("default"); setSortDir("desc"); setStatusFilter("any"); setPayFilter("any"); }}>Сбросить</Button>
+              <Button className="flex-1" onClick={() => setFilterOpen(false)}>Готово</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <ReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
       <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
