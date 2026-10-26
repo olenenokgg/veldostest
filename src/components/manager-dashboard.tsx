@@ -7,7 +7,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney } from "@/lib/format";
-import { computeShiftMulti, moscowDayStart, payLabel } from "@/lib/shift-report";
+import { computeShiftMulti, fetchShiftDetails, moscowDayStart, payLabel, type ShiftDetailRow } from "@/lib/shift-report";
 import { toast } from "sonner";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
@@ -51,6 +51,7 @@ export function ManagerDashboard({
   const [calOpen, setCalOpen] = useState(false);
   const [noteDay, setNoteDay] = useState<string | null>(null);
   const [repairOpen, setRepairOpen] = useState<any | null>(null);
+  const [detailKey, setDetailKey] = useState<string | null>(null);
   const isToday = day === todayKey;
   const scopeKey = scopeIds.join(",");
   const primaryLoc = scopeIds.length === 1 ? scopeIds[0] : null;
@@ -191,14 +192,26 @@ export function ManagerDashboard({
   const PAGE = 15;
   const pages = Math.max(1, Math.ceil(due.length / PAGE));
 
+  const { data: details, isLoading: detailsLoading } = useQuery({
+    queryKey: ["mgr-day-details", scopeKey, day],
+    enabled: !!detailKey && scopeIds.length > 0,
+    queryFn: async () => { const { fromIso, toIso } = dayRange(day); return fetchShiftDetails(scopeIds, fromIso, toIso); },
+  });
+  const detailRows: ShiftDetailRow[] = (() => {
+    if (!detailKey) return [];
+    if (detailKey === "swaps") return items.filter((i) => i.kind === "Замена").map((i) => ({ time: fmtDue(i.time), title: i.title, sub: i.sub, amount: 0, pay: null }));
+    if (!details) return [];
+    if (detailKey === "sales") return [...details.partSales, ...details.bikeSales.map((r) => ({ ...r, title: `Велосипед: ${r.title}` }))];
+    return (details as any)[detailKey] ?? [];
+  })();
   const s = stats?.shift;
   const cards = [
-    { label: "Выдачи", value: s ? `${s.issues.count} шт.` : "—", hint: s ? fmtMoney(s.issues.amount) : "", icon: KeyRound },
-    { label: "Продления", value: s ? `${s.extensions.count} шт.` : "—", hint: s ? fmtMoney(s.extensions.amount) : "", icon: ClipboardCheck },
-    { label: "Ремонты", value: s ? `${s.repairs.count} шт.` : "—", hint: s ? fmtMoney(s.repairs.amount) : "", icon: Wrench },
-    { label: "Продажи", value: s ? `${s.partSales.count + s.bikeSales.count} шт.` : "—", hint: s ? fmtMoney(s.partSales.amount + s.bikeSales.amount) : "", icon: Package },
-    { label: "Замены велосипедов", value: stats ? `${stats.swaps} шт.` : "—", icon: Repeat },
-    { label: "Возвраты", value: s ? `${s.returns.count} шт.` : "—", icon: RotateCcw },
+    { key: "issues", label: "Выдачи", value: s ? `${s.issues.count} шт.` : "—", hint: s ? fmtMoney(s.issues.amount) : "", icon: KeyRound },
+    { key: "extensions", label: "Продления", value: s ? `${s.extensions.count} шт.` : "—", hint: s ? fmtMoney(s.extensions.amount) : "", icon: ClipboardCheck },
+    { key: "repairs", label: "Ремонты", value: s ? `${s.repairs.count} шт.` : "—", hint: s ? fmtMoney(s.repairs.amount) : "", icon: Wrench },
+    { key: "sales", label: "Продажи", value: s ? `${s.partSales.count + s.bikeSales.count} шт.` : "—", hint: s ? fmtMoney(s.partSales.amount + s.bikeSales.amount) : "", icon: Package },
+    { key: "swaps", label: "Замены велосипедов", value: stats ? `${stats.swaps} шт.` : "—", icon: Repeat },
+    { key: "returns", label: "Возвраты", value: s ? `${s.returns.count} шт.` : "—", icon: RotateCcw },
   ];
 
   return (
@@ -253,6 +266,7 @@ export function ManagerDashboard({
               </div>
               <div className="mt-2 text-2xl font-bold">{c.value}</div>
               {c.hint && <div className="text-xs text-muted-foreground mt-1">{c.hint}</div>}
+              <Button size="sm" variant="ghost" className="mt-2 h-7 px-2 -ml-2 text-xs" onClick={() => setDetailKey(c.key)}>Подробнее</Button>
             </CardContent>
           </Card>
         ))}
@@ -353,6 +367,28 @@ export function ManagerDashboard({
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={!!detailKey} onOpenChange={(o) => !o && setDetailKey(null)}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{cards.find((c) => c.key === detailKey)?.label} · {dayTitle(day)}</DialogTitle></DialogHeader>
+          {detailKey !== "swaps" && detailsLoading ? <div className="text-sm text-muted-foreground">Загрузка…</div>
+            : detailRows.length === 0 ? <div className="text-sm text-muted-foreground">Нет операций</div>
+            : <div className="divide-y">{detailRows.map((r, i) => (
+              <div key={i} className="py-2 flex justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">{r.title}</div>
+                  {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
+                  {r.time && <div className="text-xs text-muted-foreground">{r.time}</div>}
+                </div>
+                {detailKey !== "returns" && detailKey !== "swaps" && (
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-semibold">{fmtMoney(r.amount)}</div>
+                    {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay)}</div>}
+                  </div>
+                )}
+              </div>))}</div>}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={calOpen} onOpenChange={setCalOpen}>
         <DialogContent className="max-w-fit">
