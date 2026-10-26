@@ -162,7 +162,7 @@ function ShiftReportPage() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={() => setCashOpen(true)}><Wallet className="h-4 w-4 mr-1" /> Касса</Button>
-          <Button onClick={closeShift} disabled={busy || !data}><Lock className="h-4 w-4 mr-1" /> {busy ? "..." : "Закрыть смену"}</Button>
+          <span className="text-sm text-muted-foreground flex items-center"><Lock className="h-4 w-4 mr-1" /> Смена закрывается автоматически в 23:59</span>
         </div>
       </div>
 
