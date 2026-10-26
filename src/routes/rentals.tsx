@@ -38,6 +38,19 @@ const toLocalInput = (d: Date) => {
 };
 const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
 
+// Продления пишутся в заметки строками "[Продление ...]". В списке они не показываются —
+// только в карточке аренды. Возвращаем заметки клиента без строк продлений.
+const clientNotes = (notes?: string | null) => {
+  if (!notes) return null;
+  const kept = notes
+    .split("\n")
+    .filter((l) => !/^\s*\[Продление\b/.test(l))
+    .map((l) => l.replace(/\[Продление[^\]]*\]/g, "").replace(/\s{2,}/g, " ").trimEnd())
+    .join("\n")
+    .trim();
+  return kept || null;
+};
+
 function RentalsPage() {
   const qc = useQueryClient();
   const { isOwner } = useAuth();
