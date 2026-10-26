@@ -265,7 +265,7 @@ function ReportsPage() {
       const cardCommissionRate = 0.023;
 
       const rentalsByPS = (src: string) =>
-        rentalsRows.reduce((s: number, r: any) => s + (r.payment_source === src ? Number(r.amount_paid || 0) : 0), 0);
+        rentPayments.reduce((s: number, p) => s + (p.source === src ? p.amount : 0), 0);
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
           s + (r.payment_source === src ? repairTotal(r) : 0), 0);
@@ -354,6 +354,38 @@ function ReportsPage() {
         bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
         bikeSaleCount: bikeSaleRows.length,
         perBikeSale: Object.values(perBikeSaleMap),
+        details: {
+          rent: rentPayments.map((p) => ({
+            date: p.date, title: `${p.kind} · дог. ${p.contract}`, sub: `${p.customer} · ${p.bike}`,
+            amount: p.amount, source: p.source,
+            net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
+          })),
+          charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).map((r) => ({
+            date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `Ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
+            amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0), source: null,
+          })),
+          deposits: [
+            ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
+            ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: "Закрытие договора", sub: `Возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
+          ],
+          sales: (salesRows as any[]).map((s) => ({
+            date: s.created_at, title: s.product?.name ?? "—",
+            sub: `${s.quantity} шт. × ${fmtMoney(Number(s.unit_price || 0))} · себест. ${fmtMoney(unitCostOf(s) * Number(s.quantity || 0))}`,
+            amount: rowRevenue(s), source: s.payment_source ?? null,
+          })),
+          bikeSales: bikeSaleRows.map((r) => ({
+            date: r.created_at, title: r.sale_bike?.name ?? "—", sub: `${r.quantity} шт. · себест. ${fmtMoney(unitCostOf(r) * Number(r.quantity || 0))}`,
+            amount: Number(r.total || 0), source: null,
+          })),
+          repairs: repairsRows.map((r) => ({
+            date: r.completed_at, title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
+            sub: `Работа ${fmtMoney(Number(r.labor_cost || 0))} · детали ${fmtMoney(Number(r.parts_cost || 0))}${Number(r.discount || 0) ? ` · скидка ${r.discount}%` : ""}`,
+            amount: repairTotal(r), source: r.payment_source ?? null,
+          })),
+          expenses: expenseRows.map((e) => ({
+            date: e.spent_at, title: e.category?.trim() || "Без категории", sub: e.note ?? "", amount: Number(e.amount || 0), source: null,
+          })),
+        } as Record<string, DetailRow[]>,
       };
     },
     enabled: isOwner,
