@@ -43,11 +43,11 @@ const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value =
 const clientNotes = (notes?: string | null) => {
   if (!notes) return null;
   const kept = notes
-    // записи продлений в скобках (могут занимать несколько строк)
-    .replace(/\[Продление[^\]]*\]/g, " ")
-    .split("\n")
+    // запись продления: скобки (могут занимать несколько строк) и текст до конца строки
+    .replace(/^\s*\[Продление[^\]]*\][^\n]*/gm, " ")
     // leftover-строки продления без закрывающей скобки
-    .filter((l) => !/^\s*\[?\s*Продление\s+\d/.test(l))
+    .replace(/^\s*\[?\s*Продление\s+\d[^\n]*/gm, " ")
+    .split("\n")
     .map((l) => l.replace(/[ \t]{2,}/g, " ").trimEnd())
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
