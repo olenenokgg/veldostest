@@ -43,6 +43,13 @@
       "when": 1792690749813,
       "tag": "0005_bikes_deleted_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793019416798,
+      "tag": "0006_master_create_repairs_fix",
+      "breakpoints": true
     }
   ]
 }
