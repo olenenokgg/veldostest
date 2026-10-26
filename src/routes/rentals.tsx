@@ -486,6 +486,7 @@ function RentalsPage() {
       <ReturnDialog rental={returning} onClose={() => setReturning(null)} onDone={() => { setReturning(null); qc.invalidateQueries({ queryKey: ["rentals"] }); qc.invalidateQueries({ queryKey: ["bikes"] }); }} />
       <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
       <RentalDetailsDialog rental={viewing} onClose={() => setViewing(null)} />
+      <HistoryDialog customer={viewingCustomer} onClose={() => setViewingCustomer(null)} />
     </div>
   );
 }
