@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useLocationCtx } from "@/lib/location-context";
@@ -17,6 +18,57 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/reports")({
   component: () => <AppShell><ReportsPage /></AppShell>,
 });
+
+type RentPayment = { date: string; kind: string; contract: string; bike: string; customer: string; amount: number; source: string | null };
+type DetailRow = { date: string; title: string; sub?: string; amount: number; source: string | null; net?: number };
+const PS_LABEL: Record<string, string> = { qr: "QR", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс.Про" };
+const DETAIL_TITLES: Record<string, string> = {
+  rent: "Аренда: выдачи и продления", charges: "Удержания за ущерб и прочее", deposits: "Залоги",
+  sales: "Продажи запчастей", bikeSales: "Продажа велосипедов", repairs: "Ремонты", expenses: "Прочие расходы",
+};
+
+function DetailsDialog({ k, rows, onClose }: { k: string | null; rows: DetailRow[]; onClose: () => void }) {
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  const hasNet = rows.some((r) => r.net != null);
+  const net = rows.reduce((s, r) => s + (r.net ?? r.amount), 0);
+  const bySrc: Record<string, number> = {};
+  for (const r of rows) if (r.source) bySrc[r.source] = (bySrc[r.source] ?? 0) + r.amount;
+  return (
+    <Dialog open={!!k} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{k ? DETAIL_TITLES[k] : ""}</DialogTitle></DialogHeader>
+        <div className="text-sm space-y-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>Записей: <b>{rows.length}</b></span>
+            <span>Сумма: <b>{fmtMoney(total)}</b></span>
+            {hasNet && <span>После комиссий: <b>{fmtMoney(net)}</b></span>}
+          </div>
+          {Object.keys(bySrc).length > 0 && (
+            <div className="flex flex-wrap gap-x-4 text-muted-foreground">
+              {Object.entries(bySrc).map(([s, v]) => <span key={s}>{PS_LABEL[s] ?? s}: {fmtMoney(v)}</span>)}
+            </div>
+          )}
+        </div>
+        <div className="divide-y border rounded-md">
+          {rows.length === 0 && <div className="p-3 text-sm text-muted-foreground">Нет записей за период</div>}
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-start justify-between gap-3 p-2 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium">{r.title}</div>
+                {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
+                <div className="text-xs text-muted-foreground">{r.date ? new Date(r.date).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "—"}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-semibold">{fmtMoney(r.amount)}</div>
+                {r.source && <div className="text-xs text-muted-foreground">{PS_LABEL[r.source] ?? r.source}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 type Preset = "day" | "week" | "month" | "year" | "all" | "custom";
 
