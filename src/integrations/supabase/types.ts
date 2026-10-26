@@ -103,6 +103,51 @@ export type Database = {
         }
         Relationships: []
       }
+      bike_swaps: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          from_bike_id: string | null
+          id: string
+          location_id: string | null
+          rental_id: string
+          to_bike_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          from_bike_id?: string | null
+          id?: string
+          location_id?: string | null
+          rental_id: string
+          to_bike_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          from_bike_id?: string | null
+          id?: string
+          location_id?: string | null
+          rental_id?: string
+          to_bike_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bike_swaps_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bike_swaps_rental_id_fkey"
+            columns: ["rental_id"]
+            isOneToOne: false
+            referencedRelation: "rentals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bikes: {
         Row: {
           battery_count: number
@@ -220,6 +265,44 @@ export type Database = {
             columns: ["bike_id"]
             isOneToOne: false
             referencedRelation: "bikes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_notes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          done: boolean
+          id: string
+          location_id: string | null
+          note_date: string
+          text: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          done?: boolean
+          id?: string
+          location_id?: string | null
+          note_date: string
+          text: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          done?: boolean
+          id?: string
+          location_id?: string | null
+          note_date?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_notes_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
             referencedColumns: ["id"]
           },
         ]

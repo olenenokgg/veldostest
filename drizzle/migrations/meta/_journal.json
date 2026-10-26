@@ -50,6 +50,13 @@
       "when": 1793019416798,
       "tag": "0006_master_create_repairs_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793025591908,
+      "tag": "0007_calendar_notes_bike_swaps",
+      "breakpoints": true
     }
   ]
 }
