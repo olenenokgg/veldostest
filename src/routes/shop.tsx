@@ -24,8 +24,9 @@ export const Route = createFileRoute("/shop")({ component: () => <AppShell><Shop
 
 function ShopPage() {
   const qc = useQueryClient();
-  const { isOwner, isManager } = useAuth();
+  const { isOwner, isManager, isBoss } = useAuth();
   const canAddProduct = isOwner || isManager;
+  const canEditStock = isOwner || isBoss;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
