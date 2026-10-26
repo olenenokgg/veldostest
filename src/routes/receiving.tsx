@@ -129,30 +129,40 @@ function ReceivingPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(receipts ?? []).length === 0 && (
+              {groups.length === 0 && (
                 <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Приёмок пока нет</TableCell></TableRow>
               )}
-              {(receipts ?? []).map((r: any) => {
-                const img = r.product?.image_url ?? (Array.isArray(r.product?.images) ? r.product.images[0] : null) ?? null;
-                return (
-                  <TableRow key={r.id}>
-                    <TableCell>{new Date(r.created_at).toLocaleString("ru-RU")}</TableCell>
-                    <TableCell>
-                      {img ? (
-                        <button type="button" onClick={() => setZoomImg(img)} title="Увеличить">
-                          <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
-                        </button>
-                      ) : (
-                        <div className="h-10 w-10 rounded bg-muted" />
-                      )}
-                    </TableCell>
-                    <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
-                    <TableCell>+{r.qty}</TableCell>
-                    <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
-                  </TableRow>
-                );
-              })}
+              {groups.map((g) => (
+                <Fragment key={g.date}>
+                  {g.items.map((r: any, i: number) => {
+                    const img = r.product?.image_url ?? (Array.isArray(r.product?.images) ? r.product.images[0] : null) ?? null;
+                    return (
+                      <TableRow key={r.id} className={i === 0 ? "border-t-2 border-border" : ""}>
+                        {i === 0 && (
+                          <TableCell rowSpan={g.items.length} className="align-top whitespace-nowrap py-3">
+                            <div className="font-medium">{g.date}</div>
+                            <div className="text-xs text-muted-foreground mt-1">{g.time}</div>
+                            <div className="text-xs text-muted-foreground mt-2">{g.items.length} поз. · +{g.totalQty} шт.</div>
+                          </TableCell>
+                        )}
+                        <TableCell>
+                          {img ? (
+                            <button type="button" onClick={() => setZoomImg(img)} title="Увеличить">
+                              <img src={img} alt="" className="h-10 w-10 rounded object-cover hover:opacity-80 transition" />
+                            </button>
+                          ) : (
+                            <div className="h-10 w-10 rounded bg-muted" />
+                          )}
+                        </TableCell>
+                        <TableCell>{r.product?.name ?? "—"}{r.product?.sku ? ` · ${r.product.sku}` : ""}</TableCell>
+                        <TableCell>+{r.qty}</TableCell>
+                        <TableCell>{r.cost != null ? fmtMoney(r.cost) : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{r.note ?? ""}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </TableBody>
           </Table>
         </CardContent>
