@@ -74,6 +74,7 @@ function RentalsPage() {
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
   const [viewingCustomer, setViewingCustomer] = useState<any | null>(null);
+  const [viewingBikeId, setViewingBikeId] = useState<string | null>(null);
   const [searchQ, setSearchQ] = useState("");
 
   const { data: rentals } = useQuery({
@@ -265,7 +266,7 @@ function RentalsPage() {
                           {r.customer?.full_name ?? "Клиент с сайта"}
                           <div className="text-xs text-muted-foreground">{r.customer?.phone ?? ""}</div>
                         </TableCell>
-                        <TableCell>{r.bike?.model}<div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
+                        <TableCell onClick={(e) => { const bid = r.bike_id ?? r.bike?.id; if (!bid) return; e.stopPropagation(); setViewingBikeId(bid); }}><span className="hover:underline">{r.bike?.model}</span><div className="text-xs text-muted-foreground">{r.bike?.serial_number}</div>{(r.batteries ?? []).length > 0 && <div className="text-xs text-muted-foreground">АКБ: {(r.batteries ?? []).map((b: any) => `№${b.number} (${b.type})`).join(", ")}</div>}</TableCell>
                         <TableCell>{periodLabel(r.period)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.created_at)}</TableCell>
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
@@ -487,6 +488,7 @@ function RentalsPage() {
       <ExtendDialog rental={extending} onClose={() => setExtending(null)} onDone={() => { setExtending(null); qc.invalidateQueries({ queryKey: ["rentals"] }); }} />
       <RentalDetailsDialog rental={viewing} onClose={() => setViewing(null)} />
       <HistoryDialog customer={viewingCustomer} onClose={() => setViewingCustomer(null)} />
+      <BikeCardDialog bikeId={viewingBikeId} onClose={() => setViewingBikeId(null)} />
     </div>
   );
 }
@@ -2120,5 +2122,63 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       </div>
       <Button type="submit" disabled={busy} className="w-full">{busy ? "..." : isHistorical ? "Добавить аренду" : "Сформировать договор"}</Button>
     </form>
+  );
+}
+
+const BIKE_STATUS_LABEL: Record<string, string> = { available: "Свободен", rented: "В аренде", repair: "В ремонте", written_off: "Списан" };
+
+function BikeCardDialog({ bikeId, onClose }: { bikeId: string | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data: bike } = useQuery({
+    queryKey: ["bike-card", bikeId],
+    enabled: !!bikeId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("bikes").select("*").eq("id", bikeId!).maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+  });
+  useEffect(() => { setNotes(bike?.notes ?? ""); }, [bike?.id, bike?.notes]);
+  if (!bikeId) return null;
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.from("bikes").update({ notes: notes.trim() || null }).eq("id", bikeId);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Заметка сохранена");
+    qc.invalidateQueries({ queryKey: ["bike-card", bikeId] });
+    qc.invalidateQueries({ queryKey: ["bikes"] });
+  };
+  const row = (l: string, v: any) => (
+    <div><div className="text-xs text-muted-foreground">{l}</div><div className="font-medium">{v || "—"}</div></div>
+  );
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Велосипед {bike?.model ?? ""} {bike?.serial_number ? `№${bike.serial_number}` : ""}</DialogTitle></DialogHeader>
+        {!bike ? <p className="text-sm text-muted-foreground">Загрузка…</p> : (
+          <div className="space-y-4 text-sm">
+            {bike.image_url && <img src={bike.image_url} alt={bike.model} className="w-full max-h-56 object-contain rounded border" />}
+            <div className="grid grid-cols-2 gap-3">
+              {row("Модель", bike.model)}
+              {row("Номер", bike.serial_number)}
+              {row("Статус", BIKE_STATUS_LABEL[bike.status] ?? bike.status)}
+              {row("Цвет", bike.color)}
+              {row("Номер рамы", bike.frame_number)}
+              {row("Номер мотора", bike.motor_number)}
+              {row("IoT-модуль", bike.iot_module)}
+              {row("Заметка о ремонте", bike.repair_note)}
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground">Заметки по велосипеду</div>
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder="Добавьте заметку…" />
+              <Button onClick={save} disabled={busy} className="w-full">{busy ? "Сохранение…" : "Сохранить заметку"}</Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
