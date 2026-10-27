@@ -195,6 +195,7 @@ function RentalsPage() {
     qc.invalidateQueries({ queryKey: ["rentals"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
     toast.success("Оплачено, велосипед выдан — аренда активна");
+    qc.invalidateQueries({ queryKey: ["shift-today"] });
     setIssuing(null);
     setTab("active");
   };

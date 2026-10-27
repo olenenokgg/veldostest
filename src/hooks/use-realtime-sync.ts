@@ -15,7 +15,7 @@ export function useRealtimeSync() {
     if (loading || !user) return;
 
     const invalidate = (keys: string[]) =>
-      keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      [...keys, "shift-today"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
     try {
       const channel = supabase
@@ -43,6 +43,18 @@ export function useRealtimeSync() {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "product_receipts" }, () => {
         invalidate(["product-receipts", "products", "products-receiving", "shop"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "rental_extensions" }, () => {
+        invalidate(["rentals", "report"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => {
+        invalidate(["expenses", "report"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "cash_movements" }, () => {
+        invalidate(["cash-moves"]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "shift_reports" }, () => {
+        invalidate(["shift-reports"]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs" }, () => {
         invalidate([

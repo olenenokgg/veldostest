@@ -42,6 +42,10 @@ function lines(d: ShiftData, cash: number) {
     ["Продажи запчастей", `${d.partSales.count} шт. · ${fmtMoney(d.partSales.amount)}`],
     ["Продажи вело", `${d.bikeSales.count} шт. · ${fmtMoney(d.bikeSales.amount)}`],
     ["Иные расходы", `${d.expenses.count} шт. · ${fmtMoney(d.expenses.amount)}`],
+    ...(d.deposits ? [
+      ["Залоги получены · наличные", `${d.deposits.received.count} шт. · ${fmtMoney(d.deposits.received.amount)}`],
+      ["Залоги возвращены · наличные", `${d.deposits.returned.count} шт. · ${fmtMoney(d.deposits.returned.amount)}`],
+    ] : []),
     null,
     ["QR", fmtMoney(d.pay.qr)],
     ["Карта", fmtMoney(d.pay.card)],
@@ -90,15 +94,17 @@ function ShiftReportPage() {
   const [busy, setBusy] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["shift-today", locationId],
     enabled: !!locationId,
     refetchInterval: 60_000,
+    refetchOnMount: "always",
     queryFn: async () => {
+      if (!locationId) throw new Error("Выберите пункт");
       const { fromIso } = moscowDayStart();
       const [shift, cash] = await Promise.all([
-        computeShift(locationId!, fromIso, new Date().toISOString()),
-        computeCashBalance(locationId!),
+        computeShift(locationId, fromIso, new Date().toISOString()),
+        computeCashBalance(locationId),
       ]);
       return { shift, cash: cash.balance };
     },
@@ -169,7 +175,7 @@ function ShiftReportPage() {
       <Card>
         <CardHeader><CardTitle>Сегодня</CardTitle></CardHeader>
         <CardContent>
-          {isLoading || !data ? <div className="text-muted-foreground">Загрузка…</div> : (
+          {error ? <div className="text-destructive">Не удалось получить отчёт. <Button variant="outline" onClick={refresh}>Повторить</Button></div> : isLoading || !data ? <div className="text-muted-foreground">Загрузка…</div> : (
             <div className="divide-y">
               {lines(data.shift, data.cash).map((l, i) => l ? (
                 <div key={i} className={`flex justify-between py-2 ${l[0] === "Выручка" || l[0].startsWith("Остаток") ? "font-bold" : ""}`}>
