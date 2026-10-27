@@ -1,0 +1,74 @@
+/// <reference types="bun" />
+import { describe, expect, test, mock } from "bun:test";
+
+mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
+const { computeShift, computeCashBalance } = await import("./shift-report");
+
+const from = "2026-10-26T21:00:00.000Z";
+const to = "2026-10-27T12:00:00.000Z";
+
+function clientFor(rows: Record<string, any[]>, failingTable?: string) {
+  return {
+    from(table: string) {
+      let result = [...(rows[table] ?? [])];
+      const query: any = {
+        select: () => query,
+        eq: (key: string, value: any) => { result = result.filter(r => r[key] === value); return query; },
+        neq: (key: string, value: any) => { result = result.filter(r => r[key] !== value); return query; },
+        in: (key: string, values: any[]) => { result = result.filter(r => values.includes(r[key])); return query; },
+        gte: (key: string, value: string) => { result = result.filter(r => r[key] >= value); return query; },
+        gt: (key: string, value: string) => { result = result.filter(r => r[key] > value); return query; },
+        lte: (key: string, value: string) => { result = result.filter(r => r[key] <= value); return query; },
+        not: (key: string) => { result = result.filter(r => r[key] != null); return query; },
+        order: (key: string, options: { ascending: boolean }) => { result.sort((a, b) => String(a[key]).localeCompare(String(b[key])) * (options.ascending ? 1 : -1)); return query; },
+        limit: (n: number) => { result = result.slice(0, n); return query; },
+        maybeSingle: async () => ({ data: result[0] ?? null, error: null }),
+        then: (resolve: any, reject: any) => Promise.resolve({ data: result, error: table === failingTable ? new Error("Read failed") : null }).then(resolve, reject),
+      };
+      return query;
+    },
+  };
+}
+
+const fixture = () => ({
+  bikes: [{ id: "bike", location_id: "lublino" }],
+  products: [],
+  rentals: [{ id: "38", bike_id: "bike", status: "active", created_at: "2026-10-26T10:00:00.000Z", start_date: "2026-10-27T07:24:00.000Z", amount_paid: 4500, payment_source: "card", deposit: 2000 }],
+  cash_movements: [{ location_id: "lublino", kind: "set", amount: 10000, created_at: from }],
+});
+
+describe("shift accounting", () => {
+  test("today's issued contract is 4500 by card even when its draft was created yesterday", async () => {
+    const shift = await computeShift("lublino", from, to, clientFor(fixture()));
+    expect(shift.issues).toEqual({ count: 1, amount: 4500 });
+    expect(shift.pay.card).toBe(4500);
+  });
+  test("2000 cash deposit is separate from the 4500 revenue", async () => {
+    const shift = await computeShift("lublino", from, to, clientFor(fixture()));
+    expect(shift.deposits?.received).toEqual({ count: 1, amount: 2000 });
+    expect(shift.revenue).toBe(4500);
+    expect(shift.pay.cash).toBe(0);
+  });
+  test("2000 cash deposit increases drawer balance", async () => {
+    expect((await computeCashBalance("lublino", clientFor(fixture()))).balance).toBe(12000);
+  });
+  test("returning the 2000 deposit decreases cash but not revenue", async () => {
+    const rows = fixture();
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", deposit_returned: 2000 } as any];
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.deposits?.returned.amount).toBe(2000);
+    expect(shift.revenue).toBe(0);
+    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(8000);
+  });
+  test("unissued draft does not create revenue or cash deposit", async () => {
+    const rows = fixture();
+    rows.rentals[0].status = "pending";
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.issues.count).toBe(0);
+    expect(shift.deposits?.received.amount).toBe(0);
+    expect(shift.revenue).toBe(0);
+  });
+  test("failed rental reads do not silently display zero revenue", async () => {
+    await expect(computeShift("lublino", from, to, clientFor(fixture(), "rentals"))).rejects.toThrow("Read failed");
+  });
+});
