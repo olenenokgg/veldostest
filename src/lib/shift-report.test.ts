@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { describe, expect, test, mock } from "bun:test";
 
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
