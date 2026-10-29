@@ -195,6 +195,7 @@ export type ShiftDetailRow = {
   sub?: string;
   amount: number;
   pay?: string | null;
+  splits?: unknown;
 };
 
 export type ShiftDetails = {
