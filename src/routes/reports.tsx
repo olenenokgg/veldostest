@@ -1,3 +1,4 @@
+import { amountBySource, paymentLabelOf, paymentParts } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -182,15 +183,15 @@ function ReportsPage() {
       }
 
       const salesQ = supabase.from("product_sales")
-        .select("id,quantity,unit_price,unit_cost,total,payment_source,created_at,product_id,product:products(name,cost,price,location_id)")
+        .select("id,quantity,unit_price,unit_cost,total,payment_source,payment_splits,created_at,product_id,product:products(name,cost,price,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,payment_splits,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
         .neq("status", "pending")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Продления — по дате оплаты продления
       const extQ = (supabase.from("rental_extensions") as any)
-        .select("id,rental_id,amount,payment_source,created_at,location_id,rental:rentals(contract_number,status,bike_id,bike:bikes(serial_number,model),customer:customers(full_name))")
+        .select("id,rental_id,amount,payment_source,payment_splits,created_at,location_id,rental:rentals(contract_number,status,bike_id,bike:bikes(serial_number,model),customer:customers(full_name))")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Возвраты залога — по дате возврата, а не по дате создания договора
       const returnedQ = supabase.from("rentals")
@@ -198,7 +199,7 @@ function ReportsPage() {
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
-        .select("id,repair_number,bike_label,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
+        .select("id,repair_number,bike_label,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,payment_splits,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
         .in("status", ["completed", "paid_out"])
         .gte("completed_at", fromIso).lte("completed_at", toIso);
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
@@ -258,20 +259,22 @@ function ReportsPage() {
         }
       }
       const rentPayments: RentPayment[] = [
-        ...rentalsRows.map((r) => ({
+        // Разделённая оплата (часть картой, часть наличными) — отдельной строкой на каждый способ
+        ...rentalsRows.flatMap((r) => paymentParts(r.payment_source, r.payment_splits,
+          Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0))).map((part) => ({
           date: r.created_at, kind: "Выдача", contract: r.contract_number ?? "—",
           bike: r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—",
           customer: r.customer?.full_name ?? "—",
-          amount: Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0)),
-          source: r.payment_source ?? null,
-        })),
-        ...extRows.map((e) => ({
+          amount: part.amount,
+          source: r.payment_source ? part.source : null,
+        }))),
+        ...extRows.flatMap((e) => paymentParts(e.payment_source, e.payment_splits, Number(e.amount || 0)).map((part) => ({
           date: e.created_at, kind: "Продление", contract: e.rental?.contract_number ?? "—",
           bike: e.rental?.bike ? `№${e.rental.bike.serial_number ?? "—"} ${e.rental.bike.model ?? ""}` : "—",
           customer: e.rental?.customer?.full_name ?? "—",
-          amount: Number(e.amount || 0),
-          source: e.payment_source ?? null,
-        })),
+          amount: part.amount,
+          source: e.payment_source ? part.source : null,
+        }))),
       ].sort((a, b) => a.date.localeCompare(b.date));
       const rentalsTotal = rentPayments.reduce((s, p) => s + p.amount, 0);
       const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
@@ -321,7 +324,7 @@ function ReportsPage() {
         rentPayments.reduce((s: number, p) => s + (p.source === src ? p.amount : 0), 0);
       const repairsByPS = (src: string) =>
         repairsRows.reduce((s: number, r: any) =>
-          s + (r.payment_source === src ? repairTotal(r) : 0), 0);
+          s + amountBySource(src, r.payment_source ?? "__none", r.payment_splits, repairTotal(r)), 0);
 
       const rentalsYandexCommission = rentalsByPS("yandex_pro") * yandexProCommissionRate;
       const rentalsQrCommission = rentalsByPS("qr") * qrCommissionRate;
@@ -424,7 +427,7 @@ function ReportsPage() {
           sales: (salesRows as any[]).map((s) => ({
             date: s.created_at, title: s.product?.name ?? "—",
             sub: `${s.quantity} шт. × ${fmtMoney(Number(s.unit_price || 0))} · себест. ${fmtMoney(unitCostOf(s) * Number(s.quantity || 0))}`,
-            amount: rowRevenue(s), source: s.payment_source ?? null,
+            amount: rowRevenue(s), source: s.payment_source ?? null, sub2: paymentLabelOf(s.payment_source, s.payment_splits),
           })),
           bikeSales: bikeSaleRows.map((r) => ({
             date: r.created_at, title: r.sale_bike?.name ?? "—", sub: `${r.quantity} шт. · себест. ${fmtMoney(unitCostOf(r) * Number(r.quantity || 0))}`,
@@ -433,7 +436,7 @@ function ReportsPage() {
           repairs: repairsRows.map((r) => ({
             date: r.completed_at, title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
             sub: `Работа ${fmtMoney(Number(r.labor_cost || 0))} · детали ${fmtMoney(Number(r.parts_cost || 0))}${Number(r.discount || 0) ? ` · скидка ${r.discount}%` : ""}`,
-            amount: repairTotal(r), source: r.payment_source ?? null,
+            amount: repairTotal(r), source: r.payment_source ?? null, sub2: paymentLabelOf(r.payment_source, r.payment_splits),
           })),
           expenses: expenseRows.map((e) => ({
             date: e.spent_at, title: e.category?.trim() || "Без категории", sub: e.note ?? "", amount: Number(e.amount || 0), source: null,
