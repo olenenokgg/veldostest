@@ -1,3 +1,5 @@
+import { PaymentPicker } from "@/components/payment-picker";
+import { MIXED_PAYMENT, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -21,20 +23,23 @@ export function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; on
   const [extra, setExtra] = useState("0");
   const [note, setNote] = useState("");
   const [payment, setPayment] = useState<string>("cash");
+  const [splits, setSplits] = useState<PaymentSplit[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (rental) {
       setDays("7"); setExtra("0"); setNote("");
-      setPayment(rental.payment_source ?? "cash");
+      setPayment(rental.payment_source && rental.payment_source !== MIXED_PAYMENT ? rental.payment_source : "cash"); setSplits([]);
     }
   }, [rental]);
   if (!rental) return null;
 
   const submit = async () => {
+    const splitErr = splitError(payment, splits, Number(extra) || 0);
+    if (splitErr) return toast.error(splitErr);
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
-    const paymentLabel = PAYMENT_SOURCES.find((p) => p.value === payment)?.label ?? payment;
+    const paymentLabel = payment === MIXED_PAYMENT ? paymentLabelOf(payment, splits) : (PAYMENT_SOURCES.find((p) => p.value === payment)?.label ?? payment);
     let mergedNotes = rental.notes ?? "";
     if (note.trim() || payment) {
       const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -46,13 +51,12 @@ export function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; on
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid || 0) + (Number(extra) || 0),
-      payment_source: payment,
       notes: mergedNotes || null,
     }).eq("id", rental.id);
     if (!error) {
       await (supabase.from("rental_extensions") as any).insert({
         rental_id: rental.id, location_id: rental.bike?.location_id ?? null,
-        days: Number(days) || 0, amount: Number(extra) || 0, payment_source: payment,
+        days: Number(days) || 0, amount: Number(extra) || 0, ...paymentFields(payment, splits),
       });
     }
     setBusy(false);
@@ -71,14 +75,8 @@ export function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; on
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
           <div className="space-y-2">
             <Label>Способ оплаты</Label>
-            <Select value={payment} onValueChange={setPayment}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAYMENT_SOURCES.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <PaymentPicker value={payment} splits={splits} total={Number(extra) || 0}
+              onChange={(v, sp) => { setPayment(v); setSplits(sp); }} />
           </div>
           <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>

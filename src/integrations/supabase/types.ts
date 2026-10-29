@@ -630,6 +630,7 @@ export type Database = {
           created_at: string
           id: string
           payment_source: string | null
+          payment_splits: Json
           product_id: string
           quantity: number
           sold_by: string | null
@@ -641,6 +642,7 @@ export type Database = {
           created_at?: string
           id?: string
           payment_source?: string | null
+          payment_splits?: Json
           product_id: string
           quantity: number
           sold_by?: string | null
@@ -652,6 +654,7 @@ export type Database = {
           created_at?: string
           id?: string
           payment_source?: string | null
+          payment_splits?: Json
           product_id?: string
           quantity?: number
           sold_by?: string | null
@@ -808,6 +811,7 @@ export type Database = {
           id: string
           location_id: string | null
           payment_source: string | null
+          payment_splits: Json
           rental_id: string
         }
         Insert: {
@@ -818,6 +822,7 @@ export type Database = {
           id?: string
           location_id?: string | null
           payment_source?: string | null
+          payment_splits?: Json
           rental_id: string
         }
         Update: {
@@ -828,6 +833,7 @@ export type Database = {
           id?: string
           location_id?: string | null
           payment_source?: string | null
+          payment_splits?: Json
           rental_id?: string
         }
         Relationships: [
@@ -868,6 +874,7 @@ export type Database = {
           notes: string | null
           other_charge: number
           payment_source: string | null
+          payment_splits: Json
           period: Database["public"]["Enums"]["rental_period"]
           returned_at: string | null
           start_date: string
@@ -894,6 +901,7 @@ export type Database = {
           notes?: string | null
           other_charge?: number
           payment_source?: string | null
+          payment_splits?: Json
           period: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
@@ -920,6 +928,7 @@ export type Database = {
           notes?: string | null
           other_charge?: number
           payment_source?: string | null
+          payment_splits?: Json
           period?: Database["public"]["Enums"]["rental_period"]
           returned_at?: string | null
           start_date?: string
@@ -1007,6 +1016,7 @@ export type Database = {
           parts_cost: number
           parts_qty: number
           payment_source: string | null
+          payment_splits: Json
           product_id: string | null
           repair_number: string | null
           status: Database["public"]["Enums"]["repair_status"]
@@ -1030,6 +1040,7 @@ export type Database = {
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null
+          payment_splits?: Json
           product_id?: string | null
           repair_number?: string | null
           status?: Database["public"]["Enums"]["repair_status"]
@@ -1053,6 +1064,7 @@ export type Database = {
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null
+          payment_splits?: Json
           product_id?: string | null
           repair_number?: string | null
           status?: Database["public"]["Enums"]["repair_status"]

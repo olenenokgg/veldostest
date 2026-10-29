@@ -1,3 +1,5 @@
+import { PaymentPicker } from "@/components/payment-picker";
+import { paymentFields, splitError, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -286,6 +288,7 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
   const [price, setPrice] = useState(String(product?.price ?? ""));
   const [total, setTotal] = useState(String(product?.price ?? ""));
   const [paymentSource, setPaymentSource] = useState("cash");
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([]);
 
   const onQty = (v: string) => {
     setQty(v);
@@ -307,9 +310,11 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
     e.preventDefault();
     const q = Number(qty), t = Number(total) || 0;
     const unit = q > 0 ? t / q : 0;
+    const splitErr = splitError(paymentSource, paymentSplits, t);
+    if (splitErr) return toast.error(splitErr);
     const { error } = await (supabase.from("product_sales") as any).insert({
       product_id: product.id, quantity: q, unit_price: unit, total: t,
-      payment_source: paymentSource,
+      ...paymentFields(paymentSource, paymentSplits),
     });
     if (error) return toast.error(error.message);
     toast.success("Продажа учтена"); onDone();
@@ -327,12 +332,9 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
       </div>
       <div className="space-y-2">
         <Label>Способ оплаты</Label>
-        <Select value={paymentSource} onValueChange={setPaymentSource}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {SHOP_PAYMENT_SOURCES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <PaymentPicker value={paymentSource} splits={paymentSplits} total={Number(total) || 0}
+          sources={SHOP_PAYMENT_SOURCES.map((s) => s.value)}
+          onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney(Number(total) || 0)}</span></div>
       <Button type="submit" className="w-full">Продать</Button>

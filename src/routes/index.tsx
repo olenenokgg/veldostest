@@ -155,7 +155,7 @@ function Dashboard() {
       const in24h = new Date(Date.now() + 24 * 3600_000).toISOString();
       const { data: rows } = await supabase
         .from("rentals")
-        .select("id,bike_id,contract_number,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name,phone)")
+        .select("id,bike_id,contract_number,end_date,period,deposit,amount_paid,notes,payment_source,payment_splits,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name,phone)")
         .eq("status", "active")
         .in("bike.location_id", scopeIds)
         .lte("end_date", in24h)
@@ -163,7 +163,7 @@ function Dashboard() {
       if (rows) return rows as any[];
       const { data } = await supabase
         .from("rentals")
-        .select("id,contract_number,end_date,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+        .select("id,contract_number,end_date,payment_source,payment_splits,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
         .eq("status", "active")
         .in("bike.location_id", scopeIds)
         .lte("end_date", in24h)
@@ -431,7 +431,7 @@ function Dashboard() {
                             </div>
                           </div>
                           <div className="text-right shrink-0 text-xs text-muted-foreground whitespace-nowrap">
-                            {payLabel(r.payment_source)}
+                            {payLabel(r.payment_source, r.payment_splits)}
                           </div>
                         </div>
                       );
@@ -581,7 +581,7 @@ function DetailDialog({
                 <div className="text-right shrink-0">
                   {!!r.amount && <div className="text-sm font-medium">{fmtMoney(r.amount)}</div>}
                   <div className="text-xs text-muted-foreground whitespace-nowrap">
-                    {r.pay ? payLabel(r.pay) : ""}
+                    {r.pay ? payLabel(r.pay, r.splits) : ""}
                     {r.time ? `${r.pay ? " · " : ""}${r.time}` : ""}
                   </div>
                 </div>

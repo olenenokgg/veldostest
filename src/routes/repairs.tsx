@@ -1,3 +1,5 @@
+import { PaymentPicker } from "@/components/payment-picker";
+import { cleanSplits, paymentFields, paymentLabelOf, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -266,7 +268,7 @@ function RepairsPage() {
                   <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
                   <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
                   <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
-                  <TableCell className="text-sm">{paymentLabel(r.payment_source)}</TableCell>
+                  <TableCell className="text-sm">{paymentLabelOf(r.payment_source, r.payment_splits)}</TableCell>
                   {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
                   <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
@@ -393,7 +395,7 @@ function RepairDetailsDialog({ repair, masterName, onClose }: { repair: any; mas
             </div>
             <div>
               <div className="text-xs text-muted-foreground">Оплата</div>
-              <div>{paymentLabel(repair.payment_source)}</div>
+              <div>{paymentLabelOf(repair.payment_source, repair.payment_splits)}</div>
             </div>
           </div>
 
@@ -583,6 +585,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [customerName, setCustomerName] = useState("");
   
   const [paymentSource, setPaymentSource] = useState<string>("cash");
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([]);
   const [repairNumber, setRepairNumber] = useState<string>("");
   const [assignedMasterId, setAssignedMasterId] = useState<string>(isMaster && user?.id ? user.id : "__none");
   const [busy, setBusy] = useState(false);
@@ -747,7 +750,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
           ? (assignedMasterId === "__none" ? (isMaster ? user?.id ?? null : null) : assignedMasterId)
           : (isMaster ? user?.id ?? null : null),
         master_locked: canAssignMaster && assignedMasterId !== "__none",
-        payment_source: paymentSource,
+        ...paymentFields(paymentSource, paymentSplits),
         master_note: showMasterNoteField ? (masterNote || null) : null,
         repair_number: repairNumber.trim() || null,
       } as any).select("id").single() as any;
@@ -834,14 +837,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
           <div className="space-y-2">
             <Label>Форма оплаты</Label>
-            <Select value={paymentSource} onValueChange={setPaymentSource}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="qr">QR</SelectItem>
-                <SelectItem value="card">Банковская карта (−2.3%)</SelectItem>
-                <SelectItem value="cash">Наличные</SelectItem>
-              </SelectContent>
-            </Select>
+            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal} sources={["qr", "card", "cash"]}
+              onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
           </div>
           {canAssignMaster && (
             <div className="space-y-2">
@@ -911,6 +908,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
   const [discount, setDiscount] = useState<string>(String(repair.discount ?? "0"));
   const [overrideTotal, setOverrideTotal] = useState<string>(repair.total_override != null ? String(repair.total_override) : "");
   const [paymentSource, setPaymentSource] = useState<string>(repair.payment_source ?? "cash");
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>(cleanSplits(repair.payment_splits));
   const [assignedMasterId, setAssignedMasterId] = useState<string>(repair.master_id ?? "__none");
 
   const [busy, setBusy] = useState(false);
@@ -956,7 +954,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
         labor_cost: Number(labor) || 0,
         discount: Number(discount) || 0,
         total_override: overrideTotal.trim() === "" ? null : Number(overrideTotal),
-        payment_source: paymentSource,
+        ...paymentFields(paymentSource, paymentSplits),
         parts_cost: partsCost,
       };
       if (canAssignMaster) {
@@ -1003,14 +1001,8 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
           <div className="space-y-2">
             <Label>Форма оплаты</Label>
-            <Select value={paymentSource} onValueChange={setPaymentSource}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="qr">QR</SelectItem>
-                <SelectItem value="card">Банковская карта (−2.3%)</SelectItem>
-                <SelectItem value="cash">Наличные</SelectItem>
-              </SelectContent>
-            </Select>
+            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal} sources={["qr", "card", "cash"]}
+              onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
           </div>
           {canAssignMaster && (
             <div className="space-y-2">

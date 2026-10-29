@@ -103,15 +103,15 @@ export function ManagerDashboard({
     queryFn: async () => {
       const { fromIso, toIso } = dayRange(day);
       const [rq, rpq, sq, swq, eq] = await Promise.all([
-        sb.from("rentals").select("id,created_at,amount_paid,payment_source,contract_number,notes,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
+        sb.from("rentals").select("id,created_at,amount_paid,payment_source,payment_splits,contract_number,notes,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
           .in("bike.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("repairs").select("*, customer:customers(full_name,phone), bike:bikes(model,serial_number)")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("product_sales").select("id,created_at,quantity,total,payment_source,product:products!inner(name,location_id)")
+        sb.from("product_sales").select("id,created_at,quantity,total,payment_source,payment_splits,product:products!inner(name,location_id)")
           .in("product.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("bike_swaps").select("id,created_at,rental_id,from_bike_id,to_bike_id")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source")
+        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
       ]);
       const swaps = swq.data ?? [];
@@ -133,7 +133,7 @@ export function ManagerDashboard({
     for (const r of journal.rentals as any[]) out.push({
       id: `r${r.id}`, time: r.created_at, kind: "Аренда", icon: KeyRound,
       title: `Аренда ${r.customer?.full_name ?? "—"} ${bikeLabel(r.bike)}`,
-      sub: [r.contract_number ? `Договор №${r.contract_number}` : "", payLabel(r.payment_source), r.notes ? `Заметка: ${r.notes}` : ""].filter(Boolean).join(" · "),
+      sub: [r.contract_number ? `Договор №${r.contract_number}` : "", payLabel(r.payment_source, r.payment_splits), r.notes ? `Заметка: ${r.notes}` : ""].filter(Boolean).join(" · "),
       amount: Number(r.amount_paid) || 0, onClick: () => onOpenRental(r.id),
     });
     for (const r of journal.repairs as any[]) out.push({
@@ -145,7 +145,7 @@ export function ManagerDashboard({
     for (const s of journal.sales as any[]) out.push({
       id: `s${s.id}`, time: s.created_at, kind: "Продажа", icon: Package,
       title: `Продажа: ${s.product?.name ?? "запчасть"} × ${s.quantity}`,
-      sub: payLabel(s.payment_source), amount: Number(s.total) || 0,
+      sub: payLabel(s.payment_source, s.payment_splits), amount: Number(s.total) || 0,
     });
     for (const s of journal.swaps as any[]) {
       const r: any = journal.rentalMap.get(s.rental_id);
@@ -161,7 +161,7 @@ export function ManagerDashboard({
       out.push({
         id: `e${e.id}`, time: e.created_at, kind: "Продление", icon: ClipboardCheck,
         title: `Продление ${r?.customer?.full_name ?? ""} на ${e.days} дн.`,
-        sub: [r?.contract_number ? `Договор №${r.contract_number}` : "", payLabel(e.payment_source)].filter(Boolean).join(" · "),
+        sub: [r?.contract_number ? `Договор №${r.contract_number}` : "", payLabel(e.payment_source, e.payment_splits)].filter(Boolean).join(" · "),
         amount: Number(e.amount) || 0, onClick: () => onOpenRental(e.rental_id),
       });
     }
@@ -179,7 +179,7 @@ export function ManagerDashboard({
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data } = await sb.from("rentals")
-        .select("id,bike_id,contract_number,end_date,period,deposit,amount_paid,notes,payment_source,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name,phone)")
+        .select("id,bike_id,contract_number,end_date,period,deposit,amount_paid,notes,payment_source,payment_splits,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name,phone)")
         .eq("status", "active").in("bike.location_id", scopeIds).order("end_date");
       return (data ?? []) as any[];
     },
@@ -349,7 +349,7 @@ export function ManagerDashboard({
                             <Button size="sm" variant="ghost" onClick={() => onOpenRental(r.id)}>Договор</Button>
                           </div>
                         </div>
-                        <div className="text-xs text-muted-foreground whitespace-nowrap">{payLabel(r.payment_source)}</div>
+                        <div className="text-xs text-muted-foreground whitespace-nowrap">{payLabel(r.payment_source, r.payment_splits)}</div>
                       </div>
                     );
                   })}
@@ -383,7 +383,7 @@ export function ManagerDashboard({
                 {detailKey !== "returns" && detailKey !== "swaps" && (
                   <div className="text-right shrink-0">
                     <div className="text-sm font-semibold">{fmtMoney(r.amount)}</div>
-                    {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay)}</div>}
+                    {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay, r.splits)}</div>}
                   </div>
                 )}
               </div>))}</div>}
@@ -429,7 +429,7 @@ export function ManagerDashboard({
               <Line k="Заметка мастера" v={repairOpen.master_note} />
               <Line k="Статус" v={repairOpen.status === "in_progress" ? "В работе" : repairOpen.status === "completed" ? "Готов" : "Оплачено, выдано"} />
               <Line k="Сумма" v={fmtMoney(repairOpen.total_override ?? Math.max(0, (Number(repairOpen.parts_cost) + Number(repairOpen.labor_cost)) * (1 - Number(repairOpen.discount || 0) / 100)))} />
-              <Line k="Оплата" v={repairOpen.payment_source ? payLabel(repairOpen.payment_source) : null} />
+              <Line k="Оплата" v={repairOpen.payment_source ? payLabel(repairOpen.payment_source, repairOpen.payment_splits) : null} />
               <Line k="Создан" v={fmtDue(repairOpen.created_at)} />
             </div>
           </DialogContent>
