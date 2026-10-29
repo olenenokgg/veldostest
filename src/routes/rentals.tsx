@@ -1,3 +1,5 @@
+import { PaymentPicker } from "@/components/payment-picker";
+import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,7 +39,7 @@ const toLocalInput = (d: Date) => {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
+const sourceLabel = (s?: string | null, splits?: unknown) => (s === MIXED_PAYMENT || cleanSplits(splits).length > 1) ? paymentLabelOf(s, splits) : (PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—");
 
 // Продления пишутся в заметки записями "[Продление ...]". В списке они не показываются —
 // только в карточке аренды. Возвращаем заметки клиента без записей продлений.
@@ -70,6 +72,7 @@ function RentalsPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [issuing, setIssuing] = useState<any | null>(null);
   const [issuePay, setIssuePay] = useState("cash");
+  const [issueSplits, setIssueSplits] = useState<PaymentSplit[]>([]);
   const [returning, setReturning] = useState<any | null>(null);
   const [extending, setExtending] = useState<any | null>(null);
   const [viewing, setViewing] = useState<any | null>(null);
@@ -185,11 +188,13 @@ function RentalsPage() {
   const filtersActive = sortKey !== "default" || statusFilter !== "any" || payFilter !== "any";
 
   const confirmPending = async (r: any, pay: string) => {
+    const err = splitError(pay, issueSplits, Number(r.amount_paid) || 0);
+    if (err) return toast.error(err);
     const now = new Date();
     const dur = Math.max(0, new Date(r.end_date).getTime() - new Date(r.start_date).getTime());
     const { error } = await supabase
       .from("rentals")
-      .update({ status: "active", payment_source: pay, start_date: now.toISOString(), end_date: new Date(now.getTime() + dur).toISOString() })
+      .update({ status: "active", ...paymentFields(pay, issueSplits), start_date: now.toISOString(), end_date: new Date(now.getTime() + dur).toISOString() })
       .eq("id", r.id);
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["rentals"] });
@@ -273,7 +278,7 @@ function RentalsPage() {
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
                         <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
                         <TableCell className="text-right space-x-1 whitespace-nowrap">
-                          <Button size="sm" onClick={() => { setIssuePay("cash"); setIssuing(r); }}>
+                          <Button size="sm" onClick={() => { setIssuePay("cash"); setIssueSplits([]); setIssuing(r); }}>
                             <Check className="h-4 w-4 mr-1" />Выдать велосипед
                           </Button>
                           <Button size="icon" variant="ghost" onClick={() => cancelPending(r)}>
@@ -358,7 +363,7 @@ function RentalsPage() {
                             </>
                           ) : "—"}
                         </TableCell>
-                        <TableCell className="text-xs">{sourceLabel(r.payment_source)}</TableCell>
+                        <TableCell className="text-xs">{sourceLabel(r.payment_source, r.payment_splits)}</TableCell>
                         <TableCell>
                           {r.status === "pending" ? <Badge variant="outline">В процессе</Badge>
                             : r.status === "returned" ? <Badge variant="secondary">Возвращён</Badge>
@@ -411,10 +416,8 @@ function RentalsPage() {
               </div>
               <div className="space-y-2">
                 <Label>Форма оплаты</Label>
-                <Select value={issuePay} onValueChange={setIssuePay}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
-                </Select>
+                <PaymentPicker value={issuePay} splits={issueSplits} total={Number(issuing.amount_paid) || 0}
+                  onChange={(v, sp) => { setIssuePay(v); setIssueSplits(sp); }} />
               </div>
               <Button className="w-full" onClick={() => confirmPending(issuing, issuePay)}>Выдать велосипед</Button>
             </div>
@@ -692,16 +695,19 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [extra, setExtra] = useState("0");
   const [extendNote, setExtendNote] = useState("");
   const [extendPayment, setExtendPayment] = useState<string>("cash");
+  const [extendSplits, setExtendSplits] = useState<PaymentSplit[]>([]);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); setExtendPayment(rental.payment_source ?? "cash"); } }, [rental]);
+  useEffect(() => { if (rental) { setDays("7"); setExtra("0"); setExtendNote(""); setExtendPayment(rental.payment_source && rental.payment_source !== MIXED_PAYMENT ? rental.payment_source : "cash"); setExtendSplits([]); } }, [rental]);
 
   if (!rental) return null;
 
   const submit = async () => {
+    const splitErr = splitError(extendPayment, extendSplits, Number(extra) || 0);
+    if (splitErr) return toast.error(splitErr);
     setBusy(true);
     const newEnd = new Date(new Date(rental.end_date).getTime() + (Number(days) || 0) * 86400_000).toISOString();
-    const payLabel = PAYMENT_SOURCES.find((p) => p.value === extendPayment)?.label ?? extendPayment;
+    const payLabel = extendPayment === MIXED_PAYMENT ? paymentLabelOf(extendPayment, extendSplits) : (PAYMENT_SOURCES.find((p) => p.value === extendPayment)?.label ?? extendPayment);
     let mergedNotes = rental.notes ?? "";
     const stamp = new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
     const parts = [`+${Number(days) || 0} дн.`, `оплата: ${payLabel}`];
@@ -712,13 +718,12 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
     const { error } = await supabase.from("rentals").update({
       end_date: newEnd,
       amount_paid: Number(rental.amount_paid) + (Number(extra) || 0),
-      payment_source: extendPayment,
       notes: mergedNotes || null,
     }).eq("id", rental.id);
     if (!error) {
       await (supabase.from("rental_extensions") as any).insert({
         rental_id: rental.id, location_id: rental.bike?.location_id ?? null,
-        days: Number(days) || 0, amount: Number(extra) || 0, payment_source: extendPayment,
+        days: Number(days) || 0, amount: Number(extra) || 0, ...paymentFields(extendPayment, extendSplits),
       });
     }
     setBusy(false);
@@ -737,14 +742,8 @@ function ExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           <div className="space-y-2"><Label>Доплата, ₽</Label><Input type="number" step="0.01" value={extra} onChange={(e) => setExtra(e.target.value)} /></div>
           <div className="space-y-2">
             <Label>Способ оплаты</Label>
-            <Select value={extendPayment} onValueChange={setExtendPayment}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAYMENT_SOURCES.map((p) => (
-                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <PaymentPicker value={extendPayment} splits={extendSplits} total={Number(extra) || 0}
+              onChange={(v, sp) => { setExtendPayment(v); setExtendSplits(sp); }} />
           </div>
           <div className="space-y-2"><Label>Заметка к продлению</Label><Textarea value={extendNote} onChange={(e) => setExtendNote(e.target.value)} rows={2} placeholder="Например: бесплатный день, договорённость, причина продления…" /></div>
           <Button onClick={submit} disabled={busy} className="w-full">{busy ? "..." : "Продлить"}</Button>
@@ -839,7 +838,7 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
             <Info label="Стоимость аренды" value={fmtMoney(Math.max(0, Number(rental.amount_paid ?? 0) - Number(extra?.extTotal ?? 0)))} />
             <Info label="Оплачено" value={fmtMoney(rental.amount_paid)} />
             <Info label="Залог" value={fmtMoney(rental.deposit)} />
-            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source)} />
+            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source, rental.payment_splits)} />
             <Info label="Канал связи" value={[extra?.customer?.contact_channel, extra?.customer?.contact_login].filter(Boolean).join(" · ") || "—"} />
             <Info label="Откуда пришёл" value={extra?.customer?.lead_source || "—"} />
             {rental.status === "returned" && <>
@@ -969,6 +968,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [selectedBatteryIds, setSelectedBatteryIds] = useState<string[]>(Array.isArray(rental.battery_ids) ? rental.battery_ids : []);
   const [notesEdit, setNotesEdit] = useState<string>(rental.notes ?? "");
   const [paymentSourceEdit, setPaymentSourceEdit] = useState<string>(rental.payment_source ?? "cash");
+  const [paymentSplitsEdit, setPaymentSplitsEdit] = useState<PaymentSplit[]>(cleanSplits(rental.payment_splits));
   const isCustomPassport = passportType !== "Паспорт РФ";
 
   const { data: batteryTypes, refetch: refetchBatteryTypes } = useQuery({
@@ -1193,7 +1193,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         document_overrides: overrides as any,
         battery_ids: selectedBatteryIds as any,
         notes: notesEdit.trim() ? notesEdit.trim() : null,
-        payment_source: paymentSourceEdit,
+        ...paymentFields(paymentSourceEdit, paymentSplitsEdit),
         start_date: startDate.toISOString(),
         end_date: endDate.toISOString(),
       };
@@ -1366,14 +1366,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <div>
                     <Label>Способ оплаты</Label>
-                    <Select value={paymentSourceEdit} onValueChange={setPaymentSourceEdit}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {PAYMENT_SOURCES.map((s) => (
-                          <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <PaymentPicker value={paymentSourceEdit} splits={paymentSplitsEdit}
+                      onChange={(v, sp) => { setPaymentSourceEdit(v); setPaymentSplitsEdit(sp); }} />
                   </div>
                 </div>
                 <div className="space-y-2">
