@@ -111,7 +111,7 @@ export function ManagerDashboard({
           .in("product.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("bike_swaps").select("id,created_at,rental_id,from_bike_id,to_bike_id")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source")
+        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
       ]);
       const swaps = swq.data ?? [];
