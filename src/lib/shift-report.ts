@@ -1,4 +1,4 @@
-import { cleanSplits, paymentParts } from "@/lib/finance";
+import { cleanSplits, paymentLabelOf, paymentParts } from "@/lib/finance";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/format";
 
@@ -209,8 +209,8 @@ export type ShiftDetails = {
   expenses: ShiftDetailRow[];
 };
 
-export const payLabel = (s?: string | null) =>
-  ({ yandex_pro: "Яндекс.Про", qr: "QR", card: "Карта", cash: "Наличные" }[s ?? "cash"] ?? (s || "Наличные"));
+export const payLabel = (s?: string | null, splits?: unknown) =>
+  (s === "mixed" || cleanSplits(splits).length > 1) ? paymentLabelOf(s, splits) : ({ yandex_pro: "Яндекс.Про", qr: "QR", card: "Карта", cash: "Наличные" }[s ?? "cash"] ?? (s || "Наличные"));
 
 const fmtT = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
