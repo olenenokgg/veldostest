@@ -1364,7 +1364,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   <p className="text-xs text-muted-foreground">Выбрано: {selectedBatteryIds.length}. Изменения сохранятся после нажатия «Сохранить».</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-2">
-                  <div>
+                  <div className="col-span-2">
                     <Label>Способ оплаты</Label>
                     <PaymentPicker value={paymentSourceEdit} splits={paymentSplitsEdit}
                       onChange={(v, sp) => { setPaymentSourceEdit(v); setPaymentSplitsEdit(sp); }} />
