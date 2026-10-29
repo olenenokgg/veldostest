@@ -1,3 +1,4 @@
+import { paymentLabelOf } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -30,7 +31,7 @@ const PAYMENT_SOURCES = [
   { value: "transfer", label: "Перевод" },
   { value: "cash", label: "Наличные" },
 ];
-const sourceLabel = (s?: string | null) => PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—";
+const sourceLabel = (s?: string | null, splits?: unknown) => s === "mixed" ? paymentLabelOf(s, splits) : (PAYMENT_SOURCES.find((x) => x.value === s)?.label ?? "—");
 
 function CustomersPage() {
   const [q, setQ] = useState("");
@@ -412,7 +413,7 @@ function RentalHistoryItem({ rental }: { rental: any }) {
             <Info label="Период" value={periodLabel(rental.period)} />
             <Info label="Начало аренды" value={fmtDateTime(rental.start_date)} />
             <Info label="Возврат до" value={fmtDateTime(rental.end_date)} />
-            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source)} />
+            <Info label="Источник оплаты" value={sourceLabel(rental.payment_source, rental.payment_splits)} />
             <Info label="Залог" value={fmtMoney(rental.deposit)} />
             {isReturned && <Info label="Дата возврата" value={fmtDateTime(rental.returned_at)} />}
             {isReturned && <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />}
