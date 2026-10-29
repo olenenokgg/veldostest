@@ -1,4 +1,4 @@
-import { amountBySource, paymentLabelOf, paymentParts } from "@/lib/finance";
+import { amountBySource, paymentParts } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -424,20 +424,20 @@ function ReportsPage() {
             ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
             ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: "Закрытие договора", sub: `Возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
           ],
-          sales: (salesRows as any[]).map((s) => ({
+          sales: (salesRows as any[]).flatMap((s) => paymentParts(s.payment_source, s.payment_splits, rowRevenue(s)).map((part) => ({
             date: s.created_at, title: s.product?.name ?? "—",
             sub: `${s.quantity} шт. × ${fmtMoney(Number(s.unit_price || 0))} · себест. ${fmtMoney(unitCostOf(s) * Number(s.quantity || 0))}`,
-            amount: rowRevenue(s), source: s.payment_source ?? null, sub2: paymentLabelOf(s.payment_source, s.payment_splits),
-          })),
+            amount: part.amount, source: s.payment_source ? part.source : null,
+          }))),
           bikeSales: bikeSaleRows.map((r) => ({
             date: r.created_at, title: r.sale_bike?.name ?? "—", sub: `${r.quantity} шт. · себест. ${fmtMoney(unitCostOf(r) * Number(r.quantity || 0))}`,
             amount: Number(r.total || 0), source: null,
           })),
-          repairs: repairsRows.map((r) => ({
+          repairs: repairsRows.flatMap((r) => paymentParts(r.payment_source, r.payment_splits, repairTotal(r)).map((part) => ({
             date: r.completed_at, title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
             sub: `Работа ${fmtMoney(Number(r.labor_cost || 0))} · детали ${fmtMoney(Number(r.parts_cost || 0))}${Number(r.discount || 0) ? ` · скидка ${r.discount}%` : ""}`,
-            amount: repairTotal(r), source: r.payment_source ?? null, sub2: paymentLabelOf(r.payment_source, r.payment_splits),
-          })),
+            amount: part.amount, source: r.payment_source ? part.source : null,
+          }))),
           expenses: expenseRows.map((e) => ({
             date: e.spent_at, title: e.category?.trim() || "Без категории", sub: e.note ?? "", amount: Number(e.amount || 0), source: null,
           })),
