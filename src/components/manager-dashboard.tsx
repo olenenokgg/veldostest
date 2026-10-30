@@ -172,6 +172,27 @@ export function ManagerDashboard({
         amount: Number(e.amount) || 0, onClick: () => onOpenRental(e.rental_id),
       });
     }
+    for (const r of journal.returns as any[]) {
+      out.push({
+        id: `rt${r.id}`, time: r.returned_at, kind: "Возврат", icon: RotateCcw,
+        title: `Возврат: ${r.customer?.full_name ?? "—"} · ${bikeLabel(r.bike)}`,
+        sub: [
+          r.contract_number ? `Договор №${r.contract_number}` : "",
+          Number(r.deposit_returned) > 0 ? `Залог возвращён: ${fmtMoney(r.deposit_returned)}` : "",
+          Number(r.damage_charge) > 0 ? `Удержание: ${fmtMoney(r.damage_charge)}` : "",
+          Number(r.other_charge) > 0 ? `Прочие расходы: ${fmtMoney(r.other_charge)}` : "",
+        ].filter(Boolean).join(" · "),
+        amount: Number(r.damage_charge) + Number(r.other_charge) || 0, onClick: () => onOpenRental(r.id),
+      });
+    }
+    for (const e of journal.expenses as any[]) {
+      out.push({
+        id: `x${e.id}`, time: e.spent_at, kind: "Расход", icon: Receipt,
+        title: e.note || e.category || "Расход",
+        sub: e.created_by ? journal.profiles.get(e.created_by) ?? undefined : undefined,
+        amount: Number(e.amount) || 0,
+      });
+    }
     for (const n of notesByDay.get(day) ?? []) out.push({
       id: `n${n.id}`, time: n.created_at, kind: "Заметка", icon: Bell, title: `Заметка: ${n.text}`,
       onClick: () => setNoteDay(day),
