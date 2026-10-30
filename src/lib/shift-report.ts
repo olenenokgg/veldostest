@@ -218,6 +218,32 @@ const fmtT = (iso: string | null | undefined) =>
 const bikeTitle = (b: any) =>
   `Вел. №${b?.serial_number ?? "—"}${b?.model ? ` · ${b.model}` : ""}`;
 
+/**
+ * Достаёт из заметок аренды текст конкретного продления (строка
+ * «[Продление dd.mm.yyyy, чч:мм, …]») по времени создания и числу дней.
+ */
+export const extensionNote = (notes: string | null | undefined, createdAt: string | null | undefined, days?: number | null): string | null => {
+  if (!notes) return null;
+  const lines = String(notes).split("\n").filter((l) => l.includes("[Продление"));
+  if (!lines.length) return null;
+  const strip = (l: string) => {
+    let s = l.replace(/^\s*\[Продление\s*/, "");
+    const m = s.match(/^(\d{2}\.\d{2}\.\d{4},\s*\d{1,2}:\d{2})\s*[\],]?\s*/);
+    if (m) s = s.slice(m[0].length);
+    return s.replace(/\]\s*$/, "").trim() || null;
+  };
+  if (createdAt) {
+    const stamp = new Date(createdAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
+    const byStamp = lines.find((l) => l.includes(stamp));
+    if (byStamp) return strip(byStamp);
+  }
+  if (days != null) {
+    const byDays = lines.find((l) => l.includes(`+${days} дн.`));
+    if (byDays) return strip(byDays);
+  }
+  return strip(lines[lines.length - 1]);
+};
+
 /** Подробности всех операций дня по пунктам (для кнопки «Подробнее» на дашборде). */
 export async function fetchShiftDetails(locationIds: string[], fromIso: string, toIso: string): Promise<ShiftDetails> {
   const none = ["00000000-0000-0000-0000-000000000000"];
@@ -229,7 +255,7 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
       .neq("status", "pending").in("bike.location_id", inIds).gte("start_date", fromIso).lte("start_date", toIso).order("start_date"),
     sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,contract_number,returned_at,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
       .in("bike.location_id", inIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso).order("returned_at"),
-    sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits,created_at,rental:rentals(contract_number,bike:bikes(serial_number,model))")
+    sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits,created_at,days,rental:rentals(contract_number,notes,bike:bikes(serial_number,model))")
       .in("location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
     sb.from("repairs").select("repair_number,bike_label,bike_id,description,parts_cost,labor_cost,discount,total_override,payment_source,payment_splits,completed_at,customer:customers(full_name)")
       .in("location_id", inIds).in("status", ["completed", "paid_out"]).gte("completed_at", fromIso).lte("completed_at", toIso).order("completed_at"),
@@ -275,13 +301,16 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
     pay: r.damage_payment_source,
   }));
 
-  const extensions = (extQ.data ?? []).map((e: any) => ({
-    time: fmtT(e.created_at),
-    title: `Договор №${e.rental?.contract_number ?? "—"}${e.rental?.bike ? ` · ${bikeTitle(e.rental.bike)}` : ""}`,
-    sub: undefined,
-    amount: Number(e.amount || 0),
-    pay: e.payment_source, splits: e.payment_splits,
-  }));
+  const extensions = (extQ.data ?? []).map((e: any) => {
+    const note = extensionNote(e.rental?.notes, e.created_at, e.days);
+    return {
+      time: fmtT(e.created_at),
+      title: `Договор №${e.rental?.contract_number ?? "—"}${e.rental?.bike ? ` · ${bikeTitle(e.rental.bike)}` : ""}`,
+      sub: [`+${e.days ?? "?"} дн.`, note ?? undefined].filter(Boolean).join(" · "),
+      amount: Number(e.amount || 0),
+      pay: e.payment_source, splits: e.payment_splits,
+    };
+  });
 
   const repairs = (repairsQ.data ?? []).map((r: any) => ({
     time: fmtT(r.completed_at),

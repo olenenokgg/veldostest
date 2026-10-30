@@ -2,7 +2,7 @@
 import { describe, expect, test, mock } from "bun:test";
 
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
-const { computeShift, computeCashBalance } = await import("./shift-report");
+const { computeShift, computeCashBalance, extensionNote } = await import("./shift-report");
 
 const from = "2026-10-26T21:00:00.000Z";
 const to = "2026-10-27T12:00:00.000Z";
@@ -70,5 +70,25 @@ describe("shift accounting", () => {
   });
   test("failed rental reads do not silently display zero revenue", async () => {
     await expect(computeShift("lublino", from, to, clientFor(fixture(), "rentals"))).rejects.toThrow("Read failed");
+  });
+});
+
+describe("extension note", () => {
+  const notes = [
+    "тг @samir_vx",
+    "[Продление 21.10.2026, 19:01, +7 дн., оплата: QR]",
+    "[Продление 29.10.2026, 19:26] +2 дн.; оплата: QR (−0.8%); доплата: 3700 ₽",
+  ].join("\n");
+  test("reads the current-format note matching the extension time", () => {
+    expect(extensionNote(notes, "2026-10-21T16:01:00Z", 7)).toBe("+7 дн., оплата: QR");
+  });
+  test("reads the legacy-format note", () => {
+    expect(extensionNote(notes, "2026-10-29T16:26:00Z", 2)).toBe("+2 дн.; оплата: QR (−0.8%); доплата: 3700 ₽");
+  });
+  test("falls back to the matching day count when the timestamp differs", () => {
+    expect(extensionNote(notes, "2026-10-21T15:00:00Z", 7)).toBe("+7 дн., оплата: QR");
+  });
+  test("returns null when there is no extension note", () => {
+    expect(extensionNote("тг @samir_vx", "2026-10-21T16:01:00Z", 7)).toBeNull();
   });
 });
