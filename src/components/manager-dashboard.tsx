@@ -7,7 +7,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney } from "@/lib/format";
-import { computeShiftMulti, fetchShiftDetails, moscowDayStart, payLabel, type ShiftDetailRow } from "@/lib/shift-report";
+import { computeShiftMulti, extensionNote, fetchShiftDetails, moscowDayStart, payLabel, type ShiftDetailRow } from "@/lib/shift-report";
 import { toast } from "sonner";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
@@ -51,6 +51,7 @@ export function ManagerDashboard({
   const [calOpen, setCalOpen] = useState(false);
   const [noteDay, setNoteDay] = useState<string | null>(null);
   const [repairOpen, setRepairOpen] = useState<any | null>(null);
+  const [extOpen, setExtOpen] = useState<any | null>(null);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const isToday = day === todayKey;
   const scopeKey = scopeIds.join(",");
@@ -111,7 +112,7 @@ export function ManagerDashboard({
           .in("product.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("bike_swaps").select("id,created_at,rental_id,from_bike_id,to_bike_id")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits")
+        sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits,created_by")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("rentals").select("id,returned_at,contract_number,damage_charge,other_charge,damage_payment_source,deposit_returned,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
           .in("bike.location_id", scopeIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
@@ -121,10 +122,13 @@ export function ManagerDashboard({
       const swaps = swq.data ?? [];
       const bikeIds = [...new Set(swaps.flatMap((s: any) => [s.from_bike_id, s.to_bike_id]).filter(Boolean))];
       const extRentalIds = [...new Set([...(eq.data ?? []), ...swaps].map((x: any) => x.rental_id))];
-      const creatorIds = [...new Set((exq.data ?? []).map((e: any) => e.created_by).filter(Boolean))] as string[];
+      const creatorIds = [...new Set([
+        ...(exq.data ?? []).map((e: any) => e.created_by),
+        ...(eq.data ?? []).map((e: any) => e.created_by),
+      ].filter(Boolean))] as string[];
       const [bq, erq, pq] = await Promise.all([
         bikeIds.length ? sb.from("bikes").select("id,model,serial_number").in("id", bikeIds) : Promise.resolve({ data: [] }),
-        extRentalIds.length ? sb.from("rentals").select("id,contract_number,customer:customers(full_name)").in("id", extRentalIds) : Promise.resolve({ data: [] }),
+        extRentalIds.length ? sb.from("rentals").select("id,contract_number,notes,customer:customers(full_name),bike:bikes(serial_number,model)").in("id", extRentalIds) : Promise.resolve({ data: [] }),
         creatorIds.length ? sb.from("profiles").select("id,full_name").in("id", creatorIds) : Promise.resolve({ data: [] }),
       ]);
       const bikes = new Map((bq.data ?? []).map((b: any) => [b.id, b]));
@@ -168,8 +172,13 @@ export function ManagerDashboard({
       out.push({
         id: `e${e.id}`, time: e.created_at, kind: "Продление", icon: ClipboardCheck,
         title: `Продление ${r?.customer?.full_name ?? ""} на ${e.days} дн.`,
-        sub: [r?.contract_number ? `Договор №${r.contract_number}` : "", payLabel(e.payment_source, e.payment_splits)].filter(Boolean).join(" · "),
-        amount: Number(e.amount) || 0, onClick: () => onOpenRental(e.rental_id),
+        sub: [
+          r?.contract_number ? `Договор №${r.contract_number}` : "",
+          payLabel(e.payment_source, e.payment_splits),
+          extensionNote(r?.notes, e.created_at, e.days) ?? undefined,
+        ].filter(Boolean).join(" · "),
+        amount: Number(e.amount) || 0,
+        onClick: () => setExtOpen({ ...e, rental: r }),
       });
     }
     for (const r of journal.returns as any[]) {
