@@ -11,7 +11,7 @@ import { computeShiftMulti, fetchShiftDetails, moscowDayStart, payLabel, type Sh
 import { toast } from "sonner";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
-  Package, Repeat, RotateCcw, Trash2, Wrench,
+  Package, Receipt, Repeat, RotateCcw, Trash2, Wrench,
 } from "lucide-react";
 
 const sb = supabase as any;
@@ -102,7 +102,7 @@ export function ManagerDashboard({
     refetchInterval: isToday ? 60_000 : false,
     queryFn: async () => {
       const { fromIso, toIso } = dayRange(day);
-      const [rq, rpq, sq, swq, eq] = await Promise.all([
+      const [rq, rpq, sq, swq, eq, rbq, exq] = await Promise.all([
         sb.from("rentals").select("id,created_at,amount_paid,payment_source,payment_splits,contract_number,notes,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
           .in("bike.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("repairs").select("*, customer:customers(full_name,phone), bike:bikes(model,serial_number)")
@@ -113,17 +113,24 @@ export function ManagerDashboard({
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
+        sb.from("rentals").select("id,returned_at,contract_number,damage_charge,other_charge,damage_payment_source,deposit_returned,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
+          .in("bike.location_id", scopeIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
+        sb.from("expenses").select("id,spent_at,amount,note,category,created_by")
+          .in("location_id", scopeIds).gte("spent_at", fromIso).lte("spent_at", toIso),
       ]);
       const swaps = swq.data ?? [];
       const bikeIds = [...new Set(swaps.flatMap((s: any) => [s.from_bike_id, s.to_bike_id]).filter(Boolean))];
       const extRentalIds = [...new Set([...(eq.data ?? []), ...swaps].map((x: any) => x.rental_id))];
-      const [bq, erq] = await Promise.all([
+      const creatorIds = [...new Set((exq.data ?? []).map((e: any) => e.created_by).filter(Boolean))] as string[];
+      const [bq, erq, pq] = await Promise.all([
         bikeIds.length ? sb.from("bikes").select("id,model,serial_number").in("id", bikeIds) : Promise.resolve({ data: [] }),
         extRentalIds.length ? sb.from("rentals").select("id,contract_number,customer:customers(full_name)").in("id", extRentalIds) : Promise.resolve({ data: [] }),
+        creatorIds.length ? sb.from("profiles").select("id,full_name").in("id", creatorIds) : Promise.resolve({ data: [] }),
       ]);
       const bikes = new Map((bq.data ?? []).map((b: any) => [b.id, b]));
       const rentals = new Map((erq.data ?? []).map((r: any) => [r.id, r]));
-      return { rentals: rq.data ?? [], repairs: rpq.data ?? [], sales: sq.data ?? [], swaps, ext: eq.data ?? [], bikes, rentalMap: rentals };
+      const profiles = new Map((pq.data ?? []).map((p: any) => [p.id, p.full_name]));
+      return { rentals: rq.data ?? [], repairs: rpq.data ?? [], sales: sq.data ?? [], swaps, ext: eq.data ?? [], returns: rbq.data ?? [], expenses: exq.data ?? [], bikes, rentalMap: rentals, profiles };
     },
   });
 
@@ -163,6 +170,27 @@ export function ManagerDashboard({
         title: `Продление ${r?.customer?.full_name ?? ""} на ${e.days} дн.`,
         sub: [r?.contract_number ? `Договор №${r.contract_number}` : "", payLabel(e.payment_source, e.payment_splits)].filter(Boolean).join(" · "),
         amount: Number(e.amount) || 0, onClick: () => onOpenRental(e.rental_id),
+      });
+    }
+    for (const r of journal.returns as any[]) {
+      out.push({
+        id: `rt${r.id}`, time: r.returned_at, kind: "Возврат", icon: RotateCcw,
+        title: `Возврат: ${r.customer?.full_name ?? "—"} · ${bikeLabel(r.bike)}`,
+        sub: [
+          r.contract_number ? `Договор №${r.contract_number}` : "",
+          Number(r.deposit_returned) > 0 ? `Залог возвращён: ${fmtMoney(r.deposit_returned)}` : "",
+          Number(r.damage_charge) > 0 ? `Удержание: ${fmtMoney(r.damage_charge)}` : "",
+          Number(r.other_charge) > 0 ? `Прочие расходы: ${fmtMoney(r.other_charge)}` : "",
+        ].filter(Boolean).join(" · "),
+        amount: Number(r.damage_charge) + Number(r.other_charge) || 0, onClick: () => onOpenRental(r.id),
+      });
+    }
+    for (const e of journal.expenses as any[]) {
+      out.push({
+        id: `x${e.id}`, time: e.spent_at, kind: "Расход", icon: Receipt,
+        title: e.note || e.category || "Расход",
+        sub: e.created_by ? (journal.profiles.get(e.created_by) as string | undefined) ?? undefined : undefined,
+        amount: Number(e.amount) || 0,
       });
     }
     for (const n of notesByDay.get(day) ?? []) out.push({
