@@ -76,7 +76,7 @@ const DETAIL_TITLES: Record<keyof ShiftDetails, string> = {
 };
 
 function Dashboard() {
-  const { isOwner, isManager, isMaster } = useAuth();
+  const { isOwner, isManager, isMaster, isBoss } = useAuth();
   const { locationId, cityId, locations, cities } = useLocationCtx();
   const [detailKey, setDetailKey] = useState<keyof ShiftDetails | null>(null);
   const qc = useQueryClient();
@@ -231,7 +231,7 @@ function Dashboard() {
   const busy = isLoading || !d;
   const detailRows: ShiftDetailRow[] | undefined = detailKey ? details?.[detailKey] : undefined;
 
-  if (managerOnly && !noScope) {
+  if ((managerOnly || isBoss) && !noScope) {
     return (
       <>
         <ManagerDashboard
