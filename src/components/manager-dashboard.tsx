@@ -189,7 +189,7 @@ export function ManagerDashboard({
       out.push({
         id: `x${e.id}`, time: e.spent_at, kind: "Расход", icon: Receipt,
         title: e.note || e.category || "Расход",
-        sub: e.created_by ? journal.profiles.get(e.created_by) ?? undefined : undefined,
+        sub: e.created_by ? (journal.profiles.get(e.created_by) as string | undefined) ?? undefined : undefined,
         amount: Number(e.amount) || 0,
       });
     }
