@@ -422,10 +422,16 @@ export function ManagerDashboard({
       <Dialog open={!!detailKey} onOpenChange={(o) => !o && setDetailKey(null)}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{cards.find((c) => c.key === detailKey)?.label} · {dayTitle(day)}</DialogTitle></DialogHeader>
-          {detailKey !== "swaps" && detailsLoading ? <div className="text-sm text-muted-foreground">Загрузка…</div>
+          {detailKey !== "swaps" && detailKey !== "extensions" && detailsLoading ? <div className="text-sm text-muted-foreground">Загрузка…</div>
             : detailRows.length === 0 ? <div className="text-sm text-muted-foreground">Нет операций</div>
             : <div className="divide-y">{detailRows.map((r, i) => (
-              <div key={i} className="py-2 flex justify-between gap-3">
+              <button
+                key={i}
+                type="button"
+                disabled={!r.ext}
+                onClick={() => r.ext && setExtOpen({ ...r.ext, rental: journal?.rentalMap?.get(r.ext.rental_id) })}
+                className="w-full py-2 flex justify-between gap-3 text-left enabled:hover:bg-accent/50 rounded-sm"
+              >
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{r.title}</div>
                   {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
@@ -437,7 +443,7 @@ export function ManagerDashboard({
                     {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay, r.splits)}</div>}
                   </div>
                 )}
-              </div>))}</div>}
+              </button>))}</div>}
         </DialogContent>
       </Dialog>
 
