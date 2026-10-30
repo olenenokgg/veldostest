@@ -2,7 +2,7 @@
 import { describe, expect, test, mock } from "bun:test";
 
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
-const { computeShift, computeCashBalance } = await import("./shift-report");
+const { computeShift, computeCashBalance, extensionNote } = await import("./shift-report");
 
 const from = "2026-10-26T21:00:00.000Z";
 const to = "2026-10-27T12:00:00.000Z";
