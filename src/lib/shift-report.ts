@@ -296,13 +296,16 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
     pay: r.damage_payment_source,
   }));
 
-  const extensions = (extQ.data ?? []).map((e: any) => ({
-    time: fmtT(e.created_at),
-    title: `Договор №${e.rental?.contract_number ?? "—"}${e.rental?.bike ? ` · ${bikeTitle(e.rental.bike)}` : ""}`,
-    sub: undefined,
-    amount: Number(e.amount || 0),
-    pay: e.payment_source, splits: e.payment_splits,
-  }));
+  const extensions = (extQ.data ?? []).map((e: any) => {
+    const note = extensionNote(e.rental?.notes, e.created_at, e.days);
+    return {
+      time: fmtT(e.created_at),
+      title: `Договор №${e.rental?.contract_number ?? "—"}${e.rental?.bike ? ` · ${bikeTitle(e.rental.bike)}` : ""}`,
+      sub: [`+${e.days ?? "?"} дн.`, note ?? undefined].filter(Boolean).join(" · "),
+      amount: Number(e.amount || 0),
+      pay: e.payment_source, splits: e.payment_splits,
+    };
+  });
 
   const repairs = (repairsQ.data ?? []).map((r: any) => ({
     time: fmtT(r.completed_at),
