@@ -238,7 +238,6 @@ export function ManagerDashboard({
   const detailRows: DetailRow[] = (() => {
     if (!detailKey) return [];
     if (detailKey === "swaps") return items.filter((i) => i.kind === "Замена").map((i) => ({ time: fmtDue(i.time), title: i.title, sub: i.sub, amount: 0, pay: null }));
-    if (!details) return [];
     if (detailKey === "extensions") {
       return ((journal?.ext ?? []) as any[]).map((e) => {
         const r: any = journal?.rentalMap?.get(e.rental_id);
@@ -252,6 +251,7 @@ export function ManagerDashboard({
         };
       });
     }
+    if (!details) return [];
     if (detailKey === "sales") return [...details.partSales, ...details.bikeSales.map((r) => ({ ...r, title: `Велосипед: ${r.title}` }))];
     return (details as any)[detailKey] ?? [];
   })();
