@@ -234,10 +234,24 @@ export function ManagerDashboard({
     enabled: !!detailKey && scopeIds.length > 0,
     queryFn: async () => { const { fromIso, toIso } = dayRange(day); return fetchShiftDetails(scopeIds, fromIso, toIso); },
   });
-  const detailRows: ShiftDetailRow[] = (() => {
+  type DetailRow = ShiftDetailRow & { ext?: any };
+  const detailRows: DetailRow[] = (() => {
     if (!detailKey) return [];
     if (detailKey === "swaps") return items.filter((i) => i.kind === "Замена").map((i) => ({ time: fmtDue(i.time), title: i.title, sub: i.sub, amount: 0, pay: null }));
     if (!details) return [];
+    if (detailKey === "extensions") {
+      return ((journal?.ext ?? []) as any[]).map((e) => {
+        const r: any = journal?.rentalMap?.get(e.rental_id);
+        return {
+          ext: e,
+          time: fmtDue(e.created_at),
+          title: r?.contract_number ? `Договор №${r.contract_number}` : "Договор —",
+          sub: [r?.customer?.full_name, r?.bike ? bikeLabel(r.bike) : "", `+${e.days} дн.`, extensionNote(r?.notes, e.created_at, e.days) ?? ""].filter(Boolean).join(" · "),
+          amount: Number(e.amount) || 0,
+          pay: e.payment_source, splits: e.payment_splits,
+        };
+      });
+    }
     if (detailKey === "sales") return [...details.partSales, ...details.bikeSales.map((r) => ({ ...r, title: `Велосипед: ${r.title}` }))];
     return (details as any)[detailKey] ?? [];
   })();
