@@ -226,7 +226,12 @@ export const extensionNote = (notes: string | null | undefined, createdAt: strin
   if (!notes) return null;
   const lines = String(notes).split("\n").filter((l) => l.includes("[Продление"));
   if (!lines.length) return null;
-  const strip = (l: string) => l.replace(/^\s*\[Продление[^,]*,\s*/, "").replace(/\]\s*$/, "").trim() || null;
+  const strip = (l: string) => {
+    let s = l.replace(/^\s*\[Продление\s*/, "");
+    const m = s.match(/^(\d{2}\.\d{2}\.\d{4},\s*\d{1,2}:\d{2})\s*[\],]?\s*/);
+    if (m) s = s.slice(m[0].length);
+    return s.replace(/\]\s*$/, "").trim() || null;
+  };
   if (createdAt) {
     const stamp = new Date(createdAt).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
     const byStamp = lines.find((l) => l.includes(stamp));
