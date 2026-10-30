@@ -11,7 +11,7 @@ import { computeShiftMulti, fetchShiftDetails, moscowDayStart, payLabel, type Sh
 import { toast } from "sonner";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
-  Package, Repeat, RotateCcw, Trash2, Wrench,
+  Package, Receipt, Repeat, RotateCcw, Trash2, Wrench,
 } from "lucide-react";
 
 const sb = supabase as any;
