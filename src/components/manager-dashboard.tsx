@@ -472,6 +472,25 @@ export function ManagerDashboard({
           </DialogContent>
         </Dialog>
       )}
+
+      {extOpen && (
+        <Dialog open onOpenChange={(o) => !o && setExtOpen(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Продление {extOpen.rental?.contract_number ? `· договор №${extOpen.rental.contract_number}` : ""}</DialogTitle></DialogHeader>
+            <div className="space-y-2 text-sm">
+              <Line k="Клиент" v={extOpen.rental?.customer?.full_name} />
+              <Line k="Велосипед" v={extOpen.rental?.bike ? bikeLabel(extOpen.rental.bike) : null} />
+              <Line k="Дней" v={extOpen.days} />
+              <Line k="Доплата" v={Number(extOpen.amount) > 0 ? fmtMoney(extOpen.amount) : "Без доплаты (бесплатные дни)"} />
+              <Line k="Оплата" v={Number(extOpen.amount) > 0 ? payLabel(extOpen.payment_source, extOpen.payment_splits) : null} />
+              <Line k="Кто продлил" v={journal?.profiles?.get(extOpen.created_by) as string | undefined} />
+              <Line k="Время" v={fmtDue(extOpen.created_at)} />
+              <Line k="Заметка" v={extensionNote(extOpen.rental?.notes, extOpen.created_at, extOpen.days)} />
+            </div>
+            <Button variant="outline" onClick={() => { const rid = extOpen.rental_id; setExtOpen(null); onOpenRental(rid); }}>Открыть договор</Button>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
