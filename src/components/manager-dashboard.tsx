@@ -234,9 +234,23 @@ export function ManagerDashboard({
     enabled: !!detailKey && scopeIds.length > 0,
     queryFn: async () => { const { fromIso, toIso } = dayRange(day); return fetchShiftDetails(scopeIds, fromIso, toIso); },
   });
-  const detailRows: ShiftDetailRow[] = (() => {
+  type DetailRow = ShiftDetailRow & { ext?: any };
+  const detailRows: DetailRow[] = (() => {
     if (!detailKey) return [];
     if (detailKey === "swaps") return items.filter((i) => i.kind === "Замена").map((i) => ({ time: fmtDue(i.time), title: i.title, sub: i.sub, amount: 0, pay: null }));
+    if (detailKey === "extensions") {
+      return ((journal?.ext ?? []) as any[]).map((e) => {
+        const r: any = journal?.rentalMap?.get(e.rental_id);
+        return {
+          ext: e,
+          time: fmtDue(e.created_at),
+          title: r?.contract_number ? `Договор №${r.contract_number}` : "Договор —",
+          sub: [r?.customer?.full_name, r?.bike ? bikeLabel(r.bike) : "", `+${e.days} дн.`, extensionNote(r?.notes, e.created_at, e.days) ?? ""].filter(Boolean).join(" · "),
+          amount: Number(e.amount) || 0,
+          pay: e.payment_source, splits: e.payment_splits,
+        };
+      });
+    }
     if (!details) return [];
     if (detailKey === "sales") return [...details.partSales, ...details.bikeSales.map((r) => ({ ...r, title: `Велосипед: ${r.title}` }))];
     return (details as any)[detailKey] ?? [];
@@ -408,10 +422,16 @@ export function ManagerDashboard({
       <Dialog open={!!detailKey} onOpenChange={(o) => !o && setDetailKey(null)}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{cards.find((c) => c.key === detailKey)?.label} · {dayTitle(day)}</DialogTitle></DialogHeader>
-          {detailKey !== "swaps" && detailsLoading ? <div className="text-sm text-muted-foreground">Загрузка…</div>
+          {detailKey !== "swaps" && detailKey !== "extensions" && detailsLoading ? <div className="text-sm text-muted-foreground">Загрузка…</div>
             : detailRows.length === 0 ? <div className="text-sm text-muted-foreground">Нет операций</div>
             : <div className="divide-y">{detailRows.map((r, i) => (
-              <div key={i} className="py-2 flex justify-between gap-3">
+              <button
+                key={i}
+                type="button"
+                disabled={!r.ext}
+                onClick={() => r.ext && setExtOpen({ ...r.ext, rental: journal?.rentalMap?.get(r.ext.rental_id) })}
+                className="w-full py-2 flex justify-between gap-3 text-left enabled:hover:bg-accent/50 rounded-sm"
+              >
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{r.title}</div>
                   {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
@@ -423,7 +443,7 @@ export function ManagerDashboard({
                     {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay, r.splits)}</div>}
                   </div>
                 )}
-              </div>))}</div>}
+              </button>))}</div>}
         </DialogContent>
       </Dialog>
 
