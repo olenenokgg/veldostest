@@ -262,7 +262,7 @@ export function ManagerDashboard({
     { key: "repairs", label: "Ремонты", value: s ? `${s.repairs.count} шт.` : "—", hint: s ? fmtMoney(s.repairs.amount) : "", icon: Wrench },
     { key: "sales", label: "Продажи", value: s ? `${s.partSales.count + s.bikeSales.count} шт.` : "—", hint: s ? fmtMoney(s.partSales.amount + s.bikeSales.amount) : "", icon: Package },
     { key: "swaps", label: "Замены велосипедов", value: stats ? `${stats.swaps} шт.` : "—", icon: Repeat },
-    { key: "returns", label: "Возвраты", value: s ? `${s.returns.count} шт.` : "—", hint: s && !busy ? (s.returns.amount ? `удержания ${fmtMoney(s.returns.amount)}` : "без удержаний") : undefined, icon: RotateCcw },
+    { key: "returns", label: "Возвраты", value: s ? `${s.returns.count} шт.` : "—", hint: s ? (s.returns.amount ? `удержания ${fmtMoney(s.returns.amount)}` : "без удержаний") : undefined, icon: RotateCcw },
   ];
 
   return (
