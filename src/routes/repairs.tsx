@@ -288,7 +288,7 @@ function RepairsPage() {
                     {r.status === "paid_out" && (isOwner || isManager || r.master_id === user?.id) && (
                       <Button size="sm" variant="outline" onClick={() => setDetails(r)}>Подробнее</Button>
                     )}
-                    {((isOwner || isManager) && r.status !== "paid_out") && (
+                    {(isOwner || isManager) && (
                       <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
                     )}
                     {isMaster && !isOwner && !isManager && r.master_id === user?.id && r.status === "in_progress" && (
