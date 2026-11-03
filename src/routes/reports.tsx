@@ -417,12 +417,12 @@ function ReportsPage() {
             net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
           })),
           charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).map((r) => ({
-            date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `Ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
+            date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
             amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0), source: null,
           })),
           deposits: [
             ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
-            ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: "Закрытие договора", sub: `Возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
+            ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: `Закрытие · дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
           ],
           sales: (salesRows as any[]).flatMap((s) => paymentParts(s.payment_source, s.payment_splits, rowRevenue(s)).map((part) => ({
             date: s.created_at, title: s.product?.name ?? "—",
