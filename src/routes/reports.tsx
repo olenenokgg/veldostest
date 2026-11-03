@@ -195,7 +195,7 @@ function ReportsPage() {
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Возвраты залога — по дате возврата, а не по дате создания договора
       const returnedQ = supabase.from("rentals")
-        .select("id,deposit,deposit_returned,returned_at,bike_id")
+        .select("id,deposit,deposit_returned,returned_at,bike_id,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
