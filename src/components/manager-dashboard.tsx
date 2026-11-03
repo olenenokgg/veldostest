@@ -437,7 +437,7 @@ export function ManagerDashboard({
                   {r.sub && <div className="text-xs text-muted-foreground">{r.sub}</div>}
                   {r.time && <div className="text-xs text-muted-foreground">{r.time}</div>}
                 </div>
-                {detailKey !== "returns" && detailKey !== "swaps" && (
+                {(detailKey !== "returns" ? detailKey !== "swaps" : r.amount > 0) && (
                   <div className="text-right shrink-0">
                     <div className="text-sm font-semibold">{fmtMoney(r.amount)}</div>
                     {r.pay && <div className="text-xs text-muted-foreground">{payLabel(r.pay, r.splits)}</div>}
