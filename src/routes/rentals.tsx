@@ -1216,13 +1216,13 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         start_date: startDate.toISOString(),
         end_date: endDate.toISOString(),
       };
-      if (bikeChanged) updatePayload.bike_id = currentBikeId;
+      if (bikeChanged) updatePayload.bike_id = targetBikeId;
       const { error } = await supabase.from("rentals").update(updatePayload).eq("id", rental.id);
       if (error) throw error;
       if (bikeChanged) {
         // Освобождаем старый велосипед и помечаем новый как арендованный
         await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
-        await supabase.from("bikes").update({ status: "rented" }).eq("id", currentBikeId);
+        await supabase.from("bikes").update({ status: "rented" }).eq("id", targetBikeId);
       }
       toast.success(bikeChanged ? "Велосипед в аренде заменён" : "Договор и приложения перегенерированы");
       onDone();
