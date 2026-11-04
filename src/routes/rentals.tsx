@@ -278,6 +278,17 @@ function RentalsPage() {
                         <TableCell className="text-xs">{fmtDateTime(r.end_date)}</TableCell>
                         <TableCell>{fmtMoney(r.amount_paid)}</TableCell>
                         <TableCell className="text-right space-x-1 whitespace-nowrap">
+                          <Button size="sm" variant="outline" disabled={!(Array.isArray(r.documents) && r.documents.length > 0)} title={Array.isArray(r.documents) && r.documents.length > 0 ? "Открыть договор для печати" : "Документы ещё не созданы"} onClick={async () => {
+                            const docs: any[] = Array.isArray(r.documents) ? r.documents : [];
+                            const win = window.open("", "_blank");
+                            const main = docs[0];
+                            const { data } = await supabase.storage.from("rental-docs").createSignedUrl(main.path, 60 * 60);
+                            if (data?.signedUrl) { if (win) win.location.href = data.signedUrl; else window.open(data.signedUrl, "_blank"); }
+                            else { win?.close(); toast.error("Не удалось открыть договор"); }
+                            if (docs.length > 1) setViewing(r);
+                          }}>
+                            <FileText className="h-4 w-4 mr-1" />Печать договора
+                          </Button>
                           <Button size="sm" onClick={() => { setIssuePay("cash"); setIssueSplits([]); setIssuing(r); }}>
                             <Check className="h-4 w-4 mr-1" />Выдать велосипед
                           </Button>
