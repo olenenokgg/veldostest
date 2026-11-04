@@ -1184,7 +1184,26 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
       }
-      const bikeChanged = isOwner && currentBikeId && currentBikeId !== rental.bike_id;
+      // Если модель/номер отредактированы вручную, а не через замену — пробуем перепривязать
+      // аренду к реальному велосипеду с такими данными на той же точке.
+      let targetBikeId = currentBikeId;
+      let bikeChanged = isOwner && targetBikeId && targetBikeId !== rental.bike_id;
+      if (!bikeChanged && targetBikeId) {
+        const { data: curBike } = await supabase.from("bikes").select("model,serial_number").eq("id", targetBikeId).maybeSingle();
+        const txtChanged =
+          (curBike?.model ?? "").trim() !== (model ?? "").trim() ||
+          (curBike?.serial_number ?? "").trim() !== (serialNumber ?? "").trim();
+        if (txtChanged && model.trim() && serialNumber.trim()) {
+          let mq = supabase.from("bikes").select("id").eq("model", model.trim()).eq("serial_number", serialNumber.trim());
+          const swapLoc = rental.bike?.location_id ?? locationId ?? null;
+          if (swapLoc) mq = mq.eq("location_id", swapLoc);
+          const { data: match } = await mq.maybeSingle();
+          if (match && match.id !== rental.bike_id) {
+            targetBikeId = match.id;
+            bikeChanged = true;
+          }
+        }
+      }
       const updatePayload: any = {
         documents: finalDocs as any,
         contract_number: contractNumber || null,
