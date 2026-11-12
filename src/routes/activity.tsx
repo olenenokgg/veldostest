@@ -51,6 +51,11 @@ const ENTITY_LABEL: Record<string, string> = {
   products: "Товар",
   customers: "Клиент",
   user_roles: "Роль",
+  expenses: "Расход",
+  product_sales: "Продажа товара",
+  rental_extensions: "Продление",
+  sale_bike_sales: "Продажа велосипеда",
+  sale_bikes: "Велосипед на продажу",
 };
 const ACTION_LABEL: Record<string, string> = {
   INSERT: "Создание",
@@ -59,7 +64,8 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 function ActivityPage() {
-  const { isOwner, loading } = useAuth();
+  const { isOwner: isOwnerRole, isBoss, loading } = useAuth();
+  const isOwner = isOwnerRole || isBoss;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
   const qc = useQueryClient();

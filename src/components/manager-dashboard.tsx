@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { fmtMoney } from "@/lib/format";
 import { computeShiftMulti, extensionNote, fetchShiftDetails, moscowDayStart, payLabel, type ShiftDetailRow } from "@/lib/shift-report";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
   Package, Receipt, Repeat, RotateCcw, Search, Trash2, Wrench,
@@ -57,6 +58,9 @@ export function ManagerDashboard({
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [journalQuery, setJournalQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<string>("all");
+  const { isOwner, isBoss } = useAuth();
+  const canEdit = isOwner || isBoss;
+  const [editOp, setEditOp] = useState<{ type: "sale" | "expense" | "ext"; row: any } | null>(null);
   const isToday = day === todayKey;
   const scopeKey = scopeIds.join(",");
   const primaryLoc = scopeIds.length === 1 ? scopeIds[0] : null;
@@ -112,7 +116,7 @@ export function ManagerDashboard({
           .in("bike.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("repairs").select("*, customer:customers(full_name,phone), bike:bikes(model,serial_number)")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("product_sales").select("id,created_at,quantity,total,payment_source,payment_splits,product:products!inner(name,location_id)")
+        sb.from("product_sales").select("id,created_at,quantity,unit_price,product_id,total,payment_source,payment_splits,product:products!inner(name,location_id)")
           .in("product.location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("bike_swaps").select("id,created_at,rental_id,from_bike_id,to_bike_id")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
@@ -162,6 +166,7 @@ export function ManagerDashboard({
       id: `s${s.id}`, time: s.created_at, kind: "Продажа", icon: Package,
       title: `Продажа: ${s.product?.name ?? "запчасть"} × ${s.quantity}`,
       sub: payLabel(s.payment_source, s.payment_splits), amount: Number(s.total) || 0,
+      onClick: canEdit ? () => setEditOp({ type: "sale", row: s }) : undefined,
     });
     for (const s of journal.swaps as any[]) {
       const r: any = journal.rentalMap.get(s.rental_id);
@@ -205,6 +210,7 @@ export function ManagerDashboard({
         title: e.note || e.category || "Расход",
         sub: e.created_by ? (journal.profiles.get(e.created_by) as string | undefined) ?? undefined : undefined,
         amount: Number(e.amount) || 0,
+        onClick: canEdit ? () => setEditOp({ type: "expense", row: e }) : undefined,
       });
     }
     for (const n of notesByDay.get(day) ?? []) out.push({
@@ -212,7 +218,7 @@ export function ManagerDashboard({
       onClick: () => setNoteDay(day),
     });
     return out.sort((a, b) => b.time.localeCompare(a.time));
-  }, [journal, notesByDay, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [journal, notesByDay, day, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const journalKinds = useMemo(() => Array.from(new Set(items.map((i) => i.kind))), [items]);
   const filteredItems = useMemo(() => {
@@ -541,6 +547,13 @@ export function ManagerDashboard({
         </Dialog>
       )}
 
+      {editOp && (
+        <EditOpDialog op={editOp} onClose={() => setEditOp(null)} onDone={() => {
+          setEditOp(null);
+          for (const k of ["mgr-journal", "mgr-day-stats", "rentals", "products", "shift"]) qc.invalidateQueries({ queryKey: [k] });
+        }} />
+      )}
+
       {extOpen && (
         <Dialog open onOpenChange={(o) => !o && setExtOpen(null)}>
           <DialogContent className="max-w-md">
@@ -555,7 +568,10 @@ export function ManagerDashboard({
               <Line k="Время" v={fmtDue(extOpen.created_at)} />
               <Line k="Заметка" v={extensionNote(extOpen.rental?.notes, extOpen.created_at, extOpen.days)} />
             </div>
-            <Button variant="outline" onClick={() => { const rid = extOpen.rental_id; setExtOpen(null); onOpenRental(rid); }}>Открыть договор</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => { const rid = extOpen.rental_id; setExtOpen(null); onOpenRental(rid); }}>Открыть договор</Button>
+              {canEdit && <Button variant="outline" onClick={() => { setEditOp({ type: "ext", row: extOpen }); setExtOpen(null); }}>Изменить / отменить</Button>}
+            </div>
           </DialogContent>
         </Dialog>
       )}
@@ -602,6 +618,88 @@ function NotesDialog({ dayKey, notes, locationId, canOpenDay, onOpenDay, onClose
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Например: клиент просил оставить велосипед" />
           <Button onClick={add} disabled={busy || !text.trim()} className="w-full">Добавить заметку</Button>
           <p className="text-xs text-muted-foreground">В этот день на главной появится напоминание.</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditOpDialog({ op, onClose, onDone }: { op: { type: "sale" | "expense" | "ext"; row: any }; onClose: () => void; onDone: () => void }) {
+  const r = op.row;
+  const [qty, setQty] = useState(String(r.quantity ?? 1));
+  const [price, setPrice] = useState(String(r.unit_price ?? (Number(r.total) / Math.max(1, Number(r.quantity))) ?? 0));
+  const [amount, setAmount] = useState(String(r.amount ?? 0));
+  const [note, setNote] = useState(r.note ?? "");
+  const [days, setDays] = useState(String(r.days ?? 1));
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<any>, msg: string) => {
+    setBusy(true);
+    try {
+      const res = await fn();
+      if (res?.error) throw res.error;
+      toast.success(msg); onDone();
+    } catch (e: any) { toast.error(e?.message ?? "Не удалось сохранить"); }
+    finally { setBusy(false); }
+  };
+  const shiftRentalEnd = async (deltaDays: number) => {
+    const { data: rent, error } = await sb.from("rentals").select("end_date").eq("id", r.rental_id).single();
+    if (error) return { error };
+    const end = new Date(new Date(rent.end_date).getTime() + deltaDays * 86400_000).toISOString();
+    return sb.from("rentals").update({ end_date: end }).eq("id", r.rental_id);
+  };
+  const save = () => {
+    if (op.type === "sale") {
+      const q = Math.max(1, Math.floor(Number(qty) || 0)); const p = Number(price) || 0;
+      const total = q * p;
+      const splits = Array.isArray(r.payment_splits) && r.payment_source === "mixed" && r.payment_splits.length ? r.payment_splits : null;
+      if (splits) {
+        const sum = splits.reduce((a: number, x: any) => a + Number(x.amount || 0), 0);
+        if (Math.round(sum) !== Math.round(total)) { toast.error("Оплата смешанная — сумма частей не совпадёт. Удалите продажу и оформите заново."); return; }
+      }
+      return run(() => sb.from("product_sales").update({ quantity: q, unit_price: p, total }).eq("id", r.id), "Продажа изменена, остаток пересчитан");
+    }
+    if (op.type === "expense")
+      return run(() => sb.from("expenses").update({ amount: Number(amount) || 0, note: note || null }).eq("id", r.id), "Расход изменён");
+    const d = Math.max(1, Math.floor(Number(days) || 0));
+    return run(async () => {
+      const u = await sb.from("rental_extensions").update({ days: d, amount: Number(amount) || 0 }).eq("id", r.id);
+      if (u.error) return u;
+      return shiftRentalEnd(d - Number(r.days));
+    }, "Продление изменено");
+  };
+  const del = () => {
+    if (!confirm("Отменить (удалить) эту операцию?")) return;
+    if (op.type === "sale") return run(() => sb.from("product_sales").delete().eq("id", r.id), "Продажа отменена, товар возвращён на склад");
+    if (op.type === "expense") return run(() => sb.from("expenses").delete().eq("id", r.id), "Расход удалён");
+    return run(async () => {
+      const x = await sb.from("rental_extensions").delete().eq("id", r.id);
+      if (x.error) return x;
+      return shiftRentalEnd(-Number(r.days));
+    }, "Продление отменено, дата возврата сдвинута назад");
+  };
+  const title = op.type === "sale" ? `Продажа: ${r.product?.name ?? ""}` : op.type === "expense" ? "Расход" : "Продление";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <div className="space-y-3 text-sm">
+          {op.type === "sale" && (<>
+            <label className="block">Количество<Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+            <label className="block">Цена за шт.<Input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <div className="text-muted-foreground">Итого: {fmtMoney((Number(qty) || 0) * (Number(price) || 0))}</div>
+          </>)}
+          {op.type === "expense" && (<>
+            <label className="block">Сумма<Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+            <label className="block">Комментарий<Input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          </>)}
+          {op.type === "ext" && (<>
+            <label className="block">Дней<Input type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} /></label>
+            <label className="block">Доплата<Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          </>)}
+        </div>
+        <div className="flex flex-wrap justify-between gap-2">
+          <Button variant="destructive" disabled={busy} onClick={del}><Trash2 className="h-4 w-4 mr-1" />Отменить операцию</Button>
+          <Button disabled={busy} onClick={save}>Сохранить</Button>
         </div>
       </DialogContent>
     </Dialog>
