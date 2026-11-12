@@ -627,7 +627,7 @@ function NotesDialog({ dayKey, notes, locationId, canOpenDay, onOpenDay, onClose
 function EditOpDialog({ op, onClose, onDone }: { op: { type: "sale" | "expense" | "ext"; row: any }; onClose: () => void; onDone: () => void }) {
   const r = op.row;
   const [qty, setQty] = useState(String(r.quantity ?? 1));
-  const [price, setPrice] = useState(String(r.unit_price ?? (Number(r.total) / Math.max(1, Number(r.quantity))) ?? 0));
+  const [price, setPrice] = useState(String(r.unit_price ?? (Number(r.total) / Math.max(1, Number(r.quantity)))));
   const [amount, setAmount] = useState(String(r.amount ?? 0));
   const [note, setNote] = useState(r.note ?? "");
   const [days, setDays] = useState(String(r.days ?? 1));
