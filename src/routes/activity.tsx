@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Undo2, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { fmtMoney } from "@/lib/format";
 import { useLocationCtx } from "@/lib/location-context";
 import {
   Table,
@@ -63,6 +65,7 @@ function ActivityPage() {
   const qc = useQueryClient();
   const [userFilter, setUserFilter] = useState<string>("all");
   const [entityFilter, setEntityFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [reverting, setReverting] = useState<string | null>(null);
   const [detailsLog, setDetailsLog] = useState<any | null>(null);
 
@@ -144,7 +147,12 @@ function ActivityPage() {
   const filtered = rows.filter(
     (l: any) =>
       (userFilter === "all" || l.user_id === userFilter) &&
-      (entityFilter === "all" || l.entity === entityFilter),
+      (entityFilter === "all" || l.entity === entityFilter) &&
+      (!search.trim() ||
+        [subjectLabel(l, lookups), describeLog(l, lookups), l.user_name ?? "", String(amountOf(l) ?? "")]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.trim().toLowerCase())),
   );
 
   return (
@@ -157,6 +165,12 @@ function ActivityPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
+        <Input
+          className="w-72"
+          placeholder="Поиск: клиент, договор, велосипед, сумма"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         <Select value={userFilter} onValueChange={setUserFilter}>
           <SelectTrigger className="w-64">
             <SelectValue placeholder="Пользователь" />
@@ -195,13 +209,14 @@ function ActivityPage() {
                 <TableHead>Действие</TableHead>
                 <TableHead>Запись</TableHead>
                 <TableHead>Что произошло</TableHead>
+                <TableHead className="text-right">Сумма</TableHead>
                 <TableHead className="text-right">Откат</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                     Записей нет
                   </TableCell>
                 </TableRow>
@@ -222,7 +237,7 @@ function ActivityPage() {
                     <Badge variant="outline">{ACTION_LABEL[l.action] ?? l.action}</Badge>
                   </TableCell>
                   <TableCell className="text-sm">
-                    <div className="font-medium">{ENTITY_LABEL[l.entity] ?? l.entity}</div>
+                    <Badge className={ENTITY_COLOR[l.entity] ?? ""} variant="secondary">{ENTITY_LABEL[l.entity] ?? l.entity}</Badge>
                     <div className="text-muted-foreground text-xs">{subjectLabel(l, lookups)}</div>
                   </TableCell>
                   <TableCell>
@@ -235,6 +250,9 @@ function ActivityPage() {
                     >
                       <Eye className="h-3.5 w-3.5 mr-1" /> Подробнее
                     </Button>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold whitespace-nowrap">
+                    {amountOf(l) != null ? fmtMoney(amountOf(l)) : "—"}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button
@@ -510,4 +528,24 @@ function LogDetails({ log }: { log: any }) {
       </TableBody>
     </Table>
   );
+}
+
+const ENTITY_COLOR: Record<string, string> = {
+  rentals: "bg-primary/15 text-primary",
+  repairs: "bg-accent text-accent-foreground",
+  products: "bg-secondary text-secondary-foreground",
+  bookings: "bg-muted text-foreground",
+};
+
+function amountOf(l: any): number | null {
+  const r = l.details?.new ?? l.details?.old ?? {};
+  if (l.entity === "repairs") {
+    if (r.total != null) return Number(r.total);
+    const t = Number(r.labor_cost ?? 0) + Number(r.parts_cost ?? 0) - Number(r.discount ?? 0);
+    return t || null;
+  }
+  for (const k of ["amount_paid", "total", "amount", "price"]) {
+    if (r[k] != null && r[k] !== "" && !isNaN(Number(r[k]))) return Number(r[k]);
+  }
+  return null;
 }
