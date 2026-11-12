@@ -151,6 +151,7 @@ export function ManagerDashboard({
       id: `p${r.id}`, time: r.created_at, kind: "Ремонт", icon: Wrench,
       title: `Ремонт ${r.repair_number ?? ""} ${r.customer?.full_name ?? ""}`.replace(/\s+/g, " ").trim(),
       sub: [r.bike ? bikeLabel(r.bike) : r.bike_label, r.description, r.master_note ? `Заметка: ${r.master_note}` : ""].filter(Boolean).join(" · "),
+      amount: Number(r.total_override ?? Math.max(0, (Number(r.parts_cost) + Number(r.labor_cost)) * (1 - Number(r.discount || 0) / 100))) || 0,
       onClick: () => setRepairOpen(r),
     });
     for (const s of journal.sales as any[]) out.push({
