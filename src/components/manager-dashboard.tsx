@@ -5,13 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fmtMoney } from "@/lib/format";
 import { computeShiftMulti, extensionNote, fetchShiftDetails, moscowDayStart, payLabel, type ShiftDetailRow } from "@/lib/shift-report";
 import { toast } from "sonner";
 import {
   AlarmClock, Bell, CalendarClock, CalendarDays, ClipboardCheck, KeyRound, ListChecks,
-  Package, Receipt, Repeat, RotateCcw, Trash2, Wrench,
+  Package, Receipt, Repeat, RotateCcw, Search, Trash2, Wrench,
 } from "lucide-react";
 
 const sb = supabase as any;
@@ -53,6 +55,8 @@ export function ManagerDashboard({
   const [repairOpen, setRepairOpen] = useState<any | null>(null);
   const [extOpen, setExtOpen] = useState<any | null>(null);
   const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [journalQuery, setJournalQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<string>("all");
   const isToday = day === todayKey;
   const scopeKey = scopeIds.join(",");
   const primaryLoc = scopeIds.length === 1 ? scopeIds[0] : null;
@@ -210,6 +214,15 @@ export function ManagerDashboard({
     return out.sort((a, b) => b.time.localeCompare(a.time));
   }, [journal, notesByDay, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const journalKinds = useMemo(() => Array.from(new Set(items.map((i) => i.kind))), [items]);
+  const filteredItems = useMemo(() => {
+    const q = journalQuery.trim().toLowerCase();
+    return items.filter((i) =>
+      (kindFilter === "all" || i.kind === kindFilter) &&
+      (!q || `${i.title} ${i.sub ?? ""} ${i.amount ? fmtMoney(i.amount) : ""}`.toLowerCase().includes(q)),
+    );
+  }, [items, journalQuery, kindFilter]);
+
   // ---- Возвраты
   const { data: active } = useQuery({
     queryKey: ["mgr-active", scopeKey],
@@ -332,29 +345,63 @@ export function ManagerDashboard({
               <span className="ml-1 text-sm font-normal text-muted-foreground">{journal ? `${items.length}` : ""}</span>
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
             {!journal ? <p className="text-sm text-muted-foreground">Загрузка…</p>
               : items.length === 0 ? <p className="text-sm text-muted-foreground">Действий пока нет.</p>
               : (
-                <div className="max-h-[640px] overflow-y-auto">
-                  {items.map((it) => (
-                    <button
-                      key={it.id}
-                      type="button"
-                      disabled={!it.onClick}
-                      onClick={it.onClick}
-                      className="flex w-full items-start gap-3 border-b py-2 text-left last:border-0 enabled:hover:bg-accent/50 rounded-sm px-1"
-                    >
-                      <span className="w-11 shrink-0 text-xs font-medium text-muted-foreground pt-0.5">{fmtTime(it.time)}</span>
-                      <it.icon className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium break-words">{it.title}</span>
-                        {it.sub && <span className="block text-xs text-muted-foreground break-words">{it.sub}</span>}
-                      </span>
-                      {!!it.amount && <span className="shrink-0 text-sm font-medium">{fmtMoney(it.amount)}</span>}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={journalQuery}
+                      onChange={(e) => setJournalQuery(e.target.value)}
+                      placeholder="Поиск: клиент, договор, велосипед, сумма…"
+                      className="pl-8 h-9"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["all", ...journalKinds].map((k) => (
+                      <Badge
+                        key={k}
+                        variant={kindFilter === k ? "default" : "outline"}
+                        className="cursor-pointer select-none"
+                        onClick={() => setKindFilter(k)}
+                      >
+                        {k === "all" ? "Все" : k}
+                      </Badge>
+                    ))}
+                  </div>
+                  {filteredItems.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Ничего не найдено.</p>
+                  ) : (
+                    <div className="max-h-[640px] overflow-y-auto">
+                      {filteredItems.map((it) => (
+                        <button
+                          key={it.id}
+                          type="button"
+                          disabled={!it.onClick}
+                          onClick={it.onClick}
+                          className="flex w-full items-start gap-3 border-b py-2 text-left last:border-0 enabled:hover:bg-accent/50 rounded-sm px-1"
+                        >
+                          <span className="w-11 shrink-0 text-xs font-medium text-muted-foreground pt-0.5">{fmtTime(it.time)}</span>
+                          <it.icon className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] font-normal">{it.kind}</Badge>
+                              <span className="text-sm font-medium break-words">{it.title}</span>
+                            </span>
+                            {it.sub && <span className="block text-xs text-muted-foreground break-words">{it.sub}</span>}
+                          </span>
+                          {!!it.amount && (
+                            <span className={`shrink-0 text-sm font-medium ${it.kind === "Расход" ? "text-destructive" : ""}`}>
+                              {it.kind === "Расход" ? "−" : ""}{fmtMoney(it.amount)}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
           </CardContent>
         </Card>
