@@ -58,8 +58,8 @@ export function ManagerDashboard({
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [journalQuery, setJournalQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<string>("all");
-  const { isOwner, isBoss } = useAuth();
-  const canEdit = isOwner || isBoss;
+  const { isOwner, isBoss, isManager } = useAuth();
+  const canEdit = isOwner || isBoss || isManager;
   const [editOp, setEditOp] = useState<{ type: "sale" | "expense" | "ext"; row: any } | null>(null);
   const isToday = day === todayKey;
   const scopeKey = scopeIds.join(",");

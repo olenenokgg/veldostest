@@ -64,8 +64,8 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 function ActivityPage() {
-  const { isOwner: isOwnerRole, isBoss, loading } = useAuth();
-  const isOwner = isOwnerRole || isBoss;
+  const { isOwner: isOwnerRole, isBoss, isManager, loading } = useAuth();
+  const isOwner = isOwnerRole || isBoss || isManager;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
   const qc = useQueryClient();

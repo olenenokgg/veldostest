@@ -51,7 +51,7 @@ const items = [
   { to: "/contract-templates", label: "Шаблоны договоров", icon: FileSignature, roles: ["owner"] },
 
   { to: "/team", label: "Сотрудники", icon: Shield, roles: ["owner"] },
-  { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner"] },
+  { to: "/activity", label: "Журнал действий", icon: Activity, roles: ["owner", "boss", "manager"] },
   { to: "/profile", label: "Профиль", icon: UserCircle, roles: ["owner", "manager"] },
 ] as const;
 
