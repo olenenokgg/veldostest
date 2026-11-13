@@ -456,7 +456,11 @@ function BikeForm({ bike, defaultLocationId, onDone }: { bike?: any; defaultLoca
         <div className="space-y-2"><Label>№ велосипеда</Label><Input value={serial} onChange={(e) => setSerial(e.target.value)} /></div>
         <div className="space-y-2"><Label>№ рамы</Label><Input value={frame} onChange={(e) => setFrame(e.target.value)} /></div>
         <div className="space-y-2"><Label>№ мотор-колеса</Label><Input value={motor} onChange={(e) => setMotor(e.target.value)} /></div>
-        <div className="space-y-2"><Label>Starline / IoT модуль</Label><Input value={iot} onChange={(e) => setIot(e.target.value)} /></div>
+        <div className="space-y-2">
+          <Label>Starline / IoT модуль</Label>
+          <Input value={iot} onChange={(e) => setIot(e.target.value)} placeholder="IMEI 869727075673671 · SIM 79991234567" />
+          <p className="text-xs text-muted-foreground">15 цифр IMEI из StarLine и номер SIM — по ним находите трекер в приложении.</p>
+        </div>
       </div>
       <div className="space-y-2">
         <Label>Статус</Label>
