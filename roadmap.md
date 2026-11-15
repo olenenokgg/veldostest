@@ -4,3 +4,11 @@
 - [x] Refresh current shift after operations and display query failures.
 - [x] Run calculation tests and verify available live data (6 tests; today's Люблино: 4500 revenue, 2000 deposit).
 - [ ] Verify authenticated report screen: requesting user's account unavailable for preview sign-in.
+
+# Managers: remove daily reports
+- [ ] Hide daily report screens from managers (nav + direct URL access).
+- [ ] Keep owner and boss CRM access unchanged.
+- [ ] Verify manager no longer sees the daily report entry and cannot open it by URL.
+
+# StarLine tracker live tracking
+- [ ] Needs App ID / Secret from StarLine developer portal + account login (blocked: credentials not yet provided).
