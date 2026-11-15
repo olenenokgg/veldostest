@@ -88,7 +88,7 @@ async function downloadPdf(title: string, d: ShiftData, cash: number, filename: 
 
 function ShiftReportPage() {
   const qc = useQueryClient();
-  const { isOwner, isManager } = useAuth();
+  const { isOwner } = useAuth();
   const { locationId, locations } = useLocationCtx();
   const loc = locations.find((l) => l.id === locationId);
   const [busy, setBusy] = useState(false);
@@ -156,7 +156,7 @@ function ShiftReportPage() {
     } finally { setBusy(false); }
   };
 
-  if (!isOwner && !isManager) return <div className="text-muted-foreground">Нет доступа</div>;
+  if (!isOwner) return <div className="text-muted-foreground">Нет доступа</div>;
   if (!locationId) return <div className="text-muted-foreground">Выберите пункт в шапке</div>;
 
   return (
