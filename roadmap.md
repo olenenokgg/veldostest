@@ -6,9 +6,9 @@
 - [ ] Verify authenticated report screen: requesting user's account unavailable for preview sign-in.
 
 # Managers: remove daily reports
-- [ ] Hide daily report screens from managers (nav + direct URL access).
-- [ ] Keep owner and boss CRM access unchanged.
-- [ ] Verify manager no longer sees the daily report entry and cannot open it by URL.
+- [x] Hide daily report screens from managers (nav + direct URL access).
+- [x] Keep owner and boss CRM access unchanged.
+- [x] Verify manager no longer sees the daily report entry and cannot open it by URL.
 
 # StarLine tracker live tracking
 - [ ] Needs App ID / Secret from StarLine developer portal + account login (blocked: credentials not yet provided).
