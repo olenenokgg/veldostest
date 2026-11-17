@@ -1287,6 +1287,30 @@ export type Database = {
           },
         ]
       }
+      starline_session: {
+        Row: {
+          id: number
+          slnet: string | null
+          updated_at: string
+          user_id: string | null
+          user_token: string | null
+        }
+        Insert: {
+          id?: number
+          slnet?: string | null
+          updated_at?: string
+          user_id?: string | null
+          user_token?: string | null
+        }
+        Update: {
+          id?: number
+          slnet?: string | null
+          updated_at?: string
+          user_id?: string | null
+          user_token?: string | null
+        }
+        Relationships: []
+      }
       user_locations: {
         Row: {
           created_at: string

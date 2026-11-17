@@ -32,14 +32,16 @@ function TrackingPage() {
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState("");
+  const [captcha, setCaptcha] = useState<{ sid: string; img: string }>();
+  const [captchaCode, setCaptchaCode] = useState("");
 
-  async function load() {
+  async function load(cap?: { captchaSid: string; captchaCode: string }) {
     setLoading(true); setError(undefined);
     try {
       let bq = (supabase.from("bikes") as any).select("id, model, serial_number, iot_module, status, location_id").is("deleted_at", null);
       if (loc?.locationId) bq = bq.eq("location_id", loc.locationId);
-      const [res, b] = await Promise.all([fetchDevices(), bq]);
-      setDevices(res.devices); setError(res.error); setBikes(b.data ?? []);
+      const [res, b] = await Promise.all([fetchDevices({ data: cap ?? {} }), bq]);
+      setDevices(res.devices); setError(res.error); setCaptcha(res.captcha); setCaptchaCode(""); setBikes(b.data ?? []);
     } catch (e: any) { setError(e?.message ?? "Ошибка"); }
     setLoading(false);
   }
@@ -60,9 +62,18 @@ function TrackingPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Трекеры StarLine</h1>
-        <Button onClick={load} disabled={loading} variant="outline"><RefreshCcw className="mr-2 h-4 w-4" />Обновить</Button>
+        <Button onClick={() => load()} disabled={loading} variant="outline"><RefreshCcw className="mr-2 h-4 w-4" />Обновить</Button>
       </div>
-      {error && <Card><CardContent className="pt-6 text-destructive">{error}</CardContent></Card>}
+      {error && <Card><CardContent className="pt-6 space-y-3">
+        <p className="text-destructive">{error}</p>
+        {captcha && (
+          <div className="flex flex-wrap items-center gap-2">
+            <img src={captcha.img} alt="Код с картинки" className="h-12 rounded border" />
+            <Input className="max-w-[160px]" placeholder="Код с картинки" value={captchaCode} onChange={(e) => setCaptchaCode(e.target.value)} />
+            <Button disabled={!captchaCode || loading} onClick={() => load({ captchaSid: captcha.sid, captchaCode })}>Войти</Button>
+          </div>
+        )}
+      </CardContent></Card>}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle className="text-base">Устройств: {devices.length}{unlinked ? ` · без привязки: ${unlinked}` : ""}</CardTitle>
