@@ -56,20 +56,20 @@ export const getStarlineDevices = createServerFn({ method: "POST" })
       });
       const setCookie = a.headers.get("set-cookie") ?? "";
       const slnet = /slnet=([^;]+)/.exec(setCookie)?.[1];
-      const uid = userId ?? ((await a.json().catch(() => null)) as any)?.user_id;
+      const uid = ((await a.json().catch(() => null)) as any)?.user_id ?? userId;
       if (!slnet || !uid) return { devices: [], error: "StarLine: ошибка авторизации" };
-      const d = await getJson(`https://developer.starline.ru/json/v3/user/${uid}/data`, { headers: { Cookie: `slnet=${slnet}` } });
-      const list: any[] = d.j?.user_data?.devices ?? [];
+      const d = await getJson(`https://developer.starline.ru/json/v2/user/${uid}/user_info`, { headers: { Cookie: `slnet=${slnet}` } });
+      const list: any[] = d.j?.devices ?? [];
       return {
         devices: list.map((x) => ({
           device_id: String(x.device_id ?? ""),
           alias: String(x.alias ?? ""),
           imei: x.imei ? String(x.imei) : null,
-          lat: x.position?.y ?? null,
-          lng: x.position?.x ?? null,
+          lat: x.position?.x ?? null,
+          lng: x.position?.y ?? null,
           ts: x.position?.ts ?? null,
           online: x.status != null ? x.status === 1 : null,
-          battery: x.common?.battery ?? x.common?.mayak_temp ?? null,
+          battery: typeof x.battery === "number" ? x.battery : null,
         })),
       };
     } catch (e) {
