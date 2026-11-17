@@ -27,8 +27,11 @@ const SLNET = "https://developer.starline.ru";
 
 async function fetchDevicesWith(slnet: string, uid: string) {
   const d = await getJson(`${SLNET}/json/v2/user/${uid}/user_info`, { headers: { Cookie: `slnet=${slnet}` } });
-  const list = d.j?.devices;
-  return Array.isArray(list) ? list : null;
+  if (Array.isArray(d.j?.devices)) return d.j.devices;
+  const v3 = await getJson(`${SLNET}/json/v3/user/${uid}/data`, { headers: { Cookie: `slnet=${slnet}` } });
+  if (Array.isArray(v3.j?.user_data?.devices)) return v3.j.user_data.devices;
+  console.error("starline devices", d.r.status, JSON.stringify(d.j)?.slice(0, 300), v3.r.status, JSON.stringify(v3.j)?.slice(0, 300));
+  return null;
 }
 
 async function slidToSlnet(userToken: string) {
@@ -96,7 +99,7 @@ export const getStarlineDevices = createServerFn({ method: "POST" })
         devices: list.map((x) => ({
           device_id: String(x.device_id ?? ""),
           alias: String(x.alias ?? ""),
-          imei: x.imei ? String(x.imei) : null,
+          imei: x.imei ? String(x.imei) : x.device_id ? String(x.device_id) : null,
           lat: x.position?.x ?? null,
           lng: x.position?.y ?? null,
           ts: x.position?.ts ?? null,
