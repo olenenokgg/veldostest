@@ -651,7 +651,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     queryKey: ["products-for-repair", pickedLocationId],
     queryFn: async () => {
       if (!pickedLocationId) return [];
-      const { data } = await supabase.from("products").select("id,name,sku,image_url,price,cost,stock,location_id").eq("location_id", pickedLocationId).order("name");
+      const { data } = await supabase.from("products").select("id,name,sku,image_url,price,cost,stock,location_id").is("deleted_at", null).eq("location_id", pickedLocationId).order("name");
       return data ?? [];
     },
   });
@@ -871,7 +871,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
     queryKey: ["products-for-repair-edit", locId],
     queryFn: async () => {
       if (!locId) return [];
-      const { data } = await supabase.from("products").select("id,name,sku,image_url,price,cost,stock,location_id").eq("location_id", locId).order("name");
+      const { data } = await supabase.from("products").select("id,name,sku,image_url,price,cost,stock,location_id").is("deleted_at", null).eq("location_id", locId).order("name");
       return data ?? [];
     },
   });

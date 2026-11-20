@@ -43,6 +43,7 @@ function ShopPage() {
     queryFn: async () => {
       let q = (supabase.from("products") as any)
         .select("*")
+        .is("deleted_at", null)
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
       if (locationId) q = q.eq("location_id", locationId);
@@ -171,11 +172,11 @@ function ShopPage() {
                         <EditProductButton product={p} canEditStock={canEditStock} onSaved={() => qc.invalidateQueries({ queryKey: ["products"] })} />
                       </>
                     )}
-                    {isOwner && (
+                    {(isOwner || isBoss) && (
                       <>
                         <Button size="icon" variant="ghost" onClick={async () => {
                           if (!confirm("Удалить товар?")) return;
-                          const { error } = await supabase.from("products").delete().eq("id", p.id);
+                          const { error } = await (supabase.from("products") as any).update({ deleted_at: new Date().toISOString() }).eq("id", p.id);
                           if (error) return toast.error(error.message);
                           qc.invalidateQueries({ queryKey: ["products"] });
                           toast.success("Удалено");

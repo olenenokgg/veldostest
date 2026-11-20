@@ -32,7 +32,7 @@ function ReceivingPage() {
   const { data: products } = useQuery({
     queryKey: ["products-receiving", locationId ?? cityId, cityLocationIds.join(",")],
     queryFn: async () => {
-      let q = (supabase.from("products") as any).select("*").order("name");
+      let q = (supabase.from("products") as any).select("*").is("deleted_at", null).order("name");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];

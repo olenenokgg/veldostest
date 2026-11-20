@@ -29,7 +29,7 @@ function CatalogPage() {
     queryKey: ["catalog-products", ids.join(",")],
     enabled: !!cityId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").in("location_id", ids).order("name");
+      const { data, error } = await supabase.from("products").select("*").is("deleted_at", null).in("location_id", ids).order("name");
       if (error) throw error; return data;
     },
   });

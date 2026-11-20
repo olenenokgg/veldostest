@@ -181,6 +181,7 @@ function Dashboard() {
       const { data } = await supabase
         .from("products")
         .select("id,name,sku,stock,location_id")
+        .is("deleted_at", null)
         .in("location_id", scopeIds)
         .lte("stock", 3)
         .order("stock")
