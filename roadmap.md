@@ -11,4 +11,5 @@
 - [x] Verify manager no longer sees the daily report entry and cannot open it by URL.
 
 # StarLine tracker live tracking
-- [ ] Needs App ID / Secret from StarLine developer portal + account login (blocked: credentials not yet provided).
+- [ ] Needs App ID / Secret from StarLine developer portal + account login (blocked: credentials not yet provided).- [ ] StarLine: список трекеров (ошибка получения устройств)
+- [ ] Склад: удаление товара для owner и boss

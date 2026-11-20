@@ -113,6 +113,13 @@
       "when": 1794944299002,
       "tag": "0015_starline_session",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795162610525,
+      "tag": "0016_products_soft_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+ALTER TABLE public.products ADD COLUMN deleted_at timestamptz;
+CREATE POLICY "boss update products" ON public.products FOR UPDATE TO authenticated USING (public.is_boss(auth.uid())) WITH CHECK (public.is_boss(auth.uid()));
