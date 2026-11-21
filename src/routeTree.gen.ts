@@ -28,6 +28,7 @@ import { Route as ReceivingRouteImport } from './routes/receiving'
 import { Route as RentalsRouteImport } from './routes/rentals'
 import { Route as RepairsRouteImport } from './routes/repairs'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as ShiftReportRouteImport } from './routes/shift-report'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as TeamRouteImport } from './routes/team'
@@ -131,6 +132,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScheduleRoute = ScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShiftReportRoute = ShiftReportRouteImport.update({
   id: '/shift-report',
   path: '/shift-report',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/reports': typeof ReportsRoute
+  '/schedule': typeof ScheduleRoute
   '/shift-report': typeof ShiftReportRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/reports': typeof ReportsRoute
+  '/schedule': typeof ScheduleRoute
   '/shift-report': typeof ShiftReportRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/rentals': typeof RentalsRoute
   '/repairs': typeof RepairsRoute
   '/reports': typeof ReportsRoute
+  '/schedule': typeof ScheduleRoute
   '/shift-report': typeof ShiftReportRoute
   '/shop': typeof ShopRoute
   '/team': typeof TeamRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/rentals'
     | '/repairs'
     | '/reports'
+    | '/schedule'
     | '/shift-report'
     | '/shop'
     | '/team'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/rentals'
     | '/repairs'
     | '/reports'
+    | '/schedule'
     | '/shift-report'
     | '/shop'
     | '/team'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/rentals'
     | '/repairs'
     | '/reports'
+    | '/schedule'
     | '/shift-report'
     | '/shop'
     | '/team'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   RentalsRoute: typeof RentalsRoute
   RepairsRoute: typeof RepairsRoute
   ReportsRoute: typeof ReportsRoute
+  ScheduleRoute: typeof ScheduleRoute
   ShiftReportRoute: typeof ShiftReportRoute
   ShopRoute: typeof ShopRoute
   TeamRoute: typeof TeamRoute
@@ -504,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/schedule': {
+      id: '/schedule'
+      path: '/schedule'
+      fullPath: '/schedule'
+      preLoaderRoute: typeof ScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shift-report': {
       id: '/shift-report'
       path: '/shift-report'
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   RentalsRoute: RentalsRoute,
   RepairsRoute: RepairsRoute,
   ReportsRoute: ReportsRoute,
+  ScheduleRoute: ScheduleRoute,
   ShiftReportRoute: ShiftReportRoute,
   ShopRoute: ShopRoute,
   TeamRoute: TeamRoute,

@@ -1,8 +1,8 @@
 # Employee work schedule
-- [ ] Add a saved work schedule visible to staff of the selected location.
-- [ ] Add shift creation/editing/deletion for owner, boss CRM and managers of the location.
-- [ ] Remove Trackers from navigation without deleting tracker data.
-- [ ] Verify schedule access, saving and display.
+- [x] Add a saved work schedule visible to staff of the selected location.
+- [x] Add shift creation/editing/deletion for owner, boss CRM and managers of the location.
+- [x] Remove Trackers from navigation without deleting tracker data.
+- [x] Verify manager create/edit/delete and persistence, master read-only access and location restriction, desktop/mobile display; six tests pass.
 
 # Shift report correction
 - [x] Include issued rentals on their issuance date, not draft creation date.

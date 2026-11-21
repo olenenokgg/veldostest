@@ -23,6 +23,7 @@ import {
   Wallet,
   FileSignature,
   ClipboardCheck,
+  CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +40,7 @@ const items = [
 
   { to: "/rentals", label: "Аренды", icon: KeyRound, roles: ["owner", "manager"] },
   { to: "/bikes", label: "Велосипеды", icon: Bike, roles: ["owner", "manager"] },
-  { to: "/tracking", label: "Трекеры", icon: MapPin, roles: ["owner", "boss", "manager"] },
+  { to: "/schedule", label: "График работы", icon: CalendarDays, roles: ["owner", "boss", "manager", "repair_master"] },
   { to: "/batteries", label: "Аккумуляторы", icon: BatteryCharging, roles: ["owner", "manager"] },
   { to: "/shop", label: "Склад", icon: Package, roles: ["owner", "manager", "repair_master"] },
   { to: "/receiving", label: "Приёмка", icon: PackagePlus, roles: ["owner", "manager"] },
@@ -166,6 +167,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
     !roles.includes("manager") &&
     roles.includes("repair_master") &&
     loc.pathname !== "/repairs" &&
+    loc.pathname !== "/schedule" &&
     loc.pathname !== "/shop"
   ) {
     return <RedirectOnce to="/repairs" />;

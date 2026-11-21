@@ -1,4 +1,5 @@
 # Architecture rules
+- Employee schedules use location-scoped RLS and a minimal staff roster RPC; membership checks reuse that RPC so managers need no access to other employees' role assignments.
 - Warehouse display uses `alphabeticalProducts` with Russian natural collation rather than stored manual positions so cached and newly created products share the same order.
 - Rental bike replacements use `rentalBikeFields` for both editor values and regenerated documents so no characteristics leak from the previous bike.
 - Shift totals and cash balance share `src/lib/shift-report.ts` across the daily page and automatic archive so their accounting stays consistent.
