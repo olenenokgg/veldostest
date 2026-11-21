@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { rentalBikeFields } from "@/lib/rental-bike";
 import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
@@ -25,7 +26,17 @@ import { useLocationCtx } from "@/lib/location-context";
 import { HistoryDialog } from "./customers";
 // PDF helpers loaded lazily to avoid SSR issues
 
-export const Route = createFileRoute("/rentals")({ component: () => <AppShell><RentalsPage /></AppShell> });
+export const Route = createFileRoute("/rentals")({
+  head: () => ({ meta: [
+    { title: "Аренды — Veldos" },
+    { name: "description", content: "Договоры, выдача и возврат велосипедов Veldos." },
+    { property: "og:title", content: "Аренды — Veldos" },
+    { property: "og:description", content: "Договоры, выдача и возврат велосипедов Veldos." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><RentalsPage /></AppShell>,
+});
 
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
@@ -1008,14 +1019,14 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     enabled: isOwner,
     queryKey: ["bikes-swap", locationId ?? cityId, rental.bike_id],
     queryFn: async () => {
-      let q = supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("status", "available");
+      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,status,location_id").eq("status", "available");
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       const { data: avail } = await q;
       const list = [...(avail ?? [])];
       // добавим текущий велосипед аренды, чтобы его можно было увидеть выбранным
       if (rental.bike_id && !list.some((b: any) => b.id === rental.bike_id)) {
-        const { data: cur } = await supabase.from("bikes").select("id,model,serial_number,status,location_id").eq("id", rental.bike_id).maybeSingle();
+        const { data: cur } = await supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,status,location_id").eq("id", rental.bike_id).maybeSingle();
         if (cur) list.push(cur);
       }
       return list.slice().sort((a: any, b: any) => {
@@ -1030,25 +1041,19 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     if (!newBikeId || newBikeId === currentBikeId) return;
     const b = (swapBikes ?? []).find((x: any) => x.id === newBikeId);
     if (!b) return;
+    const mod = await import("@/lib/contract-pdf");
+    const full = rentalBikeFields(b);
     setCurrentBikeId(newBikeId);
-    // Подставляем данные нового велосипеда: модель, серийный, № рамы и мотора, цвет.
-    const { data: full } = await supabase
-      .from("bikes")
-      .select("model,serial_number,frame_number,motor_number,color,estimated_value")
-      .eq("id", newBikeId)
-      .maybeSingle();
-    if (full) {
-      setModel(full.model ?? "");
-      setSerialNumber(full.serial_number ?? "");
-      setFrameNumber(full.frame_number ?? "");
-      setMotorNumber(full.motor_number ?? "");
-      if (full.color) setColor(full.color);
-      if (full.estimated_value != null) setEstimatedValue(String(full.estimated_value));
-      const mod = await import("@/lib/contract-pdf");
+    setModel(full.model);
+    setSerialNumber(full.serial_number);
+    setFrameNumber(full.frame_number);
+    setMotorNumber(full.motor_number);
+    setColor(full.color);
+    setEstimatedValue(String(full.estimated_value));
+    setBatteryCount(String(full.battery_count));
       const brand = mod.detectBikeBrand(full.model);
       setBikeBrand(brand);
       setPricingOv(mod.defaultPricingForBrand(brand).map((p) => ({ label: p.label, price: String(p.price) })));
-    }
   };
 
   useEffect(() => {
@@ -1111,6 +1116,23 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
     setBusy(true);
     try {
       const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
+      let targetBikeId = currentBikeId;
+      let bikeChanged = isOwner && targetBikeId !== rental.bike_id;
+      let replacementFields: ReturnType<typeof rentalBikeFields> | undefined;
+      // Resolve manually entered model/number before generating documents, not afterwards.
+      if (!bikeChanged && targetBikeId && model.trim() && serialNumber.trim()) {
+        let mq = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count")
+          .eq("model", model.trim()).eq("serial_number", serialNumber.trim());
+        const swapLoc = rental.bike?.location_id ?? locationId;
+        if (swapLoc) mq = mq.eq("location_id", swapLoc);
+        const { data: match, error: matchError } = await mq.maybeSingle();
+        if (matchError) throw matchError;
+        if (match && match.id !== rental.bike_id) {
+          targetBikeId = match.id;
+          bikeChanged = true;
+          replacementFields = rentalBikeFields(match);
+        }
+      }
       const startDate = new Date(date);
       const endDate = returnAt ? new Date(returnAt) : new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
       const effectivePeriodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
@@ -1135,6 +1157,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
           color, estimated_value: Number(estimatedValue) || 0,
           battery_count: Number(batteryCount) || 0,
+          ...replacementFields,
           battery_type: batteryType || "60V21Ah",
           battery_numbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
         },
@@ -1152,7 +1175,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         introHandover,
         extraContract,
         extraHandover,
-        bikeBatteryCount: Number(batteryCount) || 0,
+        bikeBatteryCount: replacementFields?.battery_count ?? (Number(batteryCount) || 0),
         bikeBatteryType: batteryType || "60V21Ah",
         bikeBatteryNumbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
       };
@@ -1194,26 +1217,6 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
           additional_phone: normalizePhone(additionalPhone),
           additional_phone_owner: additionalPhoneOwner.trim() || null,
         }).eq("id", rental.customer_id);
-      }
-      // Если модель/номер отредактированы вручную, а не через замену — пробуем перепривязать
-      // аренду к реальному велосипеду с такими данными на той же точке.
-      let targetBikeId = currentBikeId;
-      let bikeChanged = isOwner && targetBikeId && targetBikeId !== rental.bike_id;
-      if (!bikeChanged && targetBikeId) {
-        const { data: curBike } = await supabase.from("bikes").select("model,serial_number").eq("id", targetBikeId).maybeSingle();
-        const txtChanged =
-          (curBike?.model ?? "").trim() !== (model ?? "").trim() ||
-          (curBike?.serial_number ?? "").trim() !== (serialNumber ?? "").trim();
-        if (txtChanged && model.trim() && serialNumber.trim()) {
-          let mq = supabase.from("bikes").select("id").eq("model", model.trim()).eq("serial_number", serialNumber.trim());
-          const swapLoc = rental.bike?.location_id ?? locationId ?? null;
-          if (swapLoc) mq = mq.eq("location_id", swapLoc);
-          const { data: match } = await mq.maybeSingle();
-          if (match && match.id !== rental.bike_id) {
-            targetBikeId = match.id;
-            bikeChanged = true;
-          }
-        }
       }
       const updatePayload: any = {
         documents: finalDocs as any,
@@ -1324,7 +1327,6 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                         ))}
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground mt-1">Модель и № велосипеда подставятся автоматически. № рамы и мотора не меняются — при необходимости отредактируйте вручную.</p>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
