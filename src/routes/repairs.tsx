@@ -60,14 +60,17 @@ function RepairsPage() {
   const [details, setDetails] = useState<any | null>(null);
 
   const { data: repairs } = useQuery({
-    queryKey: ["repairs", isMaster ? "master-all" : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
+    queryKey: ["repairs", isMaster ? `master-${locations.map((l) => l.id).join(",")}` : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
     queryFn: async () => {
       let q = supabase
         .from("repairs" as any)
         .select("*, bike:bikes(model,serial_number,frame_number,motor_number,location_id), customer:customers(full_name,phone)")
         .order("created_at", { ascending: false });
 
-      if (!isMaster) {
+      if (isMaster) {
+        const ids = locations.map((l) => l.id);
+        if (ids.length > 0) q = q.or(`location_id.is.null,location_id.in.(${ids.join(",")})`);
+      } else {
         if (locationId) q = q.eq("location_id", locationId);
         else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
         else return [];

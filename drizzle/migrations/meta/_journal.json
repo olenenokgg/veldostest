@@ -120,6 +120,13 @@
       "when": 1795162610525,
       "tag": "0016_products_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795295007129,
+      "tag": "0017_master_repairs_location_scope",
+      "breakpoints": true
     }
   ]
 }
