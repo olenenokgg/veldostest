@@ -1,4 +1,5 @@
 # Architecture rules
+- Warehouse display uses `alphabeticalProducts` with Russian natural collation rather than stored manual positions so cached and newly created products share the same order.
 - Rental bike replacements use `rentalBikeFields` for both editor values and regenerated documents so no characteristics leak from the previous bike.
 - Shift totals and cash balance share `src/lib/shift-report.ts` across the daily page and automatic archive so their accounting stays consistent.
 - Rental deposits are separate cash liabilities, never sales revenue; legacy archive data may lack deposit totals and must remain readable.

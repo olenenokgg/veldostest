@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { alphabeticalProducts } from "@/lib/product-order";
 import { paymentFields, splitError, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,14 +16,24 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney } from "@/lib/format";
-import { Plus, ShoppingCart, Trash2, Pencil, Search, X, ArrowUp, ArrowDown, AlertTriangle } from "lucide-react";
+import { Plus, ShoppingCart, Trash2, Pencil, Search, X, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ImageUpload } from "@/components/image-upload";
 import { MultiImageUpload } from "@/components/multi-image-upload";
 import { useLocationCtx } from "@/lib/location-context";
 
-export const Route = createFileRoute("/shop")({ component: () => <AppShell><ShopPage /></AppShell> });
+export const Route = createFileRoute("/shop")({
+  head: () => ({ meta: [
+    { title: "Склад запчастей — Veldos" },
+    { name: "description", content: "Запчасти, продажи и остатки склада Veldos по пунктам." },
+    { property: "og:title", content: "Склад запчастей — Veldos" },
+    { property: "og:description", content: "Запчасти, продажи и остатки склада Veldos по пунктам." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><ShopPage /></AppShell>,
+});
 
 function ShopPage() {
   const qc = useQueryClient();
@@ -40,11 +51,11 @@ function ShopPage() {
 
   const { data: products } = useQuery({
     queryKey: ["products", locationId ?? cityId, cityLocationIds.join(",")],
+    select: (rows: any[]) => alphabeticalProducts(rows),
     queryFn: async () => {
       let q = (supabase.from("products") as any)
         .select("*")
         .is("deleted_at", null)
-        .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
@@ -53,24 +64,6 @@ function ShopPage() {
       if (error) throw error; return data;
     },
   });
-
-  const move = async (idx: number, dir: -1 | 1) => {
-    const list = (products ?? []).slice();
-    const j = idx + dir;
-    if (j < 0 || j >= list.length) return;
-    const a = list[idx], b = list[j];
-    const aOrder = a.sort_order ?? idx;
-    const bOrder = b.sort_order ?? j;
-    // Ensure distinct values if both are zero/equal
-    const newA = bOrder === aOrder ? j : bOrder;
-    const newB = bOrder === aOrder ? idx : aOrder;
-    const { error } = await (supabase.from("products") as any).upsert([
-      { id: a.id, sort_order: newA },
-      { id: b.id, sort_order: newB },
-    ]);
-    if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["products"] });
-  };
 
   return (
     <div className="space-y-6">
@@ -106,13 +99,12 @@ function ShopPage() {
         <CardContent className="p-0">
           <Table>
             <TableHeader><TableRow>
-              {canAddProduct && !search.trim() && <TableHead className="w-10"></TableHead>}
               <TableHead>Товар</TableHead><TableHead>Артикул</TableHead>
               {isOwner && <TableHead>Себест.</TableHead>}
               <TableHead>Цена</TableHead><TableHead>Остаток</TableHead><TableHead></TableHead>
             </TableRow></TableHeader>
             <TableBody>
-              {(products ?? []).map((p: any, idx: number) => {
+              {(products ?? []).map((p: any) => {
                 if (search.trim()) {
                   const s = search.trim().toLowerCase();
                   if (!((p.name ?? "").toLowerCase().includes(s) || (p.sku ?? "").toLowerCase().includes(s))) return null;
@@ -125,18 +117,6 @@ function ShopPage() {
                   : lowStock ? "bg-orange-50 dark:bg-orange-950/30" : "";
                 return (
                 <TableRow key={p.id} className={rowCls}>
-                  {canAddProduct && !search.trim() && (
-                    <TableCell className="p-1">
-                      <div className="flex flex-col">
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === 0} onClick={() => move(idx, -1)} title="Выше">
-                          <ArrowUp className="h-3 w-3" />
-                        </Button>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={idx === (products ?? []).length - 1} onClick={() => move(idx, 1)} title="Ниже">
-                          <ArrowDown className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  )}
                   <TableCell className="font-medium">
                     <div className="flex items-center gap-3">
                       {p.image_url ? (
