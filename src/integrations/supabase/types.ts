@@ -511,6 +511,57 @@ export type Database = {
           },
         ]
       }
+      employee_shifts: {
+        Row: {
+          created_at: string
+          created_by: string
+          employee_id: string
+          end_time: string
+          id: string
+          location_id: string
+          note: string
+          shift_date: string
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          employee_id: string
+          end_time: string
+          id?: string
+          location_id: string
+          note?: string
+          shift_date: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          employee_id?: string
+          end_time?: string
+          id?: string
+          location_id?: string
+          note?: string
+          shift_date?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_shifts_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_shifts_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
@@ -1402,6 +1453,14 @@ export type Database = {
         Returns: {
           full_name: string
           id: string
+        }[]
+      }
+      get_schedule_staff: {
+        Args: { _location_id: string }
+        Returns: {
+          full_name: string
+          id: string
+          role_label: string
         }[]
       }
       get_unassigned_repairs: {

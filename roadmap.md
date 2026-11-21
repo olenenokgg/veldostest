@@ -1,3 +1,9 @@
+# Employee work schedule
+- [ ] Add a saved work schedule visible to staff of the selected location.
+- [ ] Add shift creation/editing/deletion for owner, boss CRM and managers of the location.
+- [ ] Remove Trackers from navigation without deleting tracker data.
+- [ ] Verify schedule access, saving and display.
+
 # Shift report correction
 - [x] Include issued rentals on their issuance date, not draft creation date.
 - [x] Show cash deposits received and returned separately from revenue and include them in cash balance.

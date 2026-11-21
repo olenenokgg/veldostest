@@ -127,6 +127,20 @@
       "when": 1795295007129,
       "tag": "0017_master_repairs_location_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795295409142,
+      "tag": "0018_employee_work_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795295446712,
+      "tag": "0019_managers_edit_employee_schedule",
+      "breakpoints": true
     }
   ]
 }
