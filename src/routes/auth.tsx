@@ -34,9 +34,12 @@ function AuthPage() {
       const action = mode === "signup" ? "auth.signup" : "auth.login";
       try {
         await checkLimit({ data: { action, identifier: email.toLowerCase() } });
-      } catch {
-        toast.error("Слишком много попыток. Попробуйте позже.");
-        return;
+      } catch (err) {
+        // Block only on a real 429; network/server hiccups must not lock users out.
+        if (err instanceof Response && err.status === 429) {
+          toast.error("Слишком много попыток. Попробуйте позже.");
+          return;
+        }
       }
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({

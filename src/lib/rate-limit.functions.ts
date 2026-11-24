@@ -14,7 +14,7 @@ type Action =
   | "contact";
 
 const LIMITS: Record<Action, { max: number; windowSeconds: number }> = {
-  "auth.login":   { max: 8,  windowSeconds: 15 * 60 },  // 8 per 15 min
+  "auth.login":   { max: 30, windowSeconds: 10 * 60 },  // 30 per 10 min
   "auth.signup":  { max: 3,  windowSeconds: 60 * 60 },  // 3 per hour
   "auth.reset":   { max: 5,  windowSeconds: 60 * 60 },  // 5 per hour
   "upload.docs":  { max: 30, windowSeconds: 60 * 60 },  // 30 per hour
