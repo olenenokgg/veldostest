@@ -239,7 +239,7 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
           .order("start_date", { ascending: false }),
         supabase
           .from("repairs")
-          .select("id,created_at,completed_at,description,status,parts_cost,labor_cost,master_id")
+          .select("id,created_at,completed_at,description,status,parts_cost,labor_cost,master_id,repair_parts(qty,unit_cost)")
           .eq("bike_id", bike.id)
           .order("created_at", { ascending: false }),
       ]);
@@ -251,7 +251,14 @@ function ProfitDialog({ bike, onClose }: { bike: any; onClose: () => void }) {
         const { data: profs } = await supabase.from("profiles").select("id,full_name").in("id", masterIds);
         (profs ?? []).forEach((p: any) => { masterMap[p.id] = p.full_name; });
       }
-      const repairsWithMaster = repairs.map((r: any) => ({ ...r, master_name: r.master_id ? masterMap[r.master_id] ?? "—" : "—" }));
+      // Для своего парка запчасти считаются по закупочной цене, а не по цене продажи.
+      const repairsWithMaster = repairs.map((r: any) => {
+        const parts = (r.repair_parts ?? []) as any[];
+        const partsPurchase = parts.length
+          ? parts.reduce((s: number, p: any) => s + Number(p.qty || 0) * Number(p.unit_cost || 0), 0)
+          : Number(r.parts_cost || 0);
+        return { ...r, parts_cost: partsPurchase, master_name: r.master_id ? masterMap[r.master_id] ?? "—" : "—" };
+      });
       const rentalsTotal = rentals.reduce((s: number, r: any) => s + Number(r.amount_paid || 0) + Number(r.damage_charge || 0), 0);
       const repairsTotal = repairsWithMaster
         .filter((r: any) => r.status === "completed" || r.status === "paid_out")
