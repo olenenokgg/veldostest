@@ -88,7 +88,7 @@ async function downloadPdf(title: string, d: ShiftData, cash: number, filename: 
 
 function ShiftReportPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
+  const { isOwner, isManager } = useAuth();
   const { locationId, locations } = useLocationCtx();
   const loc = locations.find((l) => l.id === locationId);
   const [busy, setBusy] = useState(false);
@@ -112,7 +112,7 @@ function ShiftReportPage() {
 
   const { data: history } = useQuery({
     queryKey: ["shift-reports", locationId],
-    enabled: !!locationId,
+    enabled: !!locationId && isOwner,
     queryFn: async () => {
       const { data, error } = await sb.from("shift_reports").select("*").eq("location_id", locationId)
         .order("created_at", { ascending: false }).limit(60);
@@ -156,7 +156,7 @@ function ShiftReportPage() {
     } finally { setBusy(false); }
   };
 
-  if (!isOwner) return <div className="text-muted-foreground">Нет доступа</div>;
+  if (!isOwner && !isManager) return <div className="text-muted-foreground">Нет доступа</div>;
   if (!locationId) return <div className="text-muted-foreground">Выберите пункт в шапке</div>;
 
   return (
@@ -187,7 +187,7 @@ function ShiftReportPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      {isOwner && <Card>
         <CardHeader><CardTitle>Закрытые смены</CardTitle></CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -220,7 +220,7 @@ function ShiftReportPage() {
             </TableBody>
           </Table>
         </CardContent>
-      </Card>
+      </Card>}
 
       <CashDialog open={cashOpen} onClose={() => setCashOpen(false)} locationId={locationId} balance={data?.cash ?? 0} moves={moves ?? []} isOwner={isOwner} onDone={refresh} />
     </div>
