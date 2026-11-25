@@ -1067,6 +1067,7 @@ export type Database = {
           master_id: string | null
           master_locked: boolean
           master_note: string | null
+          paid_out_at: string | null
           parts_cost: number
           parts_qty: number
           payment_source: string | null
@@ -1091,6 +1092,7 @@ export type Database = {
           master_id?: string | null
           master_locked?: boolean
           master_note?: string | null
+          paid_out_at?: string | null
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null
@@ -1115,6 +1117,7 @@ export type Database = {
           master_id?: string | null
           master_locked?: boolean
           master_note?: string | null
+          paid_out_at?: string | null
           parts_cost?: number
           parts_qty?: number
           payment_source?: string | null

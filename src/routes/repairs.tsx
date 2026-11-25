@@ -205,7 +205,7 @@ function RepairsPage() {
           <Table>
             <TableHeader><TableRow>
               <TableHead>№</TableHead>
-              <TableHead>Дата</TableHead>
+              <TableHead>Даты</TableHead>
               <TableHead>Велосипед / клиент</TableHead>
               <TableHead>Телефон</TableHead>
               <TableHead>Описание</TableHead>
@@ -249,7 +249,11 @@ function RepairsPage() {
                 return (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{fmtDate(r.created_at)}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                    <div>Приём: {fmtDate(r.created_at)}</div>
+                    {r.completed_at && <div>Готов: {fmtDate(r.completed_at)}</div>}
+                    {r.paid_out_at && <div>Выдан: {fmtDate(r.paid_out_at)}</div>}
+                  </TableCell>
                   <TableCell>
                     <div className="font-medium">
                       {r.bike?.model ?? r.bike_label ?? "Внешний"}
@@ -377,13 +381,18 @@ function RepairDetailsDialog({ repair, masterName, onClose }: { repair: any; mas
         <div className="space-y-4 text-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <div className="text-xs text-muted-foreground">Дата</div>
+              <div className="text-xs text-muted-foreground">Принят в ремонт</div>
               <div>{fmtDate(repair.created_at)}</div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">Завершён</div>
+              <div className="text-xs text-muted-foreground">Ремонт завершён</div>
               <div>{repair.completed_at ? fmtDate(repair.completed_at) : "—"}</div>
             </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Оплачен и выдан клиенту</div>
+              <div>{repair.paid_out_at ? fmtDate(repair.paid_out_at) : "—"}</div>
+            </div>
+            <div />
             <div>
               <div className="text-xs text-muted-foreground">Велосипед</div>
               <div>{repair.bike?.model ?? repair.bike_label ?? "Внешний"}{repair.bike?.serial_number ? ` · №${repair.bike.serial_number}` : ""}</div>
