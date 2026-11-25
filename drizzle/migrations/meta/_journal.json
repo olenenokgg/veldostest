@@ -162,6 +162,13 @@
       "when": 1795646663227,
       "tag": "0022_shift_reports_owner_only_read",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795646926913,
+      "tag": "0023_employee_shift_absent",
+      "breakpoints": true
     }
   ]
 }

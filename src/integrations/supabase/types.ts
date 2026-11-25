@@ -513,6 +513,7 @@ export type Database = {
       }
       employee_shifts: {
         Row: {
+          absent: boolean
           created_at: string
           created_by: string
           employee_id: string
@@ -524,6 +525,7 @@ export type Database = {
           start_time: string
         }
         Insert: {
+          absent?: boolean
           created_at?: string
           created_by?: string
           employee_id: string
@@ -535,6 +537,7 @@ export type Database = {
           start_time: string
         }
         Update: {
+          absent?: boolean
           created_at?: string
           created_by?: string
           employee_id?: string

@@ -1,0 +1,1 @@
+ALTER TABLE public.employee_shifts ADD COLUMN IF NOT EXISTS absent boolean NOT NULL DEFAULT false;
