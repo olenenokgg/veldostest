@@ -29,8 +29,17 @@ const computeTotal = (r: any) => {
   return Math.max(0, sub * (1 - disc / 100));
 };
 
+function matchTab(r: any, t: string) {
+  if (t === "all") return true;
+  if (t === "in_progress") return r.status === "in_progress";
+  if (t === "completed") return r.status === "completed";
+  if (t === "paid") return r.status === "paid_out" && !r.is_debt;
+  return r.status === "paid_out" && !!r.is_debt;
+}
+
 function statusBadge(r: any) {
   const s = r.status;
+  if (s === "paid_out" && r.is_debt) return <Badge variant="destructive">Выдан (долг)</Badge>;
   if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
   if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
   if (s === "in_progress" && r.master_id) return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
@@ -56,7 +65,7 @@ function RepairsPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [search, setSearch] = useState("");
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
-  const [statusTab, setStatusTab] = useState<"active" | "completed">("active");
+  const [statusTab, setStatusTab] = useState<"all" | "in_progress" | "completed" | "paid" | "debt">("in_progress");
   const [details, setDetails] = useState<any | null>(null);
 
   const { data: repairs } = useQuery({
@@ -116,8 +125,17 @@ function RepairsPage() {
     return m;
   }, [locations]);
 
-  const setStatus = async (r: any, status: "completed" | "paid_out") => {
+  const markDebtPaid = async (r: any) => {
+    if (!confirm("Долг по ремонту оплачен?")) return;
+    const { error } = await supabase.from("repairs").update({ is_debt: false, debt_paid_at: new Date().toISOString() } as any).eq("id", r.id);
+    if (error) return toast.error(error.message);
+    qc.invalidateQueries({ queryKey: ["repairs"] });
+    toast.success("Долг оплачен");
+  };
+
+  const setStatus = async (r: any, status: "completed" | "paid_out", debt = false) => {
     const patch: any = { status };
+    if (status === "paid_out") patch.is_debt = debt;
     if (status === "completed") patch.completed_at = new Date().toISOString();
     if (isMaster && !r.master_id && user?.id) patch.master_id = user.id;
     const { error } = await supabase.from("repairs").update(patch).eq("id", r.id);
@@ -125,7 +143,7 @@ function RepairsPage() {
     qc.invalidateQueries({ queryKey: ["repairs"] });
     qc.invalidateQueries({ queryKey: ["bikes"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
-    toast.success(status === "paid_out" ? "Оплачено и выдано" : "Готово");
+    toast.success(status === "paid_out" ? (debt ? "Выдан в долг" : "Оплачено и выдано") : "Готово");
   };
 
   const remove = async (id: string) => {
@@ -155,20 +173,12 @@ function RepairsPage() {
       </div>
 
       <div className="inline-flex rounded-md border p-1 bg-muted/30">
-        <button
-          type="button"
-          onClick={() => setStatusTab("active")}
-          className={`px-3 py-1.5 text-sm rounded ${statusTab === "active" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-        >
-          Активные ремонты
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatusTab("completed")}
-          className={`px-3 py-1.5 text-sm rounded ${statusTab === "completed" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-        >
-          Завершённые ремонты
-        </button>
+        {([["all","Все"],["in_progress","В работе"],["completed","Готов"],["paid","Оплачен (выдан)"],["debt","Выдан (долг)"]] as const).map(([k,l]) => (
+          <button key={k} type="button" onClick={() => setStatusTab(k)}
+            className={`px-3 py-1.5 text-sm rounded ${statusTab === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}>
+            {l}{k === "debt" ? ` (${(repairs ?? []).filter((r: any) => r.status === "paid_out" && r.is_debt).length})` : ""}
+          </button>
+        ))}
       </div>
 
       {isMaster && (
@@ -222,10 +232,7 @@ function RepairsPage() {
 
             <TableBody>
               {(repairs ?? []).filter((r: any) => {
-                const isActive = r.status === "in_progress" || r.status === "completed";
-                const isCompleted = r.status === "paid_out";
-                if (statusTab === "active" && !isActive) return false;
-                if (statusTab === "completed" && !isCompleted) return false;
+                if (!matchTab(r, statusTab)) return false;
                 if (isMaster && !isOwner && !isManager && masterTab === "mine") {
                   if (r.master_id !== user?.id) return false;
                 }
@@ -292,6 +299,12 @@ function RepairsPage() {
                     {r.status === "completed" && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
                       <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
                     )}
+                    {r.status === "completed" && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out", true)}>Выдан в долг</Button>
+                    )}
+                    {r.status === "paid_out" && r.is_debt && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
+                      <Button size="sm" onClick={() => markDebtPaid(r)}><Wallet className="h-4 w-4 mr-1" />Оплачено</Button>
+                    )}
                     {r.status === "paid_out" && (isOwner || isManager || r.master_id === user?.id) && (
                       <Button size="sm" variant="outline" onClick={() => setDetails(r)}>Подробнее</Button>
                     )}
@@ -309,15 +322,12 @@ function RepairsPage() {
                 );
               })}
               {(repairs ?? []).filter((r: any) => {
-                const isActive = r.status === "in_progress" || r.status === "completed";
-                const isCompleted = r.status === "paid_out";
-                if (statusTab === "active" && !isActive) return false;
-                if (statusTab === "completed" && !isCompleted) return false;
+                if (!matchTab(r, statusTab)) return false;
                 return true;
               }).length === 0 && (
                 <TableRow>
                   <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
-                    {statusTab === "active" ? "Активных ремонтов нет" : "Завершённых ремонтов нет"}
+                    Ремонтов нет
                   </TableCell>
                 </TableRow>
               )}

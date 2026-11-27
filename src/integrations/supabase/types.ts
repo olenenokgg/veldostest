@@ -1062,9 +1062,11 @@ export type Database = {
           created_at: string
           customer_id: string | null
           customer_phone: string | null
+          debt_paid_at: string | null
           description: string
           discount: number
           id: string
+          is_debt: boolean
           labor_cost: number
           location_id: string | null
           master_id: string | null
@@ -1087,9 +1089,11 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_phone?: string | null
+          debt_paid_at?: string | null
           description: string
           discount?: number
           id?: string
+          is_debt?: boolean
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null
@@ -1112,9 +1116,11 @@ export type Database = {
           created_at?: string
           customer_id?: string | null
           customer_phone?: string | null
+          debt_paid_at?: string | null
           description?: string
           discount?: number
           id?: string
+          is_debt?: boolean
           labor_cost?: number
           location_id?: string | null
           master_id?: string | null

@@ -169,6 +169,13 @@
       "when": 1795646926913,
       "tag": "0023_employee_shift_absent",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795806107735,
+      "tag": "0024_repair_debt",
+      "breakpoints": true
     }
   ]
 }
