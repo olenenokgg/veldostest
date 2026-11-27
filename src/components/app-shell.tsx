@@ -183,12 +183,12 @@ function AppShellInner({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="h-screen flex overflow-hidden bg-background">
+    <div className="min-h-screen flex bg-background">
       <aside className="hidden md:flex w-64 flex-col bg-sidebar text-sidebar-foreground">
         <div className="px-6 py-5 flex items-center gap-2 text-lg font-semibold border-b border-sidebar-border">
           <Bike className="h-5 w-5 text-primary" /> Велдос
         </div>
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav className="flex-1 p-3 space-y-1">
           {visible.map((it) => {
             const active = loc.pathname === it.to;
             const Icon = it.icon;

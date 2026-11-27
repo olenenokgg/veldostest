@@ -16,7 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDate, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Wallet, Pencil, X, Search, Undo2, Wrench, Eye, HandCoins, BadgeCheck } from "lucide-react";
+import { Plus, Check, Trash2, Wallet, Pencil, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 
@@ -37,18 +37,12 @@ function matchTab(r: any, t: string) {
   return r.status === "paid_out" && !!r.is_debt;
 }
 
-const dShort = (d: string | Date | null | undefined) =>
-  d ? new Date(d).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : "—";
-
-const n0 = (x: number | null | undefined) => new Intl.NumberFormat("ru-RU").format(Number(x ?? 0));
-
 function statusBadge(r: any) {
   const s = r.status;
-  const compact = "h-5 px-1.5 py-0 text-[10px]";
-  if (s === "paid_out" && r.is_debt) return <Badge variant="destructive" className={compact}>Выдан (долг)</Badge>;
-  if (s === "paid_out") return <Badge variant="secondary" className={`${compact} bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100`}>Оплачено, выдано</Badge>;
-  if (s === "completed") return <Badge variant="secondary" className={compact}>Готово</Badge>;
-  if (s === "in_progress" && r.master_id) return <Badge className={`${compact} bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100`}>В работе</Badge>;
+  if (s === "paid_out" && r.is_debt) return <Badge variant="destructive">Выдан (долг)</Badge>;
+  if (s === "paid_out") return <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">Оплачено, выдано</Badge>;
+  if (s === "completed") return <Badge variant="secondary">Готово</Badge>;
+  if (s === "in_progress" && r.master_id) return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100">В работе</Badge>;
   return null;
 }
 
@@ -73,8 +67,6 @@ function RepairsPage() {
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
   const [statusTab, setStatusTab] = useState<"all" | "in_progress" | "completed" | "paid" | "debt">("in_progress");
   const [details, setDetails] = useState<any | null>(null);
-  const [cap, setCap] = useState(8);
-  const [limit, setLimit] = useState(8);
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? `master-${locations.map((l) => l.id).join(",")}` : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -162,284 +154,185 @@ function RepairsPage() {
     toast.success("Удалено");
   };
 
-  const filtered = useMemo(() => (repairs ?? []).filter((r: any) => {
-    if (!matchTab(r, statusTab)) return false;
-    if (isMaster && !isOwner && !isManager && masterTab === "mine" && r.master_id !== user?.id) return false;
-    if (!search.trim()) return true;
-    const s = search.trim().toLowerCase();
-    return (
-      (r.repair_number ?? "").toLowerCase().includes(s) ||
-      String(r.repair_number ?? "").replace(/^РМ-/i, "").toLowerCase().includes(s) ||
-      (r.bike?.serial_number ?? "").toLowerCase().includes(s) ||
-      (r.bike?.model ?? "").toLowerCase().includes(s) ||
-      (r.bike_label ?? "").toLowerCase().includes(s) ||
-      (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
-      (r.customer_phone ?? "").toLowerCase().includes(s) ||
-      (r.customer?.phone ?? "").toLowerCase().includes(s) ||
-      (r.description ?? "").toLowerCase().includes(s)
-    );
-  }), [repairs, statusTab, masterTab, search, isMaster, isOwner, isManager, user?.id]);
-
-  useEffect(() => {
-    const calc = () => {
-      const h = window.innerHeight;
-      setCap(h < 768 ? 3 : h < 900 ? 7 : 12);
-    };
-    calc();
-    window.addEventListener("resize", calc);
-    return () => window.removeEventListener("resize", calc);
-  }, []);
-
-  useEffect(() => { setLimit(cap); }, [cap, statusTab, masterTab, search]);
-
-  const shown = filtered.slice(0, limit);
-  const debtCount = (repairs ?? []).filter((r: any) => r.status === "paid_out" && r.is_debt).length;
-  const masterOnly = !isOwner;
-
-  const act = (
-    label: string,
-    icon: any,
-    onClick: () => void,
-    compact: boolean,
-    variant: "default" | "outline" | "ghost" = "outline",
-  ) => (
-    <Button
-      size={compact ? "icon" : "sm"}
-      variant={variant}
-      title={label}
-      onClick={onClick}
-      className={compact ? "h-7 w-7 shrink-0" : "h-7 shrink-0 px-2 text-xs"}
-    >
-      {icon}
-      {!compact && <span className="ml-1">{label}</span>}
-    </Button>
-  );
-
-  const rowActions = (r: any, compact: boolean) => {
-    const mine = r.master_id === user?.id;
-    const canClose = canCloseFinancials || (isMaster && mine);
-    return (
-      <>
-        {isMaster && mine && r.status === "in_progress" && !r.master_locked &&
-          act("Вернуть в общий список", <Undo2 className="h-4 w-4" />, () => release(r.id), compact)}
-        {isMaster && !mine && r.status === "in_progress" && !r.master_locked &&
-          act("Взять в ремонт", <Wrench className="h-4 w-4" />, () => claim(r.id), compact, "default")}
-        {r.status === "in_progress" && (isOwner || isManager || mine) &&
-          act("Готово", <Check className="h-4 w-4" />, () => setStatus(r, "completed"), compact)}
-        {r.status === "completed" && canClose &&
-          act("Оплачено, выдано", <Wallet className="h-4 w-4" />, () => setStatus(r, "paid_out"), compact)}
-        {r.status === "completed" && canClose &&
-          act("Выдан в долг", <HandCoins className="h-4 w-4" />, () => setStatus(r, "paid_out", true), compact)}
-        {r.status === "paid_out" && r.is_debt && canClose &&
-          act("Оплачено", <BadgeCheck className="h-4 w-4" />, () => markDebtPaid(r), compact, "default")}
-        {r.status === "paid_out" && (isOwner || isManager || mine) &&
-          act("Подробнее", <Eye className="h-4 w-4" />, () => setDetails(r), compact)}
-        {(isOwner || isManager) &&
-          act("Редактировать", <Pencil className="h-4 w-4" />, () => setEditing(r), compact, "ghost")}
-        {isMaster && !isOwner && !isManager && mine && r.status === "in_progress" &&
-          act("Редактировать", <Pencil className="h-4 w-4" />, () => setEditing(r), compact, "ghost")}
-        {isOwner &&
-          act("Удалить", <Trash2 className="h-4 w-4 text-destructive" />, () => remove(r.id), compact, "ghost")}
-      </>
-    );
-  };
-
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 flex-wrap">
-        <h1 className="text-xl font-bold leading-none">Ремонты</h1>
-        <span className="hidden text-xs text-muted-foreground 2xl:inline">Учёт работ мастеров</span>
-        <div className="inline-flex rounded-md border p-0.5 bg-muted/30">
-          {([["all","Все"],["in_progress","В работе"],["completed","Готов"],["paid","Оплачен (выдан)"],["debt","Выдан (долг)"]] as const).map(([k,l]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setStatusTab(k)}
-              className={`rounded px-2 py-1 text-xs ${statusTab === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              {l}{k === "debt" ? ` (${debtCount})` : ""}
-            </button>
-          ))}
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Ремонты</h1>
+          <p className="text-muted-foreground mt-1">Учёт работ мастеров</p>
         </div>
-        {isMaster && (
-          <div className="inline-flex rounded-md border p-0.5 bg-muted/30">
-            <button
-              type="button"
-              onClick={() => setMasterTab("all")}
-              className={`rounded px-2 py-1 text-xs ${masterTab === "all" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              Все ремонты
-            </button>
-            <button
-              type="button"
-              onClick={() => setMasterTab("mine")}
-              className={`rounded px-2 py-1 text-xs ${masterTab === "mine" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-            >
-              Мои ремонты
-            </button>
-          </div>
+        {canCreate && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button><Plus className="h-4 w-4 mr-1" /> Новый ремонт</Button></DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader><DialogTitle>Новая работа</DialogTitle></DialogHeader>
+              <NewRepairForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />
+            </DialogContent>
+          </Dialog>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          <div className="relative w-44 sm:w-56">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Поиск: №, велосипед, клиент…"
-              className="h-8 pl-8 text-xs"
-            />
-            {search && (
-              <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          {canCreate && (
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="h-8 text-xs"><Plus className="mr-1 h-3.5 w-3.5" /> Новый ремонт</Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader><DialogTitle>Новая работа</DialogTitle></DialogHeader>
-                <NewRepairForm onDone={() => { setOpen(false); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
       </div>
 
-      <Card className="overflow-hidden">
-        <CardContent className="p-0">
-          <div className="hidden xl:block">
-            <Table className="table-fixed text-xs">
-              <TableHeader><TableRow>
-                <TableHead className="w-[52px] px-2 text-[11px]">№</TableHead>
-                <TableHead className="w-[84px] px-2 text-[11px]">Даты</TableHead>
-                <TableHead className="w-[150px] px-2 text-[11px]">Велосипед / клиент</TableHead>
-                <TableHead className="w-[86px] px-2 text-[11px]">Телефон</TableHead>
-                <TableHead className="px-2 text-[11px]">Описание</TableHead>
-                <TableHead className="w-[92px] px-2 text-[11px]">Сумма, ₽</TableHead>
-                {!masterOnly && <TableHead className="w-[92px] px-2 text-[11px]">Пункт · мастер</TableHead>}
-                <TableHead className="w-[104px] px-2 text-[11px]">Статус · оплата</TableHead>
-                <TableHead className="w-[150px] px-2 text-right text-[11px]">Действия</TableHead>
-              </TableRow></TableHeader>
+      <div className="inline-flex rounded-md border p-1 bg-muted/30">
+        {([["all","Все"],["in_progress","В работе"],["completed","Готов"],["paid","Оплачен (выдан)"],["debt","Выдан (долг)"]] as const).map(([k,l]) => (
+          <button key={k} type="button" onClick={() => setStatusTab(k)}
+            className={`px-3 py-1.5 text-sm rounded ${statusTab === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}>
+            {l}{k === "debt" ? ` (${(repairs ?? []).filter((r: any) => r.status === "paid_out" && r.is_debt).length})` : ""}
+          </button>
+        ))}
+      </div>
 
-              <TableBody>
-                {shown.map((r: any) => {
-                  const locId = r.location_id ?? r.bike?.location_id ?? null;
-                  const loc = locId ? locById.get(locId) : null;
-                  const bikeName = `${r.bike?.model ?? r.bike_label ?? "Внешний"}${r.bike?.serial_number ? ` · №${r.bike.serial_number}` : ""}`;
-                  const client = r.customer?.full_name ?? "";
-                  const phone = r.customer_phone ?? r.customer?.phone ?? "—";
-                  const masterName = r.master_id ? (masterById.get(r.master_id) ?? "—") : "не назначен";
-                  return (
-                    <TableRow key={r.id} className="align-top">
-                      <TableCell className="px-2 py-1.5 font-mono text-[11px]">{r.repair_number ?? "—"}</TableCell>
-                      <TableCell className="whitespace-nowrap px-2 py-1.5 text-[10px] leading-[1.15] text-muted-foreground">
-                        <div>приём {dShort(r.created_at)}</div>
-                        {r.completed_at && <div>готов {dShort(r.completed_at)}</div>}
-                        {r.paid_out_at && <div>выдан {dShort(r.paid_out_at)}</div>}
-                      </TableCell>
-                      <TableCell className="px-2 py-1.5 text-xs">
-                        <div className="truncate font-medium" title={bikeName}>{bikeName}</div>
-                        <div className="truncate text-muted-foreground" title={client}>{client}</div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap px-2 py-1.5 text-[11px]">{phone}</TableCell>
-                      <TableCell className="px-2 py-1.5 text-xs">
-                        <div className="line-clamp-2" title={r.description ?? ""}>{r.description}</div>
-                        {r.master_note && (
-                          <div className="truncate text-[11px] text-muted-foreground" title={`Что сделано: ${r.master_note}`}>
-                            сделано: {r.master_note}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap px-2 py-1.5 text-[11px] leading-tight">
-                        <div className="font-semibold">{fmtMoney(computeTotal(r))}</div>
-                        <div className="text-muted-foreground">{n0(r.parts_cost)} + {n0(r.labor_cost)}</div>
-                        {Number(r.discount) > 0 && <div className="text-muted-foreground">скидка {r.discount}%</div>}
-                      </TableCell>
-                      {!masterOnly && (
-                        <TableCell className="px-2 py-1.5 text-[11px] leading-tight">
-                          <div className="truncate" title={loc?.name ?? "—"}>{loc ? loc.name : "—"}</div>
-                          <div className="truncate text-muted-foreground" title={masterName}>{masterName}</div>
-                        </TableCell>
-                      )}
-                      <TableCell className="px-2 py-1.5 text-[11px] leading-tight">
-                        {statusBadge(r)}
-                        <div className="mt-0.5 truncate text-muted-foreground">{paymentLabelOf(r.payment_source, r.payment_splits)}</div>
-                      </TableCell>
-                      <TableCell className="px-2 py-1.5">
-                        <div className="flex flex-wrap justify-end gap-0.5">{rowActions(r, true)}</div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={masterOnly ? 8 : 9} className="py-8 text-center text-muted-foreground">
-                      Ремонтов нет
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+      {isMaster && (
+        <div className="inline-flex rounded-md border p-1 bg-muted/30">
+          <button
+            type="button"
+            onClick={() => setMasterTab("all")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "all" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Все ремонты
+          </button>
+          <button
+            type="button"
+            onClick={() => setMasterTab("mine")}
+            className={`px-3 py-1.5 text-sm rounded ${masterTab === "mine" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
+          >
+            Мои ремонты
+          </button>
+        </div>
+      )}
 
-          <div className="divide-y xl:hidden">
-            {shown.map((r: any) => {
-              const locId = r.location_id ?? r.bike?.location_id ?? null;
-              const loc = locId ? locById.get(locId) : null;
-              const bikeName = `${r.bike?.model ?? r.bike_label ?? "Внешний"}${r.bike?.serial_number ? ` · №${r.bike.serial_number}` : ""}`;
-              const client = r.customer?.full_name ?? "";
-              const phone = r.customer_phone ?? r.customer?.phone ?? "—";
-              const masterName = r.master_id ? (masterById.get(r.master_id) ?? "—") : "не назначен";
-              return (
-                <div key={r.id} className="space-y-0.5 p-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px]">{r.repair_number ?? "—"}</span>
-                    {statusBadge(r)}
-                    <span className="ml-auto whitespace-nowrap text-sm font-semibold">{fmtMoney(computeTotal(r))}</span>
-                  </div>
-                  <div className="truncate text-sm font-medium" title={`${bikeName} · ${client} · ${phone}`}>
-                    {bikeName}
-                    <span className="font-normal text-muted-foreground"> · {client} · {phone}</span>
-                  </div>
-                  <div className="line-clamp-1 text-xs" title={r.description ?? ""}>{r.description}</div>
-                  {r.master_note && (
-                    <div className="line-clamp-1 rounded border border-primary/30 bg-primary/5 px-2 py-0.5 text-[11px]">
-                      <span className="font-medium">Что сделано:</span> {r.master_note}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по № ремонта, велосипеду, клиенту, телефону, описанию…" className="pl-9" />
+        {search && (
+          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>№</TableHead>
+              <TableHead>Даты</TableHead>
+              <TableHead>Велосипед / клиент</TableHead>
+              <TableHead>Телефон</TableHead>
+              <TableHead>Описание</TableHead>
+              <TableHead>Детали</TableHead>
+              <TableHead>Работа</TableHead>
+              <TableHead>Скидка</TableHead>
+              <TableHead>Итого</TableHead>
+              <TableHead>Оплата</TableHead>
+              {isOwner && <TableHead>Пункт</TableHead>}
+              <TableHead>Мастер</TableHead>
+              <TableHead>Статус</TableHead>
+              <TableHead className="sticky right-0 bg-background"></TableHead>
+            </TableRow></TableHeader>
+
+            <TableBody>
+              {(repairs ?? []).filter((r: any) => {
+                if (!matchTab(r, statusTab)) return false;
+                if (isMaster && !isOwner && !isManager && masterTab === "mine") {
+                  if (r.master_id !== user?.id) return false;
+                }
+                if (!search.trim()) return true;
+                const s = search.trim().toLowerCase();
+                return (
+                  (r.repair_number ?? "").toLowerCase().includes(s) ||
+                  String(r.repair_number ?? "").replace(/^РМ-/i, "").toLowerCase().includes(s) ||
+                  (r.bike?.serial_number ?? "").toLowerCase().includes(s) ||
+                  (r.bike?.model ?? "").toLowerCase().includes(s) ||
+                  (r.bike_label ?? "").toLowerCase().includes(s) ||
+                  (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
+                  (r.customer_phone ?? "").toLowerCase().includes(s) ||
+                  (r.customer?.phone ?? "").toLowerCase().includes(s) ||
+                  (r.description ?? "").toLowerCase().includes(s)
+                );
+              }).map((r: any) => {
+                const locId = r.location_id ?? r.bike?.location_id ?? null;
+                const loc = locId ? locById.get(locId) : null;
+                const masterOnly = !isOwner;
+                return (
+                <TableRow key={r.id}>
+                  <TableCell className="font-mono text-xs">{r.repair_number ?? "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                    <div>Приём: {fmtDate(r.created_at)}</div>
+                    {r.completed_at && <div>Готов: {fmtDate(r.completed_at)}</div>}
+                    {r.paid_out_at && <div>Выдан: {fmtDate(r.paid_out_at)}</div>}
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium">
+                      {r.bike?.model ?? r.bike_label ?? "Внешний"}
+                      {r.bike?.serial_number ? ` · №${r.bike.serial_number}` : ""}
                     </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="min-w-0 flex-1 truncate text-[11px] leading-tight text-muted-foreground"
-                      title={`приём ${dShort(r.created_at)}${r.completed_at ? ` · готов ${dShort(r.completed_at)}` : ""}${r.paid_out_at ? ` · выдан ${dShort(r.paid_out_at)}` : ""} · ${n0(r.parts_cost)} + ${n0(r.labor_cost)}${Number(r.discount) > 0 ? ` · скидка ${r.discount}%` : ""} · ${loc ? loc.name : "—"} · ${masterName} · ${paymentLabelOf(r.payment_source, r.payment_splits)}`}
-                    >
-                      приём {dShort(r.created_at)}
-                      {r.completed_at && <> · готов {dShort(r.completed_at)}</>}
-                      {r.paid_out_at && <> · выдан {dShort(r.paid_out_at)}</>}
-                      {" · "}{n0(r.parts_cost)} + {n0(r.labor_cost)}
-                      {Number(r.discount) > 0 && <> · скидка {r.discount}%</>}
-                      {" · "}{loc ? loc.name : "—"} · {masterName}
-                      {" · "}{paymentLabelOf(r.payment_source, r.payment_splits)}
-                    </div>
-                    <div className="flex shrink-0 gap-0.5">{rowActions(r, true)}</div>
-                  </div>
-                </div>
-              );
-            })}
-            {filtered.length === 0 && (
-              <div className="py-8 text-center text-muted-foreground">Ремонтов нет</div>
-            )}
-          </div>
+                    <div className="text-xs text-muted-foreground">{r.customer?.full_name ?? ""}</div>
+                  </TableCell>
+                  <TableCell className="text-sm">{r.customer_phone ?? r.customer?.phone ?? "—"}</TableCell>
 
-          {filtered.length > shown.length && (
-            <div className="border-t p-2">
-              <Button variant="outline" size="sm" onClick={() => setLimit(limit + cap)}>
-                Показать ещё ({filtered.length - shown.length})
-              </Button>
-            </div>
-          )}
+                  <TableCell className="max-w-[260px] text-sm">
+                    <div>{r.description}</div>
+                    {r.master_note && (
+                      <div className="mt-1 text-xs rounded border border-primary/30 bg-primary/5 px-2 py-1 text-foreground">
+                        <span className="font-medium">Что сделано:</span> {r.master_note}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>{fmtMoney(r.parts_cost)}</TableCell>
+                  <TableCell>{fmtMoney(r.labor_cost)}</TableCell>
+                  <TableCell>{Number(r.discount) > 0 ? `${r.discount}%` : "—"}</TableCell>
+                  <TableCell className="font-semibold">{fmtMoney(computeTotal(r))}</TableCell>
+                  <TableCell className="text-sm">{paymentLabelOf(r.payment_source, r.payment_splits)}</TableCell>
+                  {!masterOnly && <TableCell className="text-sm">{loc ? loc.name : "—"}</TableCell>}
+                  <TableCell className="text-sm">{r.master_id ? (masterById.get(r.master_id) ?? "—") : <span className="text-muted-foreground">не назначен</span>}</TableCell>
+                  <TableCell>{statusBadge(r)}</TableCell>
+                  <TableCell className="space-x-1 whitespace-nowrap sticky right-0 bg-background shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">
+                    {isMaster && r.master_id === user?.id && r.status === "in_progress" && !r.master_locked && (
+                      <Button size="sm" variant="outline" onClick={() => release(r.id)}>Вернуть в общий список</Button>
+                    )}
+                    {isMaster && r.master_id !== user?.id && r.status === "in_progress" && !r.master_locked && (
+                      <Button size="sm" onClick={() => claim(r.id)}>Взять в ремонт</Button>
+                    )}
+                    {r.status === "in_progress" && (isOwner || isManager || r.master_id === user?.id) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "completed")}><Check className="h-4 w-4 mr-1" />Готово</Button>
+                    )}
+                    {r.status === "completed" && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out")}><Wallet className="h-4 w-4 mr-1" />Оплачено, выдано</Button>
+                    )}
+                    {r.status === "completed" && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
+                      <Button size="sm" variant="outline" onClick={() => setStatus(r, "paid_out", true)}>Выдан в долг</Button>
+                    )}
+                    {r.status === "paid_out" && r.is_debt && (canCloseFinancials || (isMaster && r.master_id === user?.id)) && (
+                      <Button size="sm" onClick={() => markDebtPaid(r)}><Wallet className="h-4 w-4 mr-1" />Оплачено</Button>
+                    )}
+                    {r.status === "paid_out" && (isOwner || isManager || r.master_id === user?.id) && (
+                      <Button size="sm" variant="outline" onClick={() => setDetails(r)}>Подробнее</Button>
+                    )}
+                    {(isOwner || isManager) && (
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
+                    )}
+                    {isMaster && !isOwner && !isManager && r.master_id === user?.id && r.status === "in_progress" && (
+                      <Button size="icon" variant="ghost" onClick={() => setEditing(r)} title="Редактировать"><Pencil className="h-4 w-4" /></Button>
+                    )}
+                    {isOwner && (
+                      <Button size="icon" variant="ghost" onClick={() => remove(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+                );
+              })}
+              {(repairs ?? []).filter((r: any) => {
+                if (!matchTab(r, statusTab)) return false;
+                return true;
+              }).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
+                    Ремонтов нет
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
       {editing && <EditRepairDialog key={editing.id} repair={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />}
