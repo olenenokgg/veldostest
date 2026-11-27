@@ -16,7 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtMoney, fmtDate, maskPhone } from "@/lib/format";
-import { Plus, Check, Trash2, Wallet, Pencil, X, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Check, Trash2, Wallet, Pencil, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 
@@ -77,7 +77,6 @@ function RepairsPage() {
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
   const [statusTab, setStatusTab] = useState<"all" | "in_progress" | "completed" | "paid" | "debt">("in_progress");
   const [details, setDetails] = useState<any | null>(null);
-  const [pageSelection, setPageSelection] = useState({ key: "", page: 0 });
   const tableAreaRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
 
@@ -92,11 +91,12 @@ function RepairsPage() {
       if (!width) return;
       // Keep the same columns, wrapping and controls; only change their scale.
       const mobileBar = document.querySelector<HTMLElement>("main")?.previousElementSibling;
-      const bottomInset = mobileBar instanceof HTMLElement && getComputedStyle(mobileBar).position === "fixed"
-        ? mobileBar.getBoundingClientRect().height + 76
-        : 84;
+      const bottomInset = mobileBar instanceof HTMLElement && getComputedStyle(mobileBar).position === "fixed" && getComputedStyle(mobileBar).display !== "none"
+        ? mobileBar.getBoundingClientRect().height + 24
+        : 32;
       const top = area.getBoundingClientRect().top;
       const height = Math.max(1, window.innerHeight - Math.max(0, top) - bottomInset);
+      area.style.maxHeight = `${height}px`;
       table.style.zoom = "1";
       let scale = 0.001;
       let upperScale = Math.min(1, width / 1440);
@@ -105,7 +105,7 @@ function RepairsPage() {
         table.style.width = `${width / candidate}px`;
         table.style.zoom = String(candidate);
         const bounds = table.getBoundingClientRect();
-        if (bounds.height <= height && bounds.width <= width + 0.5) {
+        if (bounds.width <= width + 0.5) {
           scale = candidate;
         } else {
           upperScale = candidate;
@@ -170,11 +170,9 @@ function RepairsPage() {
       r.customer_phone, r.customer?.phone, r.description,
     ].some((value) => String(value ?? "").toLowerCase().includes(s));
   });
-  const pageSize = 5;
-  const pageKey = [locationId, cityId, statusTab, masterTab, search].join("|");
-  const pageCount = Math.max(1, Math.ceil(filteredRepairs.length / pageSize));
-  const currentPage = Math.min(pageSelection.key === pageKey ? pageSelection.page : 0, pageCount - 1);
-  const pageRepairs = filteredRepairs.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  useEffect(() => {
+    tableAreaRef.current?.scrollTo({ top: 0 });
+  }, [locationId, cityId, statusTab, masterTab, search]);
 
   const claim = async (id: string) => {
     const { error } = await supabase.rpc("claim_repair", { _repair_id: id });
@@ -297,7 +295,7 @@ function RepairsPage() {
       </div>
 
       <Card>
-        <CardContent ref={tableAreaRef} className="p-0 [&>div]:overflow-visible">
+        <CardContent ref={tableAreaRef} tabIndex={0} aria-label="Список ремонтов" className="p-0 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>div]:overflow-visible">
           <Table ref={tableRef}>
             <TableHeader><TableRow>
               <TableHead>№</TableHead>
@@ -317,7 +315,7 @@ function RepairsPage() {
             </TableRow></TableHeader>
 
             <TableBody>
-              {pageRepairs.map((r: any) => {
+              {filteredRepairs.map((r: any) => {
                 const locId = r.location_id ?? r.bike?.location_id ?? null;
                 const loc = locId ? locById.get(locId) : null;
                 const masterOnly = !isOwner;
@@ -400,16 +398,6 @@ function RepairsPage() {
           </Table>
         </CardContent>
       </Card>
-      {pageCount > 1 && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-sm">
-          <span className="min-w-0 text-muted-foreground">{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filteredRepairs.length)} из {filteredRepairs.length}</span>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button size="icon" variant="outline" title="Предыдущая страница" aria-label="Предыдущая страница" disabled={currentPage === 0} onClick={() => setPageSelection({ key: pageKey, page: currentPage - 1 })}><ChevronLeft className="h-4 w-4" /></Button>
-            <span className="min-w-12 text-center">{currentPage + 1} / {pageCount}</span>
-            <Button size="icon" variant="outline" title="Следующая страница" aria-label="Следующая страница" disabled={currentPage + 1 === pageCount} onClick={() => setPageSelection({ key: pageKey, page: currentPage + 1 })}><ChevronRight className="h-4 w-4" /></Button>
-          </div>
-        </div>
-      )}
       {editing && <EditRepairDialog key={editing.id} repair={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["repairs"] }); }} />}
       {details && <RepairDetailsDialog key={details.id} repair={details} masterName={details.master_id ? (masterById.get(details.master_id) ?? "—") : "—"} onClose={() => setDetails(null)} />}
     </div>
