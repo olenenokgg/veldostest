@@ -2,7 +2,7 @@ import { PaymentPicker } from "@/components/payment-picker";
 import { cleanSplits, paymentFields, paymentLabelOf, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from "@/lib/auth";
@@ -20,7 +20,17 @@ import { Plus, Check, Trash2, Wallet, Pencil, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 
-export const Route = createFileRoute("/repairs")({ component: () => <AppShell><RepairsPage /></AppShell> });
+export const Route = createFileRoute("/repairs")({
+  head: () => ({ meta: [
+    { title: "Ремонты — Велдос" },
+    { name: "description", content: "Ремонты велосипедов Велдос: работы, запчасти, оплата и выдача клиентам." },
+    { property: "og:title", content: "Ремонты — Велдос" },
+    { property: "og:description", content: "Работы мастеров, запчасти и расчёты по ремонтам велосипедов Велдос." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><RepairsPage /></AppShell>,
+});
 
 const computeTotal = (r: any) => {
   if (r.total_override != null) return Number(r.total_override);
@@ -67,6 +77,57 @@ function RepairsPage() {
   const [masterTab, setMasterTab] = useState<"all" | "mine">("all");
   const [statusTab, setStatusTab] = useState<"all" | "in_progress" | "completed" | "paid" | "debt">("in_progress");
   const [details, setDetails] = useState<any | null>(null);
+  const tableAreaRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+
+  useEffect(() => {
+    const area = tableAreaRef.current;
+    const table = tableRef.current;
+    if (!area || !table) return;
+
+    let frame = 0;
+    const fitTable = () => {
+      const width = area.clientWidth;
+      if (!width) return;
+      // Keep the same columns, wrapping and controls; only change their scale.
+      const mobileBar = document.querySelector<HTMLElement>("main")?.previousElementSibling;
+      const bottomInset = mobileBar instanceof HTMLElement && getComputedStyle(mobileBar).position === "fixed"
+        ? mobileBar.getBoundingClientRect().height + 24
+        : 32;
+      const top = area.getBoundingClientRect().top;
+      const height = Math.max(1, window.innerHeight - Math.max(0, top) - bottomInset);
+      table.style.zoom = "1";
+      let scale = 0.001;
+      let upperScale = Math.min(1, width / 1440);
+      for (let pass = 0; pass < 12; pass += 1) {
+        const candidate = (scale + upperScale) / 2;
+        table.style.width = `${width / candidate}px`;
+        table.style.zoom = String(candidate);
+        const bounds = table.getBoundingClientRect();
+        if (bounds.height <= height && bounds.width <= width + 0.5) {
+          scale = candidate;
+        } else {
+          upperScale = candidate;
+        }
+      }
+      table.style.width = `${width / scale}px`;
+      table.style.zoom = String(scale);
+    };
+    const queueFit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fitTable);
+    };
+    const observer = new ResizeObserver(queueFit);
+    observer.observe(area);
+    observer.observe(table);
+    window.addEventListener("resize", queueFit);
+    fitTable();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", queueFit);
+    };
+  }, []);
 
   const { data: repairs } = useQuery({
     queryKey: ["repairs", isMaster ? `master-${locations.map((l) => l.id).join(",")}` : (locationId ?? cityId), isMaster ? "" : cityLocationIds.join(",")],
@@ -211,8 +272,8 @@ function RepairsPage() {
       </div>
 
       <Card>
-        <CardContent className="p-0 overflow-x-auto">
-          <Table>
+        <CardContent ref={tableAreaRef} className="p-0 [&>div]:overflow-visible">
+          <Table ref={tableRef}>
             <TableHeader><TableRow>
               <TableHead>№</TableHead>
               <TableHead>Даты</TableHead>
