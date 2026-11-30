@@ -1,3 +1,4 @@
+import { repairIncomeFilter, repairIncomeDate } from "./repair-income";
 import { cleanSplits, paymentLabelOf, paymentParts } from "@/lib/finance";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/format";
@@ -56,7 +57,7 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits").eq("location_id", locationId)
       .gte("created_at", fromIso).lte("created_at", toIso),
     sb.from("repairs").select("parts_cost,labor_cost,discount,total_override,payment_source,payment_splits").eq("location_id", locationId)
-      .in("status", ["completed", "paid_out"]).gte("completed_at", fromIso).lte("completed_at", toIso),
+      .in("status", ["completed", "paid_out"]).or(repairIncomeFilter(fromIso, toIso)),
     sb.from("product_sales").select("total,quantity,payment_source,payment_splits").in("product_id", productIds.length ? productIds : none)
       .gte("created_at", fromIso).lte("created_at", toIso),
     sb.from("sale_contracts").select("amount").eq("location_id", locationId)
@@ -257,8 +258,8 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
       .in("bike.location_id", inIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso).order("returned_at"),
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits,created_at,days,rental:rentals(contract_number,notes,bike:bikes(serial_number,model))")
       .in("location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
-    sb.from("repairs").select("repair_number,bike_label,bike_id,description,parts_cost,labor_cost,discount,total_override,payment_source,payment_splits,completed_at,customer:customers(full_name)")
-      .in("location_id", inIds).in("status", ["completed", "paid_out"]).gte("completed_at", fromIso).lte("completed_at", toIso).order("completed_at"),
+    sb.from("repairs").select("repair_number,bike_label,bike_id,description,parts_cost,labor_cost,discount,total_override,payment_source,payment_splits,completed_at,debt_paid_at,customer:customers(full_name)")
+      .in("location_id", inIds).in("status", ["completed", "paid_out"]).or(repairIncomeFilter(fromIso, toIso)).order("completed_at"),
     sb.from("product_sales").select("quantity,total,unit_price,payment_source,payment_splits,created_at,product:products!inner(location_id,name)")
       .in("product.location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
     sb.from("sale_contracts").select("number,buyer_name,amount,created_at")
@@ -313,7 +314,7 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
   });
 
   const repairs = (repairsQ.data ?? []).map((r: any) => ({
-    time: fmtT(r.completed_at),
+    time: fmtT(repairIncomeDate(r)),
     title: `Ремонт №${r.repair_number ?? "—"}${r.bike_label ? ` · ${r.bike_label}` : ""}`,
     sub: [r.customer?.full_name, r.description].filter(Boolean).join(" · "),
     amount: repairTotal(r),

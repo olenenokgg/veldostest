@@ -1,3 +1,4 @@
+import { repairIncomeFilter } from "@/lib/repair-income";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QuickExtendDialog, QuickReturnDialog } from "@/components/dashboard-rental-actions";
@@ -206,7 +207,7 @@ function Dashboard() {
       const [rq, sq, pq] = await Promise.all([
         supabase.from("rentals").select("amount_paid,damage_charge,other_charge,created_at,bike:bikes(location_id)").gte("created_at", start30),
         supabase.from("product_sales").select("total,product:products(location_id)").gte("created_at", start30),
-        supabase.from("repairs").select("parts_cost,labor_cost,discount,total_override,location_id,bike:bikes(location_id)").in("status", ["completed", "paid_out"]).gte("completed_at", start30),
+        supabase.from("repairs").select("parts_cost,labor_cost,discount,total_override,location_id,bike:bikes(location_id)").in("status", ["completed", "paid_out"]).or(repairIncomeFilter(start30, new Date(Date.now() + 864e5).toISOString())),
       ]);
       const rentals = (rq.data ?? []).filter((r: any) => set.has(r.bike?.location_id));
       const sales = (sq.data ?? []).filter((r: any) => set.has(r.product?.location_id));

@@ -1,3 +1,4 @@
+import { repairIncomeFilter, repairIncomeDate } from "@/lib/repair-income";
 import { amountBySource, paymentParts } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -199,9 +200,9 @@ function ReportsPage() {
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
-        .select("id,repair_number,bike_label,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,payment_splits,created_at,completed_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
+        .select("id,repair_number,bike_label,parts_cost,labor_cost,parts_qty,discount,total_override,payment_source,payment_splits,created_at,completed_at,debt_paid_at,status,master_id,bike_id,location_id,product:products(name,cost),parts:repair_parts(qty,unit_cost)")
         .in("status", ["completed", "paid_out"])
-        .gte("completed_at", fromIso).lte("completed_at", toIso);
+        .or(repairIncomeFilter(fromIso, toIso));
       const productsQ = (supabase.from("products") as any).select("id,name,sku,stock,price,cost,location_id,created_at").not("location_id", "is", null).order("name");
       const expensesQ = (supabase.from("expenses") as any)
         .select("id,amount,category,note,spent_at,location_id")
@@ -434,7 +435,7 @@ function ReportsPage() {
             amount: Number(r.total || 0), source: null,
           })),
           repairs: repairsRows.flatMap((r) => paymentParts(r.payment_source, r.payment_splits, repairTotal(r)).map((part) => ({
-            date: r.completed_at, title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
+            date: repairIncomeDate(r), title: `Ремонт ${r.repair_number ?? ""} · ${r.bike_label ?? ""}`,
             sub: `Работа ${fmtMoney(Number(r.labor_cost || 0))} · детали ${fmtMoney(Number(r.parts_cost || 0))}${Number(r.discount || 0) ? ` · скидка ${r.discount}%` : ""}`,
             amount: part.amount, source: r.payment_source ? part.source : null,
           }))),
