@@ -676,13 +676,13 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const { data: mastersList } = useQuery({
-    queryKey: ["masters-map"],
+    queryKey: ["location-masters", pickedLocationId],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
+      const { data, error } = await supabase.rpc("get_location_masters", { _location_id: pickedLocationId });
       if (error) throw error;
       return data as { id: string; full_name: string | null }[];
     },
-    enabled: canAssignMaster,
+    enabled: canAssignMaster && !!pickedLocationId,
   });
 
   useEffect(() => {
@@ -969,13 +969,13 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
     },
   });
   const { data: mastersList } = useQuery({
-    queryKey: ["masters-map"],
+    queryKey: ["location-masters", repair.location_id],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_masters");
+      const { data, error } = await supabase.rpc("get_location_masters", { _location_id: repair.location_id });
       if (error) throw error;
       return data as { id: string; full_name: string | null }[];
     },
-    enabled: canAssignMaster,
+    enabled: canAssignMaster && !!repair.location_id,
   });
 
   const [parts, setParts] = useState<PartRow[]>([]);

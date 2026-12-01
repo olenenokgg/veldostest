@@ -176,6 +176,13 @@
       "when": 1795806107735,
       "tag": "0024_repair_debt",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796146414083,
+      "tag": "0025_migration",
+      "breakpoints": true
     }
   ]
 }
