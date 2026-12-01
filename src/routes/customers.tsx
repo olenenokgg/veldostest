@@ -51,7 +51,7 @@ function CustomersPage() {
       // 1) Клиенты текущего города (включая без привязки — наследие)
       const { data: allCustomers, error: cErr } = await supabase
         .from("customers").select("*")
-        .or(`city_id.eq.${cityId},city_id.is.null`);
+        .eq("city_id", cityId);
       if (cErr) throw cErr;
 
       // 2) Все профили + роли — чтобы определить «зарегистрированных клиентов» (без сотруднических ролей)

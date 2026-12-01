@@ -1674,8 +1674,8 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
   });
 
   const { data: customers } = useQuery({
-    queryKey: ["customers-list"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner,lead_source,contact_channel,contact_login,work_address,extra_phones").order("full_name")).data ?? [],
+    queryKey: ["customers-list", cityId],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone,birth_date,passport_type,passport_series_number,passport_issued_by,passport_issued_date,registration_address,actual_address,additional_phone,additional_phone_owner,lead_source,contact_channel,contact_login,work_address,extra_phones").eq("city_id", cityId ?? "").order("full_name")).data ?? [],
   });
 
   // Автоподстановка стоимости периода в «Оплачено» (можно изменить вручную)

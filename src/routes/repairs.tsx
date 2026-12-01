@@ -741,8 +741,8 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     },
   });
   const { data: customersAll } = useQuery({
-    queryKey: ["customers-for-repair"],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").order("full_name")).data ?? [],
+    queryKey: ["customers-for-repair", cityId],
+    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").eq("city_id", cityId ?? "").order("full_name")).data ?? [],
   });
 
   // Автозаполнение по телефону
@@ -810,10 +810,10 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
     try {
       let customerId: string | null = null;
       if (phone) {
-        const { data: existing } = await supabase.from("customers").select("id").eq("phone", phone).maybeSingle();
+        const { data: existing } = await supabase.from("customers").select("id").eq("phone", phone).eq("city_id", cityId ?? "").maybeSingle();
         if (existing) customerId = existing.id;
         else if (customerName) {
-          const { data: c, error } = await supabase.from("customers").insert({ full_name: customerName, phone }).select().single();
+          const { data: c, error } = await supabase.from("customers").insert({ full_name: customerName, phone, city_id: cityId }).select().single();
           if (error) throw error;
           customerId = c.id;
         }
