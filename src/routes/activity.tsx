@@ -261,7 +261,7 @@ function ActivityPage() {
                     {amountOf(l) != null ? fmtMoney(amountOf(l)) : "—"}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
+                    {(isOwnerRole || isBoss) && <Button
                       size="sm"
                       variant="ghost"
                       disabled={reverting === l.id}
@@ -270,7 +270,7 @@ function ActivityPage() {
                     >
                       <Undo2 className="h-4 w-4 mr-1" />
                       {reverting === l.id ? "..." : "Отменить"}
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))}
