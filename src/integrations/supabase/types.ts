@@ -1555,6 +1555,10 @@ export type Database = {
       }
       release_repair: { Args: { _repair_id: string }; Returns: undefined }
       revert_audit: { Args: { p_log_id: string }; Returns: undefined }
+      revert_audit_as: {
+        Args: { p_actor: string; p_log_id: string }
+        Returns: undefined
+      }
       user_has_location: {
         Args: { _location_id: string; _user_id: string }
         Returns: boolean

@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { revertAuditLog } from "@/lib/audit.functions";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,16 +75,18 @@ function ActivityPage() {
   const [entityFilter, setEntityFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [reverting, setReverting] = useState<string | null>(null);
+  const revertFn = useServerFn(revertAuditLog);
   const [detailsLog, setDetailsLog] = useState<any | null>(null);
 
   const revert = async (log: any) => {
     const label = `${ACTION_LABEL[log.action] ?? log.action} · ${ENTITY_LABEL[log.entity] ?? log.entity}`;
     if (!confirm(`Откатить действие?\n\n${label}\n${new Date(log.created_at).toLocaleString("ru-RU")}`)) return;
     setReverting(log.id);
-    const { error } = await (supabase as any).rpc("revert_audit", { p_log_id: log.id });
+    let error: string | null = null;
+    try { error = (await revertFn({ data: { logId: log.id } })).error; } catch { error = "Не удалось откатить"; }
     setReverting(null);
     if (error) {
-      toast.error(error.message ?? "Не удалось откатить");
+      toast.error(error);
       return;
     }
     toast.success("Действие отменено");
