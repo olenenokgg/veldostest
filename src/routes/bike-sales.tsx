@@ -178,10 +178,11 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
     if (withContract || !item.id) {
       try {
         const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
-        const { overridesForLocation } = await import("@/lib/contract-templates");
+        const { overridesForLocation, cityNameForLocation } = await import("@/lib/contract-templates");
         const { DEFAULT_LESSOR } = await import("@/lib/contract-pdf");
         const ov = await overridesForLocation(item.location_id);
-        const payload = { ...c, date: new Date().toISOString() as any, amount: q * p, seller: ov.lessor ?? DEFAULT_LESSOR };
+        const city = await cityNameForLocation(item.location_id);
+        const payload = { ...c, city, date: new Date().toISOString() as any, amount: q * p, seller: ov.lessor ?? DEFAULT_LESSOR };
         const { error: aErr } = await (supabase.from("sale_contracts") as any).insert({
           location_id: item.location_id, sale_bike_id: item.id || null, number: c.number || null,
           buyer_name: c.buyerName, amount: q * p, data: payload,
@@ -320,7 +321,9 @@ function EditContractBtn({ row, onSaved }: { row: any; onSaved: () => void }) {
     if (!c.buyerName.trim()) return toast.error("Укажите ФИО покупателя");
     setBusy(true);
     try {
-      const payload = { ...d, ...c, amount: Number(c.amount) || 0 };
+      const { cityNameForLocation } = await import("@/lib/contract-templates");
+      const city = d.city || await cityNameForLocation(row.location_id);
+      const payload = { ...d, ...c, city, amount: Number(c.amount) || 0 };
       const { error } = await (supabase.from("sale_contracts") as any).update({
         number: c.number || null, buyer_name: c.buyerName, amount: Number(c.amount) || 0, data: payload,
       }).eq("id", row.id);
@@ -391,7 +394,9 @@ function SaleContractsArchive({ locationIds, canDelete }: { locationIds: string[
   const download = async (r: any) => {
     try {
       const { buildSaleContractPdfBlob } = await import("@/lib/sale-contract-pdf");
-      const blob = await buildSaleContractPdfBlob(r.data);
+      const { cityNameForLocation } = await import("@/lib/contract-templates");
+      const city = r.data?.city || await cityNameForLocation(r.location_id);
+      const blob = await buildSaleContractPdfBlob({ ...r.data, city });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = `Договор купли-продажи ${r.number ?? ""} ${r.buyer_name}.pdf`.replace(/\s+/g, " ").trim();

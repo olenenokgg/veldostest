@@ -1,9 +1,11 @@
 // Договор купли-продажи велосипеда (PDF).
 import { toBlob, DEFAULT_LESSOR, type Lessor } from "@/lib/contract-pdf";
+import { contractCityLine } from "@/lib/contract-city";
 
 export type SaleContractData = {
   number: string;
   date: Date | string;
+  city?: string;
   buyerName: string;
   passportSeries: string;
   passportIssuedBy: string;
@@ -80,7 +82,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
     defaultStyle: { font: "Roboto", fontSize: 10, lineHeight: 1.15 },
     content: [
       { text: `ДОГОВОР КУПЛИ-ПРОДАЖИ № ${blank(d.number, "___")}`, bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
-      { columns: [{ text: "г. Москва" }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
+      { columns: [{ text: contractCityLine(d.city) }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
       p([`${sl.name}, именуемый в дальнейшем «Продавец», действующий на основании Свидетельства о государственной регистрации, с одной стороны, и `, { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:"]),
       h("1. ПРЕДМЕТ ДОГОВОРА"),
       p("1.1. Продавец обязуется передать в собственность Покупателя, а Покупатель обязуется принять и оплатить следующее имущество (далее — «Товар»): Электрический велосипед со следующими характеристиками:"),
@@ -148,7 +150,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
       },
       { text: "АКТ ПРИЕМА-ПЕРЕДАЧИ", bold: true, fontSize: 13, alignment: "center", pageBreak: "before", margin: [0, 0, 0, 4] },
       { text: `к договору купли-продажи № ${blank(d.number, "___")} от «${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "center", margin: [0, 0, 0, 8] },
-      { columns: [{ text: "г. Москва" }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
+      { columns: [{ text: contractCityLine(d.city) }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
       p(["Мы, нижеподписавшиеся, ", sl.name, ", именуемый в дальнейшем «Продавец», с одной стороны, и гражданин(ка) ", { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, составили настоящий Акт о том, что:"]),
       p(`1. Продавец передал, а Покупатель принял следующий Товар: Электрический велосипед: Марка, модель ${blank(d.model)}, Рама № ${blank(d.frame)}, Цвет ${blank(d.color)}.`),
       p(`2. Вместе с Товаром переданы документы: ${blank(d.documents ?? "", "Инструкция/Паспорт изделия, Гарантийный талон")}.`),

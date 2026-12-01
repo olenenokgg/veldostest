@@ -556,8 +556,9 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
             const { data: batts } = await supabase.from("batteries").select("id,number").in("id", battIds);
             battNumbers = (batts ?? []).map((b: any) => b.number).filter(Boolean);
           }
-          const { overridesForLocation } = await import("@/lib/contract-templates");
+          const { overridesForLocation, cityNameForLocation } = await import("@/lib/contract-templates");
           const tplOv = await overridesForLocation((full as any).bike?.location_id);
+          const city = await cityNameForLocation((full as any).bike?.location_id);
           const rentalOv = ((full as any).document_overrides ?? {}) as any;
           const ov = { ...tplOv, ...rentalOv, lessor: tplOv.lessor ?? rentalOv.lessor } as any;
           const { buildReturnActPdfBlob } = await import("@/lib/contract-pdf");
@@ -567,7 +568,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
           const contractData = {
             contractNumber: (full as any).contract_number || "—",
             date: startDate,
-            city: "Москва",
+            city,
             customer: {
               full_name: full.customer?.full_name || "—",
               birth_date: full.customer?.birth_date ?? null,
@@ -1136,10 +1137,12 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       const startDate = new Date(date);
       const endDate = returnAt ? new Date(returnAt) : new Date(startDate.getTime() + (Number(periodDaysVal) || 0) * 86400_000);
       const effectivePeriodDays = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000));
+      const { cityNameForLocation } = await import("@/lib/contract-templates");
+      const city = await cityNameForLocation(rental.bike?.location_id ?? locationId);
       const contractData = {
         contractNumber: contractNumber || "—",
         date: startDate,
-        city: "Москва",
+        city,
         customer: {
           full_name: fullName,
           phone: normalizePhone(phone),
@@ -1863,10 +1866,12 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         throw new Error("Дата окончания должна быть позже даты начала");
       }
 
+      const { cityNameById } = await import("@/lib/contract-templates");
+      const city = await cityNameById(cityId);
       const contractData = {
         contractNumber: contractNumber || "—",
         date: startDate,
-        city: "Москва",
+        city,
         customer: customerPayload,
         bike: {
           model: bike?.model ?? "",

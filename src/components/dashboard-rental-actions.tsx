@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { cityNameForLocation } from "@/lib/contract-templates";
 import { toast } from "sonner";
 
 const PAYMENT_SOURCES = [
@@ -120,6 +121,7 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
           battNumbers = (batts ?? []).map((b: any) => b.number).filter(Boolean);
         }
         const ov = ((full as any).document_overrides ?? {}) as any;
+        const city = await cityNameForLocation((full as any).bike?.location_id);
         const { buildReturnActPdfBlob } = await import("@/lib/contract-pdf");
         const startDate = (full as any).start_date ? new Date((full as any).start_date) : new Date((full as any).created_at);
         const endDate = (full as any).end_date ? new Date((full as any).end_date) : returnedAt;
@@ -127,7 +129,7 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
         const contractData = {
           contractNumber: (full as any).contract_number || "—",
           date: startDate,
-          city: "Москва",
+          city,
           customer: {
             full_name: full.customer?.full_name || "—",
             birth_date: full.customer?.birth_date ?? null,

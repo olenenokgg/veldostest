@@ -2,6 +2,7 @@
 // Поддерживает пользовательские правки текста через DocumentOverrides.
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
+import { contractCityLine } from "@/lib/contract-city";
 
 // pdfmake 0.3.x: vfs_fonts экспортирует объект со шрифтами;
 // регистрировать его нужно через addVirtualFileSystem (а не присваиванием .vfs).
@@ -398,7 +399,7 @@ function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): an
     defaultStyle: { font: "Roboto", fontSize: 9, lineHeight: 1.25 },
     content: [
       { text: `Договор аренды электрического велосипеда № ${d.contractNumber || "—"}`, bold: true, fontSize: 12, alignment: "center", margin: [0, 0, 0, 10] },
-      { columns: [{ text: `г. ${d.city || "Москва"}`, alignment: "left" }, { text: fmtDateRu(d.date), alignment: "right" }], margin: [0, 0, 0, 10] },
+      { columns: [{ text: contractCityLine(d.city), alignment: "left" }, { text: fmtDateRu(d.date), alignment: "right" }], margin: [0, 0, 0, 10] },
       renderIntro(intro, customerText, t),
       ...renderBlocks(before, overrides?.contract, t),
       bikeTable(d, false),
@@ -430,7 +431,7 @@ function buildHandoverDoc(dRaw: ContractData, overrides?: DocumentOverrides): an
       { text: `Приложение №1\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`, alignment: "right", fontSize: 8, margin: [0, 0, 0, 10] },
       { text: "Акт приёма-передачи", bold: true, fontSize: 13, alignment: "center" },
       { text: "Велосипеда", bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
-      { text: `г. ${d.city || "Москва"}`, margin: [0, 0, 0, 8] },
+      { text: contractCityLine(d.city), margin: [0, 0, 0, 8] },
       renderIntro(intro, customerText, t),
       ...renderBlocks(before, overrides?.handover, t),
       bikeTable(d, true),
@@ -823,7 +824,7 @@ function buildReturnActDoc(dRaw: ContractData, ret: ReturnActData, overrides?: D
       { text: R("r_title"), bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
       {
         columns: [
-          { text: `г. ${d.city || "Москва"}`, alignment: "left" },
+          { text: contractCityLine(d.city), alignment: "left" },
           { text: fmtDateRu(ret.returnDate), alignment: "right" },
         ],
         margin: [0, 0, 0, 8],

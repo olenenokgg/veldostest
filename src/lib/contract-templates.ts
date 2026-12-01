@@ -1,6 +1,7 @@
 // Шаблоны договоров для каждого пункта проката.
 // Позволяют менять данные арендодателя и текст пунктов договора/акта отдельно по точкам.
 import { supabase } from "@/integrations/supabase/client";
+import { FALLBACK_CITY } from "@/lib/contract-city";
 import type { DocumentOverrides, ExtraBlock, Lessor } from "@/lib/contract-pdf";
 
 export type ContractTemplate = {
@@ -49,5 +50,33 @@ export async function overridesForLocation(locationId?: string | null): Promise<
     return templateToOverrides(await fetchContractTemplate(locationId));
   } catch {
     return {};
+  }
+}
+
+/** Название города по его id — для строки «г. ...» в шапке договора. */
+export async function cityNameById(cityId?: string | null): Promise<string> {
+  if (!cityId) return FALLBACK_CITY;
+  try {
+    const { data } = await (supabase.from("cities" as any) as any)
+      .select("name")
+      .eq("id", cityId)
+      .maybeSingle();
+    return (data as any)?.name || FALLBACK_CITY;
+  } catch {
+    return FALLBACK_CITY;
+  }
+}
+
+/** Название города пункта проката — для строки «г. ...» в шапке договора. */
+export async function cityNameForLocation(locationId?: string | null): Promise<string> {
+  if (!locationId) return FALLBACK_CITY;
+  try {
+    const { data } = await (supabase.from("locations" as any) as any)
+      .select("city_id")
+      .eq("id", locationId)
+      .maybeSingle();
+    return await cityNameById((data as any)?.city_id);
+  } catch {
+    return FALLBACK_CITY;
   }
 }
