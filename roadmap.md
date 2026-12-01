@@ -1,4 +1,5 @@
 # Employee work schedule
+- [x] Чебоксары «Ярморочная 15»: скопировать шаблоны Люблино с новым адресом и 205 товаров с себестоимостью и нулевым остатком; сверка сохранённых данных успешна.
 - [x] Add a saved work schedule visible to staff of the selected location.
 - [x] Add shift creation/editing/deletion for owner, boss CRM and managers of the location.
 - [x] Remove Trackers from navigation without deleting tracker data.
