@@ -204,6 +204,13 @@
       "when": 1796147374364,
       "tag": "0028_revert_audit_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796290836832,
+      "tag": "0029_rental_defaults_skip_service",
+      "breakpoints": true
     }
   ]
 }
