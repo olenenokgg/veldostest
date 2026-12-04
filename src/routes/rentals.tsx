@@ -2050,7 +2050,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           <Select value={leadSource} onValueChange={setLeadSource}>
             <SelectTrigger className={ec("leadSource")}><SelectValue placeholder="Выберите" /></SelectTrigger>
             <SelectContent>
-              {["Авито", "Яндекс Про", "Сарафанное радио", "Яндекс карты", "Вернувшиеся"].map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+              {["Авито", "Яндекс Про", "Сарафанное радио", "Яндекс карты", "Вернулся с прошлых аренд"].map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
