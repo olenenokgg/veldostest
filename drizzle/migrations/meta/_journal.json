@@ -211,6 +211,13 @@
       "when": 1796290836832,
       "tag": "0029_rental_defaults_skip_service",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796427142875,
+      "tag": "0030_schedule_hide_owners",
+      "breakpoints": true
     }
   ]
 }
