@@ -1,5 +1,6 @@
 import { PaymentPicker } from "@/components/payment-picker";
 import { rentalBikeFields } from "@/lib/rental-bike";
+import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
 import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
@@ -117,6 +118,12 @@ function RentalsPage() {
       return rows;
     },
   });
+
+  useEffect(() => {
+    if (!viewing?.id || !rentals) return;
+    const updated = rentals.find((row) => row.id === viewing.id);
+    if (updated) setViewing(updated);
+  }, [rentals, viewing?.id]);
 
   // Натуральная сортировка по № договора (по убыванию), пустые — в конец.
   const naturalCmp = (a: string, b: string) =>
@@ -858,7 +865,7 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
             )}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}${extra?.batteries?.length ? ` · АКБ ${extra.batteries.join(", ")}` : ""}`} />
             <Info label="Период" value={`${periodLabel(rental.period)} · ${fmtShort(rental.start_date)}–${fmtShort(rental.end_date)}`} />
-            <Info label="Стоимость аренды" value={fmtMoney(Math.max(0, Number(rental.amount_paid ?? 0) - Number(extra?.extTotal ?? 0)))} />
+            <Info label="Стоимость аренды" value={fmtMoney(rentalPrice(rental, Number(extra?.extTotal ?? 0)))} />
             <Info label="Оплачено" value={fmtMoney(rental.amount_paid)} />
             <Info label="Залог" value={fmtMoney(rental.deposit)} />
             <Info label="Источник оплаты" value={sourceLabel(rental.payment_source, rental.payment_splits)} />
@@ -952,6 +959,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [contractNumber, setContractNumber] = useState(rental.contract_number ?? "");
   const [date, setDate] = useState<string>(() => toLocalInput(new Date(rental.start_date ?? Date.now())));
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
+  const [rentalPriceEdit, setRentalPriceEdit] = useState("");
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
   const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
   const [returnAt, setReturnAt] = useState<string>(() => toLocalInput(new Date(rental.end_date ?? Date.now())));
@@ -1059,10 +1067,16 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
 
   useEffect(() => {
     (async () => {
-      const [c, b] = await Promise.all([
+      const [c, b, extensions] = await Promise.all([
         rental.customer_id ? supabase.from("customers").select("*").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null } as any),
         rental.bike_id ? supabase.from("bikes").select("*").eq("id", rental.bike_id).maybeSingle() : Promise.resolve({ data: null } as any),
+        supabase.from("rental_extensions").select("amount").eq("rental_id", rental.id),
       ]);
+      if (extensions.error) {
+        toast.error(extensions.error.message);
+        return;
+      }
+      setRentalPriceEdit(String(rentalPrice(rental, (extensions.data ?? []).reduce((sum, extension) => sum + Number(extension.amount), 0))));
       const cu = c.data ?? {};
       setFullName(cu.full_name ?? "");
       setBirthDate(cu.birth_date ?? "");
@@ -1116,6 +1130,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const submit = async () => {
     setBusy(true);
     try {
+      const agreedPrice = parseRentalPrice(rentalPriceEdit);
       const { buildContractPdfBlob, buildHandoverPdfBlob, buildDamagePricingPdfBlob } = await import("@/lib/contract-pdf");
       let targetBikeId = currentBikeId;
       let bikeChanged = isOwner && targetBikeId !== rental.bike_id;
@@ -1166,10 +1181,11 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         },
         periodDays: effectivePeriodDays,
         startDate, endDate,
-        amount: Number(amount) || 0,
+        amount: agreedPrice,
         deposit: Number(deposit) || 0,
       };
       const overrides = {
+        rentalPrice: agreedPrice,
         contract: contractOv,
         handover: handoverOv,
         pricing: (pricingOv ?? []).map((p) => ({ label: p.label, price: /^\d+$/.test(p.price.trim()) ? Number(p.price) : p.price })),
@@ -1282,7 +1298,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
                   <div><Label>Дата и время договора</Label><Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-                  <div><Label>Сумма аренды, ₽</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+                  <div><Label htmlFor="rental-paid-edit">Оплачено, ₽</Label><Input id="rental-paid-edit" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                   <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
                   <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
                   <div className="col-span-2"><Label>Дата и время возврата</Label><Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} /></div>
@@ -1333,6 +1349,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
+                  <div><Label htmlFor="replacement-rental-price">Стоимость аренды, ₽</Label><Input id="replacement-rental-price" type="number" min="0" step="0.01" value={rentalPriceEdit} onChange={(e) => setRentalPriceEdit(e.target.value)} /></div>
                   <div><Label>Марка, модель</Label><Input value={model} onChange={(e) => setModel(e.target.value)} /></div>
                   <div><Label>№ велосипеда</Label><Input value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} /></div>
                   <div><Label>№ рамы</Label><Input value={frameNumber} onChange={(e) => setFrameNumber(e.target.value)} /></div>
