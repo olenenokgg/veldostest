@@ -1,5 +1,5 @@
 # Architecture rules
-- Customer workbook exports use an authenticated role-checked function with explicit location scoping and paginated history reads; browser generation creates one worksheet without widening RLS.
+- Customer Word exports use the authenticated role-checked function with explicit location scoping and paginated history reads; browser generation prepares a DOCX with profile and chronological history tables before the download click, without widening RLS.
 - Employee schedules use location-scoped RLS and a minimal staff roster RPC; membership checks reuse that RPC so managers need no access to other employees' role assignments.
 - Warehouse display uses `alphabeticalProducts` with Russian natural collation rather than stored manual positions so cached and newly created products share the same order.
 - Rental bike replacements use `rentalBikeFields` for both editor values and regenerated documents so no characteristics leak from the previous bike.

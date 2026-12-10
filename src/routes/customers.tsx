@@ -22,7 +22,7 @@ import { useLocationCtx } from "@/lib/location-context";
 import * as XLSX from "xlsx";
 import { useServerFn } from "@tanstack/react-start";
 import { getCustomerExport } from "@/lib/customer-export.functions";
-import { canExportCustomer, downloadCustomerWorkbook } from "@/lib/customer-export";
+import { canExportCustomer, customerWordBlob, downloadCustomerWord } from "@/lib/customer-export";
 
 
 export const Route = createFileRoute("/customers")({
@@ -324,14 +324,14 @@ export function HistoryDialog({ customer, onClose }: { customer: any; onClose: (
   const { isOwner, roles } = useAuth();
   const fetchExport = useServerFn(getCustomerExport);
   const preparedExport = useQuery({
-    queryKey: ["customer-export", customer?.id],
+    queryKey: ["customer-export-word", customer?.id],
     enabled: !!customer && !customer._registered && canExportCustomer(roles),
-    queryFn: () => fetchExport({ data: { customerId: customer.id } }),
+    queryFn: async () => customerWordBlob(await fetchExport({ data: { customerId: customer.id } })),
     staleTime: 0,
     retry: false,
   });
   const exportCustomer = () => {
-    if (preparedExport.data) downloadCustomerWorkbook(preparedExport.data);
+    if (preparedExport.data) downloadCustomerWord(preparedExport.data, customer.full_name);
     else toast.error(preparedExport.error instanceof Error ? preparedExport.error.message : "Не удалось выгрузить карточку");
   };
   const { data } = useQuery({
@@ -357,7 +357,7 @@ export function HistoryDialog({ customer, onClose }: { customer: any; onClose: (
         <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
         {canExportCustomer(roles) && !customer._registered && (
           <Button variant="outline" onClick={exportCustomer} disabled={preparedExport.isLoading}>
-            <Download className="h-4 w-4 mr-2" />{preparedExport.isLoading ? "Формирование…" : "Карточка в Excel"}
+            <Download className="h-4 w-4 mr-2" />{preparedExport.isLoading ? "Формирование…" : "Карточка в Word"}
           </Button>
         )}
         <div className="space-y-4">
