@@ -1,5 +1,7 @@
 import { PaymentPicker } from "@/components/payment-picker";
 import { rentalBikeFields } from "@/lib/rental-bike";
+import { rentalBatteryCount } from "@/lib/rental-batteries";
+import { RENTAL_BLOCKING_REPAIR_STATUS, repairBlocksRental } from "@/lib/rental-availability";
 import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
 import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
@@ -1097,7 +1099,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
       setColor(bk.color ?? "");
       setEstimatedValue(String(bk.estimated_value ?? 0));
       const ov = (rental.document_overrides ?? {}) as any;
-      setBatteryCount(String(ov.bikeBatteryCount ?? bk.battery_count ?? 2));
+      setBatteryCount(String(rentalBatteryCount(rental.battery_ids ?? [], ov.bikeBatteryCount ?? bk.battery_count ?? 2)));
       setBatteryType(String(ov.bikeBatteryType ?? "60V21Ah"));
       const mod = await import("@/lib/contract-pdf");
       const brand = mod.detectBikeBrand(bk.model);
@@ -1174,8 +1176,8 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         bike: {
           model, serial_number: serialNumber, frame_number: frameNumber, motor_number: motorNumber,
           color, estimated_value: Number(estimatedValue) || 0,
-          battery_count: Number(batteryCount) || 0,
           ...replacementFields,
+          battery_count: rentalBatteryCount(selectedBatteryIds, batteryCount),
           battery_type: batteryType || "60V21Ah",
           battery_numbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
         },
@@ -1194,7 +1196,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
         introHandover,
         extraContract,
         extraHandover,
-        bikeBatteryCount: replacementFields?.battery_count ?? (Number(batteryCount) || 0),
+        bikeBatteryCount: rentalBatteryCount(selectedBatteryIds, batteryCount),
         bikeBatteryType: batteryType || "60V21Ah",
         bikeBatteryNumbers: (editableBatteries ?? []).filter((b: any) => selectedBatteryIds.includes(b.id)).map((b: any) => b.number),
       };
@@ -1673,14 +1675,16 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       if (locationId) q = q.eq("location_id", locationId);
       else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
       else return [];
-      const { data } = await q;
+      const { data, error } = await q;
+      if (error) throw error;
       // Нельзя выдавать велосипед, у которого ремонт ещё не завершён
-      const { data: openRepairs } = await supabase
+      const { data: openRepairs, error: repairError } = await supabase
         .from("repairs")
-        .select("bike_id")
+        .select("bike_id,status")
         .not("bike_id", "is", null)
-        .neq("status", "paid_out");
-      const blocked = new Set((openRepairs ?? []).map((r: any) => r.bike_id as string));
+        .eq("status", RENTAL_BLOCKING_REPAIR_STATUS);
+      if (repairError) throw repairError;
+      const blocked = new Set((openRepairs ?? []).filter((r) => repairBlocksRental(r.status)).map((r) => r.bike_id));
       // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
       return (data ?? []).filter((b: any) => !blocked.has(b.id)).slice().sort((a: any, b: any) => {
         const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
@@ -1846,12 +1850,13 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         work_address: workAddress.trim() || null,
         city_id: cityId,
       };
-      const { data: openRepair } = await supabase
+      const { data: openRepair, error: repairError } = await supabase
         .from("repairs")
         .select("id,repair_number")
         .eq("bike_id", bikeId)
-        .neq("status", "paid_out")
+        .eq("status", RENTAL_BLOCKING_REPAIR_STATUS)
         .limit(1);
+      if (repairError) throw repairError;
       if ((openRepair ?? []).length > 0) {
         const num = (openRepair as any[])[0]?.repair_number;
         throw new Error(`Велосипед на ремонте${num ? ` (${num})` : ""} — выдача запрещена, пока ремонт не завершён`);
@@ -1897,7 +1902,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
           motor_number: bike?.motor_number,
           color: bike?.color,
           estimated_value: bike?.estimated_value,
-          battery_count: Number(batteryCount) || selectedBatteryIds.length || 0,
+          battery_count: rentalBatteryCount(selectedBatteryIds, batteryCount),
           battery_type: batteryType || "60V21Ah",
           battery_numbers: (availableBatteries ?? [])
             .filter((b: any) => selectedBatteryIds.includes(b.id))
@@ -1920,7 +1925,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
       const tplOverrides = await overridesForLocation(bike?.location_id ?? locationId);
       const overridesObj = {
         ...tplOverrides,
-        bikeBatteryCount: Number(batteryCount) || selectedBatteryIds.length || 0,
+        bikeBatteryCount: rentalBatteryCount(selectedBatteryIds, batteryCount),
         bikeBatteryType: batteryType || "60V21Ah",
         bikeBatteryNumbers: selectedNumbers,
       };

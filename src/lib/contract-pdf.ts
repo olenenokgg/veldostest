@@ -3,6 +3,7 @@
 import pdfMake from "pdfmake/build/pdfmake";
 import pdfFonts from "pdfmake/build/vfs_fonts";
 import { contractCityLine } from "@/lib/contract-city";
+import { rentalBatteryCount } from "@/lib/rental-batteries";
 
 // pdfmake 0.3.x: vfs_fonts экспортирует объект со шрифтами;
 // регистрировать его нужно через addVirtualFileSystem (а не присваиванием .vfs).
@@ -372,11 +373,11 @@ function signaturesBlock(d: ContractData, lessor: Lessor, asTable: boolean): any
 }
 
 function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): ContractData {
-  if (!overrides) return d;
   const bike = { ...d.bike };
-  if (overrides.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
-  if (overrides.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
-  if (overrides.bikeBatteryNumbers !== undefined) bike.battery_numbers = overrides.bikeBatteryNumbers;
+  if (overrides?.bikeBatteryCount !== undefined) bike.battery_count = overrides.bikeBatteryCount;
+  if (overrides?.bikeBatteryType !== undefined) bike.battery_type = overrides.bikeBatteryType;
+  if (overrides?.bikeBatteryNumbers !== undefined) bike.battery_numbers = overrides.bikeBatteryNumbers;
+  bike.battery_count = rentalBatteryCount(bike.battery_numbers ?? [], bike.battery_count);
   return { ...d, bike };
 }
 
