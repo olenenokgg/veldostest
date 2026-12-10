@@ -20,9 +20,22 @@ import { fmtDate, fmtDateTime, fmtMoney, periodLabel, maskPhone, normalizePhone 
 import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 import * as XLSX from "xlsx";
+import { useServerFn } from "@tanstack/react-start";
+import { getCustomerExport } from "@/lib/customer-export.functions";
+import { canExportCustomer, downloadCustomerWorkbook } from "@/lib/customer-export";
 
 
-export const Route = createFileRoute("/customers")({ component: () => <AppShell><CustomersPage /></AppShell> });
+export const Route = createFileRoute("/customers")({
+  head: () => ({ meta: [
+    { title: "Клиенты — Veldos" },
+    { name: "description", content: "Карточки клиентов и история аренды и ремонта Veldos." },
+    { property: "og:title", content: "Клиенты — Veldos" },
+    { property: "og:description", content: "Карточки клиентов и история аренды и ремонта Veldos." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><CustomersPage /></AppShell>,
+});
 
 const PAYMENT_SOURCES = [
   { value: "yandex_pro", label: "Яндекс.Про" },
@@ -308,7 +321,19 @@ function EditCustomerDialog({ customer, cityId, onClose, onDone }: { customer: a
 }
 
 export function HistoryDialog({ customer, onClose }: { customer: any; onClose: () => void }) {
-  const { isOwner } = useAuth();
+  const { isOwner, roles } = useAuth();
+  const fetchExport = useServerFn(getCustomerExport);
+  const preparedExport = useQuery({
+    queryKey: ["customer-export", customer?.id],
+    enabled: !!customer && !customer._registered && canExportCustomer(roles),
+    queryFn: () => fetchExport({ data: { customerId: customer.id } }),
+    staleTime: 0,
+    retry: false,
+  });
+  const exportCustomer = () => {
+    if (preparedExport.data) downloadCustomerWorkbook(preparedExport.data);
+    else toast.error(preparedExport.error instanceof Error ? preparedExport.error.message : "Не удалось выгрузить карточку");
+  };
   const { data } = useQuery({
     queryKey: ["customer-history", customer?.id],
     enabled: !!customer,
@@ -330,6 +355,11 @@ export function HistoryDialog({ customer, onClose }: { customer: any; onClose: (
     <Dialog open={!!customer} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Карточка клиента: {customer.full_name}</DialogTitle></DialogHeader>
+        {canExportCustomer(roles) && !customer._registered && (
+          <Button variant="outline" onClick={exportCustomer} disabled={preparedExport.isLoading}>
+            <Download className="h-4 w-4 mr-2" />{preparedExport.isLoading ? "Формирование…" : "Карточка в Excel"}
+          </Button>
+        )}
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Info label="Телефон" value={customer.phone ?? "—"} />
