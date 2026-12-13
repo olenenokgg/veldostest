@@ -218,6 +218,20 @@
       "when": 1796427142875,
       "tag": "0030_schedule_hide_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797202088688,
+      "tag": "0031_swap_rental_bike",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797202145800,
+      "tag": "0032_sync_bike_status_on_rental_delete_and_return",
+      "breakpoints": true
     }
   ]
 }

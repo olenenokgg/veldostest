@@ -191,8 +191,6 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
     if (error) { setBusy(false); return toast.error(error.message); }
     if (sendToRepair) {
       await supabase.from("bikes").update({ status: "maintenance", repair_note: repairNote.trim() || "Требуется ремонт" }).eq("id", rental.bike_id);
-    } else {
-      await supabase.from("bikes").update({ status: "available" }).eq("id", rental.bike_id);
     }
 
     {

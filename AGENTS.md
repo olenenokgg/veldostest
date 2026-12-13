@@ -2,7 +2,8 @@
 - Customer Word exports use the authenticated role-checked function with explicit location scoping and paginated history reads; browser generation prepares a DOCX with profile and chronological history tables before the download click, without widening RLS.
 - Employee schedules use location-scoped RLS and a minimal staff roster RPC; membership checks reuse that RPC so managers need no access to other employees' role assignments.
 - Warehouse display uses `alphabeticalProducts` with Russian natural collation rather than stored manual positions so cached and newly created products share the same order.
-- Rental bike replacements use `rentalBikeFields` for both editor values and regenerated documents so no characteristics leak from the previous bike.
+- Rental bike replacements go only through the `swap_rental_bike` database function (rental, both bike statuses and swap log in one transaction) and add an Appendix 3 PDF built from `rentalBikeFields`; the contract editor never changes the rented bike, so a partial failure cannot desynchronise statuses.
+- Bike status on rental return, cancellation and deletion is set by the `sync_bike_on_rental` trigger; client code only sends a returned bike to maintenance, so a bike held by another open contract or under repair is never released.
 - Rental documents use `rentalBatteryCount` with selected batteries taking precedence over manual/default counts so issued equipment cannot be overwritten by a saved zero.
 - New rental repair checks share `rental-availability` and block only `in_progress` repairs so completed repairs agree with the database's release-to-available transition.
 - Rental bicycle options share one user-and-location-scoped query, warmed on the rental page with parallel bounded reads and explicit error/retry states, so opening the issue dialog does not wait on sequential requests or cache premature empty results.

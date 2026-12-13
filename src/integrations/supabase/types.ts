@@ -1559,6 +1559,14 @@ export type Database = {
         Args: { p_actor: string; p_log_id: string }
         Returns: undefined
       }
+      swap_rental_bike: {
+        Args: { _new_bike_id: string; _rental_id: string }
+        Returns: {
+          from_bike_id: string
+          swapped_at: string
+          to_bike_id: string
+        }[]
+      }
       user_has_location: {
         Args: { _location_id: string; _user_id: string }
         Returns: boolean
