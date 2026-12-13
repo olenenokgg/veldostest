@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { saleAmountError } from "@/lib/product-sales";
 import { alphabeticalProducts } from "@/lib/product-order";
 import { paymentFields, splitError, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
@@ -40,6 +41,7 @@ function ShopPage() {
   const { isOwner, isManager, isBoss } = useAuth();
   const canAddProduct = isOwner || isManager;
   const canEditStock = isOwner || isBoss;
+  const canWriteoff = isOwner || isBoss || isManager;
   const { locationId, cityId, locations } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const noLocations = locations.length === 0;
@@ -142,7 +144,7 @@ function ShopPage() {
                     <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenSell(p.id)}>
                       <ShoppingCart className="h-4 w-4 mr-1" /> Продать
                     </Button>
-                    {(isOwner || isBoss) && (
+                    {canWriteoff && (
                       <Button size="sm" variant="outline" disabled={p.stock === 0} onClick={() => setOpenWriteoff(p.id)} title="Списать брак">
                         <AlertTriangle className="h-4 w-4 mr-1" /> Списать
                       </Button>
@@ -291,6 +293,8 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
     e.preventDefault();
     const q = Number(qty), t = Number(total) || 0;
     const unit = q > 0 ? t / q : 0;
+    const amountErr = saleAmountError(t);
+    if (amountErr) return toast.error(amountErr);
     const splitErr = splitError(paymentSource, paymentSplits, t);
     if (splitErr) return toast.error(splitErr);
     const { error } = await (supabase.from("product_sales") as any).insert({

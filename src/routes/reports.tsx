@@ -1,4 +1,5 @@
 import { repairIncomeFilter, repairIncomeDate } from "@/lib/repair-income";
+import { saleRevenue, salesSummary } from "@/lib/product-sales";
 import { amountBySource, paymentParts } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -159,7 +160,7 @@ function ReportsPage() {
       if (locFilter !== null) {
         if (locFilter.length === 0) {
           return {
-            itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0,
+            itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0, writtenOffQty: 0, writtenOffCost: 0,
             rentalsTotal: 0, damageTotal: 0, otherChargeTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, qrCommission: 0,
             rentalsYandexCommission: 0, rentalsQrCommission: 0, rentalsCardCommission: 0,
@@ -212,8 +213,13 @@ function ReportsPage() {
         .gte("created_at", fromIso).lte("created_at", toIso);
 
 
+      const writeoffsQ = (supabase.from("product_writeoffs") as any)
+        .select("id,qty,created_at,product_id,product:products(cost)")
+        .gte("created_at", fromIso).lte("created_at", toIso);
+
       if (productIds !== null) {
         salesQ.in("product_id", productIds);
+        writeoffsQ.in("product_id", productIds);
         productsQ.in("location_id", locFilter!);
       }
       if (bikeIds !== null) {
@@ -234,19 +240,16 @@ function ReportsPage() {
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ]);
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes, writeoffsRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ, writeoffsQ]);
+      if (writeoffsRes.error) throw writeoffsRes.error;
 
       const unitCostOf = (r: any) =>
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
-      const salesRows = sales.data ?? [];
-      // Выручка = фактически полученная сумма продажи (кол-во × цена продажи)
-      const rowRevenue = (r: any) =>
-        r.total != null ? Number(r.total) : Number(r.unit_price ?? r.product?.price ?? 0) * Number(r.quantity || 0);
-      const itemsSold = salesRows.reduce((s, r: any) => s + Number(r.quantity || 0), 0);
-      const salesTotal = salesRows.reduce((s, r: any) => s + rowRevenue(r), 0);
-      const salesCost = salesRows.reduce((s, r: any) => s + unitCostOf(r) * Number(r.quantity || 0), 0);
-      const salesProfit = salesTotal - salesCost;
+      // Списания (и старые «продажи за 0 ₽») не входят в выручку и себестоимость проданного
+      const { sold: salesRows, itemsSold, salesCount, salesTotal, salesCost, salesProfit, writtenOffQty, writtenOffCost } =
+        salesSummary((sales.data ?? []) as any[], (writeoffsRes.data ?? []) as any[]);
+      const rowRevenue = saleRevenue;
 
       const rentalsRows = (rentals.data ?? []) as any[];
       const extRows = ((extRes.data ?? []) as any[]).filter((e) => e.rental?.status !== "pending");
@@ -393,7 +396,7 @@ function ReportsPage() {
       const totalProfit = -expensesTotal + salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
 
       return {
-        itemsSold, salesTotal, salesCost, salesProfit,
+        itemsSold, salesTotal, salesCost, salesProfit, writtenOffQty, writtenOffCost,
         rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
         rentalsYandexCommission, rentalsQrCommission, rentalsCardCommission,
@@ -405,7 +408,7 @@ function ReportsPage() {
         expensesTotal, expensesCount: expenseRows.length, perExpense: Object.values(perExpenseMap),
         perProduct: Object.values(perProduct),
         products: productsRows,
-        salesCount: salesRows.length,
+        salesCount,
         rentalsCount: rentalsRows.length,
         repairsCount: repairsRows.length,
         bikeSaleItems, bikeSaleTotal, bikeSaleCost, bikeSaleProfit,
@@ -565,6 +568,7 @@ function ReportsPage() {
                 row("Выручка с продаж", fmtMoney(data.salesTotal)),
                 row("Себестоимость проданного", fmtMoney(data.salesCost)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
+                row("Списано со склада (не учитывается в прибыли)", `${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -919,6 +923,7 @@ function ReportsPage() {
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
             <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
+            <Line label="Списано со склада (не учитывается в прибыли)" value={`${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`} muted />
           </BlockCard>
 
           <BlockCard title="Продажа велосипедов" accent="primary" onDetails={() => setDetailKey("bikeSales")}>
