@@ -59,7 +59,7 @@ export function useRealtimeSync() {
       .on("postgres_changes", { event: "*", schema: "public", table: "repairs" }, () => {
         invalidate([
           "repairs", "dashboard-stats", "report", "bike-profit",
-          "customer-history", "bikes", "bikes-all",
+          "customer-history", "bikes", "bikes-all", "bikes-available",
         ]);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => {

@@ -1,7 +1,8 @@
 import { PaymentPicker } from "@/components/payment-picker";
 import { rentalBikeFields } from "@/lib/rental-bike";
 import { rentalBatteryCount } from "@/lib/rental-batteries";
-import { RENTAL_BLOCKING_REPAIR_STATUS, repairBlocksRental } from "@/lib/rental-availability";
+import { RENTAL_BLOCKING_REPAIR_STATUS } from "@/lib/rental-availability";
+import { rentalBikeOptions } from "@/lib/rental-bike-options";
 import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
 import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
@@ -74,9 +75,11 @@ const clientNotes = (notes?: string | null) => {
 
 function RentalsPage() {
   const qc = useQueryClient();
-  const { isOwner } = useAuth();
-  const { locationId, cityId, locations } = useLocationCtx();
+  const { isOwner, user } = useAuth();
+  const { locationId, cityId, locations, loading: locationsLoading } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
+  // Warm the exact same scoped list before the employee opens the issue dialog.
+  useQuery(rentalBikeOptions(user?.id, locationId ? [locationId] : cityLocationIds, !locationsLoading));
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "active" | "pending" | "archive">("active");
   const [sortKey, setSortKey] = useState<string>("default");
@@ -1599,7 +1602,8 @@ function Info({ label, value }: { label: string; value: any }) {
 
 function NewRentalForm({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
-  const { locationId, cityId, locations } = useLocationCtx();
+  const { user } = useAuth();
+  const { locationId, cityId, locations, loading: locationsLoading } = useLocationCtx();
   const cityLocationIds = locations.filter((l) => l.city_id === cityId).map((l) => l.id);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -1667,32 +1671,9 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
     },
   });
 
-  const { data: bikes } = useQuery({
-    queryKey: ["bikes-available", locationId ?? cityId],
-    queryFn: async () => {
-      // Показываем только реально доступные велосипеды — даже для исторических договоров.
-      let q = supabase.from("bikes").select("id,model,serial_number,frame_number,motor_number,color,estimated_value,battery_count,location_id,status,price_week_1,price_week_2,price_month_1").eq("status", "available");
-      if (locationId) q = q.eq("location_id", locationId);
-      else if (cityLocationIds.length > 0) q = q.in("location_id", cityLocationIds);
-      else return [];
-      const { data, error } = await q;
-      if (error) throw error;
-      // Нельзя выдавать велосипед, у которого ремонт ещё не завершён
-      const { data: openRepairs, error: repairError } = await supabase
-        .from("repairs")
-        .select("bike_id,status")
-        .not("bike_id", "is", null)
-        .eq("status", RENTAL_BLOCKING_REPAIR_STATUS);
-      if (repairError) throw repairError;
-      const blocked = new Set((openRepairs ?? []).filter((r) => repairBlocksRental(r.status)).map((r) => r.bike_id));
-      // Натуральная сортировка: модель -> серийный номер (1, 2, 10, а не 1, 10, 2)
-      return (data ?? []).filter((b: any) => !blocked.has(b.id)).slice().sort((a: any, b: any) => {
-        const m = String(a.model ?? "").localeCompare(String(b.model ?? ""), "ru", { numeric: true, sensitivity: "base" });
-        if (m !== 0) return m;
-        return String(a.serial_number ?? "").localeCompare(String(b.serial_number ?? ""), "ru", { numeric: true, sensitivity: "base" });
-      });
-    },
-  });
+  const { data: bikes, isPending: bikesPending, isFetching: bikesFetching, isError: bikesError, refetch: refetchBikes } = useQuery(
+    rentalBikeOptions(user?.id, locationId ? [locationId] : cityLocationIds, !locationsLoading),
+  );
 
   const { data: customers } = useQuery({
     queryKey: ["customers-list", cityId],
@@ -2077,8 +2058,11 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
         <div className="space-y-2">
           <Label>Велосипед</Label>
           <Select value={bikeId} onValueChange={setBikeId}>
-            <SelectTrigger className={ec("bikeId")}><SelectValue placeholder="Выберите велосипед" /></SelectTrigger>
+            <SelectTrigger className={ec("bikeId")} aria-label="Велосипед"><SelectValue placeholder={bikesPending ? "Загрузка велосипедов…" : "Выберите велосипед"} /></SelectTrigger>
             <SelectContent>
+              {bikesPending && <div className="px-2 py-3 text-sm text-muted-foreground" role="status">Загрузка велосипедов…</div>}
+              {bikesError && <div className="px-2 py-3 text-sm text-destructive" role="alert">Не удалось загрузить список велосипедов</div>}
+              {!bikesPending && !bikesError && !bikes?.length && <div className="px-2 py-3 text-sm text-muted-foreground">Нет доступных велосипедов на выбранной точке</div>}
               {(bikes ?? []).map((b: any) => (
                 <SelectItem key={b.id} value={b.id}>
                   {b.model} · №{b.serial_number ?? "—"}{b.frame_number ? ` · рама ${b.frame_number}` : ""}
@@ -2086,6 +2070,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
               ))}
             </SelectContent>
           </Select>
+          {bikesError && <div className="space-y-1"><p className="text-sm text-destructive">Не удалось обновить список велосипедов</p><Button type="button" variant="outline" size="sm" disabled={bikesFetching} onClick={() => void refetchBikes()}>{bikesFetching ? "Загрузка…" : "Повторить загрузку"}</Button></div>}
         </div>
         <div className="space-y-2">
           <Label>Модель (для Прил. №2 — прайс повреждений)</Label>

@@ -5,6 +5,7 @@
 - Rental bike replacements use `rentalBikeFields` for both editor values and regenerated documents so no characteristics leak from the previous bike.
 - Rental documents use `rentalBatteryCount` with selected batteries taking precedence over manual/default counts so issued equipment cannot be overwritten by a saved zero.
 - New rental repair checks share `rental-availability` and block only `in_progress` repairs so completed repairs agree with the database's release-to-available transition.
+- Rental bicycle options share one user-and-location-scoped query, warmed on the rental page with parallel bounded reads and explicit error/retry states, so opening the issue dialog does not wait on sequential requests or cache premature empty results.
 - Rental replacement prices use `document_overrides.rentalPrice` and `rental-price.ts`, independently of received payments and extensions, so changing an agreed price does not rewrite revenue.
 - Shift totals and cash balance share `src/lib/shift-report.ts` across the daily page and automatic archive so their accounting stays consistent.
 - Rental deposits are separate cash liabilities, never sales revenue; legacy archive data may lack deposit totals and must remain readable.
