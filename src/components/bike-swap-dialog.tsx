@@ -8,10 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/lib/auth";
-import { bikeSwapDocName, swapCandidates } from "@/lib/bike-swap";
+import { bikeSwapDocName, bikeSwapOverrides, swapCandidates } from "@/lib/bike-swap";
 import { rentalBikeFields } from "@/lib/rental-bike";
 import { rentalBikeOptions } from "@/lib/rental-bike-options";
-import { parseRentalPrice } from "@/lib/rental-price";
+import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
 import type { DocItem } from "@/components/docs-upload";
 
 type Swapped = { fromBikeId: string; toBikeId: string; at: Date };
@@ -32,15 +32,15 @@ export function BikeSwapDialog({ rental, onClose, onDone }: { rental: any; onClo
 
   const attachAppendix = async (swap: Swapped) => {
     const batteryIds: string[] = Array.isArray(rental.battery_ids) ? rental.battery_ids : [];
-    const [fresh, customer, oldBike, newBike, batteries] = await Promise.all([
+    const [fresh, customer, newBike, batteries, extensions] = await Promise.all([
       supabase.from("rentals").select("documents,document_overrides,contract_number,start_date,end_date,amount_paid,deposit").eq("id", rental.id).single(),
       rental.customer_id ? supabase.from("customers").select("*").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-      supabase.from("bikes").select(BIKE_COLUMNS).eq("id", swap.fromBikeId).single(),
       supabase.from("bikes").select(BIKE_COLUMNS).eq("id", swap.toBikeId).single(),
       batteryIds.length > 0 ? supabase.from("batteries").select("number").in("id", batteryIds) : Promise.resolve({ data: [], error: null }),
+      supabase.from("rental_extensions").select("amount").eq("rental_id", rental.id),
     ]);
-    for (const res of [fresh, customer, oldBike, newBike, batteries]) if (res.error) throw res.error;
-    if (!fresh.data || !oldBike.data || !newBike.data) throw new Error("Не удалось прочитать данные аренды");
+    for (const res of [fresh, customer, newBike, batteries, extensions]) if (res.error) throw res.error;
+    if (!fresh.data || !newBike.data) throw new Error("Не удалось прочитать данные аренды");
 
     const [{ buildBikeSwapPdfBlob }, templates] = await Promise.all([import("@/lib/contract-pdf"), import("@/lib/contract-templates")]);
     const [template, city] = await Promise.all([templates.overridesForLocation(locationId), templates.cityNameForLocation(locationId)]);
@@ -48,6 +48,9 @@ export function BikeSwapDialog({ rental, onClose, onDone }: { rental: any; onClo
     const newPrice = price.trim() ? parseRentalPrice(price) : undefined;
     const start = new Date(fresh.data.start_date);
     const end = new Date(fresh.data.end_date);
+    const extensionTotal = (extensions.data ?? []).reduce((sum: number, e: any) => sum + Number(e.amount), 0);
+    const overrides = bikeSwapOverrides(template, saved);
+    const batteryNumbers = (batteries.data ?? []).map((b: any) => String(b.number));
     const c: Record<string, any> = customer.data ?? {};
     const blob = await buildBikeSwapPdfBlob(
       {
@@ -67,15 +70,20 @@ export function BikeSwapDialog({ rental, onClose, onDone }: { rental: any; onClo
           additional_phone: c["additional_phone"] ?? null,
           additional_phone_owner: c["additional_phone_owner"] ?? null,
         },
-        bike: { ...rentalBikeFields(newBike.data), battery_numbers: (batteries.data ?? []).map((b: any) => String(b.number)) },
+        // Аккумуляторы остаются прежними: их число берётся из аренды, а не из карточки нового велосипеда.
+        bike: {
+          ...rentalBikeFields(newBike.data),
+          battery_count: typeof saved["bikeBatteryCount"] === "number" ? saved["bikeBatteryCount"] : newBike.data.battery_count ?? 0,
+          battery_numbers: batteryNumbers,
+        },
         periodDays: Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400_000)),
         startDate: start,
         endDate: end,
-        amount: Number(fresh.data.amount_paid) || 0,
+        amount: newPrice ?? rentalPrice(fresh.data, extensionTotal),
         deposit: Number(fresh.data.deposit) || 0,
       },
-      { date: swap.at, oldBike: rentalBikeFields(oldBike.data), ...(newPrice === undefined ? {} : { newPrice }) },
-      { ...template, ...(saved["lessor"] ? { lessor: saved["lessor"] } : {}), ...(saved["introHandover"] ? { introHandover: saved["introHandover"] } : {}) },
+      swap.at,
+      overrides,
     );
 
     const doc: DocItem = { name: bikeSwapDocName(fresh.data.contract_number, swap.at), path: `rentals/${rental.id}/bike-swap-${swap.at.getTime()}.pdf` };
@@ -151,7 +159,7 @@ export function BikeSwapDialog({ rental, onClose, onDone }: { rental: any; onClo
                 <Label htmlFor="swap-price">Новая стоимость аренды, ₽</Label>
                 <Input id="swap-price" type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Не меняется" />
               </div>
-              <p className="text-xs text-muted-foreground">Договор и акт не переформировываются: к документам аренды добавится Приложение №3 о замене велосипеда.</p>
+              <p className="text-xs text-muted-foreground">Договор и акт не переформировываются: к документам аренды добавится Приложение №3 — текст договора с данными нового велосипеда.</p>
             </>
           )}
           <Button className="w-full" disabled={busy || (!swapped && !newBikeId)} onClick={() => void submit()}>

@@ -17,3 +17,16 @@ export function bikeSwapDocName(contractNumber: string | null | undefined, at: D
   const pad = (n: number) => String(n).padStart(2, "0");
   return `Приложение3_Замена_велосипеда_${number}_${pad(at.getDate())}.${pad(at.getMonth() + 1)}.${at.getFullYear()}.pdf`;
 }
+
+const CONTRACT_TEXT_KEYS = ["contract", "introContract", "extraContract", "lessor", "bikeBatteryType"] as const;
+
+// Appendix 3 repeats this rental's contract wording: its own saved edits win over the location template.
+// Saved battery numbers are left out because the appendix lists the batteries the rental holds now.
+export function bikeSwapOverrides(template: Record<string, unknown>, saved: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of CONTRACT_TEXT_KEYS) {
+    const value = saved[key] ?? template[key];
+    if (value !== undefined && value !== null) out[key] = value;
+  }
+  return out;
+}

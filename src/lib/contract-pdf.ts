@@ -381,7 +381,8 @@ function applyBikeOverrides(d: ContractData, overrides?: DocumentOverrides): Con
   return { ...d, bike };
 }
 
-function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): any {
+// Текст договора целиком; его же повторяет Приложение №3 с данными нового Велосипеда.
+function contractBody(dRaw: ContractData, overrides: DocumentOverrides | undefined, signedAt: Date): any[] {
   const d = applyBikeOverrides(dRaw, overrides);
   const t = tokens(d);
   const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
@@ -394,21 +395,25 @@ function buildContractDoc(dRaw: ContractData, overrides?: DocumentOverrides): an
   const before = blocks.slice(0, idx + 1);
   const after = blocks.slice(idx + 1);
 
+  return [
+    { text: `Договор аренды электрического велосипеда № ${d.contractNumber || "—"}`, bold: true, fontSize: 12, alignment: "center", margin: [0, 0, 0, 10] },
+    { columns: [{ text: contractCityLine(d.city), alignment: "left" }, { text: fmtDateRu(signedAt), alignment: "right" }], margin: [0, 0, 0, 10] },
+    renderIntro(intro, customerText, t),
+    ...renderBlocks(before, overrides?.contract, t),
+    bikeTable(d, false),
+    ...renderBlocks(after, overrides?.contract, t),
+    ...renderBlocks((overrides?.extraContract ?? []) as Block[], overrides?.contract, t),
+    { text: "10. Адреса, реквизиты и подписи Сторон", bold: true, margin: [0, 10, 0, 4] },
+    signaturesBlock(d, lessor, true),
+  ];
+}
+
+function buildContractDoc(d: ContractData, overrides?: DocumentOverrides): any {
   return {
     pageSize: "A4",
     pageMargins: [40, 40, 40, 40],
     defaultStyle: { font: "Roboto", fontSize: 9, lineHeight: 1.25 },
-    content: [
-      { text: `Договор аренды электрического велосипеда № ${d.contractNumber || "—"}`, bold: true, fontSize: 12, alignment: "center", margin: [0, 0, 0, 10] },
-      { columns: [{ text: contractCityLine(d.city), alignment: "left" }, { text: fmtDateRu(d.date), alignment: "right" }], margin: [0, 0, 0, 10] },
-      renderIntro(intro, customerText, t),
-      ...renderBlocks(before, overrides?.contract, t),
-      bikeTable(d, false),
-      ...renderBlocks(after, overrides?.contract, t),
-      ...renderBlocks((overrides?.extraContract ?? []) as Block[], overrides?.contract, t),
-      { text: "10. Адреса, реквизиты и подписи Сторон", bold: true, margin: [0, 10, 0, 4] },
-      signaturesBlock(d, lessor, true),
-    ],
+    content: contractBody(d, overrides, d.date),
   };
 }
 
@@ -876,60 +881,19 @@ export async function buildReturnActPdfBlob(d: ContractData, ret: ReturnActData,
 }
 
 // ---------- Приложение №3: замена Велосипеда (договор не переформируется) ----------
-export type BikeSwapActData = {
-  date: Date;
-  oldBike: ContractData["bike"];
-  /** Задаётся только когда при замене согласована новая стоимость аренды. */
-  newPrice?: number;
-};
-
-function swapBikeTable(bike: ContractData["bike"]): any {
-  const rows: Array<[string, string]> = [
-    ["Марка, модель", bike.model || "—"],
-    ["№ электровелосипеда", bike.serial_number || "—"],
-    ["Рама", bike.frame_number || "—"],
-    ["Мотор", bike.motor_number || "—"],
-    ["Цвет", bike.color || "—"],
-    ["Оценочная стоимость", bike.estimated_value ? `${Number(bike.estimated_value).toLocaleString("ru-RU")} рублей` : "—"],
-  ];
-  return {
-    table: { widths: ["35%", "65%"], body: rows.map(([k, v]) => [{ text: k, bold: true }, { text: v }]) },
-    margin: [0, 6, 0, 8],
-  };
-}
-
-export function buildBikeSwapDoc(d: ContractData, swap: BikeSwapActData, overrides?: DocumentOverrides): any {
-  const t = tokens(d);
-  const lessor = overrides?.lessor ?? DEFAULT_LESSOR;
-  const intro = overrides?.introHandover ?? DEFAULT_HANDOVER_INTRO;
-  const customerText = customerDescriptorText(d) || d.customer.full_name;
-  const batteries = (d.bike.battery_numbers ?? []).filter(Boolean);
-  const p = (text: string) => ({ text, margin: [0, 0, 0, 4] });
+// Повторяет текст договора; `d.bike` — новый Велосипед, `d.amount` — действующая стоимость аренды.
+export function buildBikeSwapDoc(d: ContractData, swapDate: Date, overrides?: DocumentOverrides): any {
   return {
     pageSize: "A4",
-    pageMargins: [36, 32, 36, 32],
+    pageMargins: [40, 40, 40, 40],
     defaultStyle: { font: "Roboto", fontSize: 9, lineHeight: 1.25 },
     content: [
-      { text: `Приложение №3\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.`, alignment: "right", fontSize: 8, margin: [0, 0, 0, 10] },
-      { text: "Акт замены Велосипеда", bold: true, fontSize: 13, alignment: "center", margin: [0, 0, 0, 8] },
-      { columns: [{ text: contractCityLine(d.city), alignment: "left" }, { text: fmtDateRu(swap.date), alignment: "right" }], margin: [0, 0, 0, 8] },
-      renderIntro(intro, customerText, t),
-      p("1. Арендатор возвратил, а Арендодатель принял Велосипед, ранее переданный Арендатору по Договору:"),
-      swapBikeTable(swap.oldBike),
-      p("2. Взамен Арендодатель передал, а Арендатор принял во временное владение и пользование Велосипед:"),
-      swapBikeTable(d.bike),
-      p(`3. Аккумуляторные батареи${batteries.length > 0 ? ` (№ ${batteries.join(", ")})` : ""} и иное имущество, переданные Арендатору по Акту приёма-передачи (Приложение №1), остаются у Арендатора без изменений.`),
-      p(swap.newPrice === undefined
-        ? "4. С момента подписания настоящего Приложения условия Договора применяются к Велосипеду, указанному в п. 2. Срок аренды, размер арендной платы и залога не изменяются."
-        : `4. С момента подписания настоящего Приложения условия Договора применяются к Велосипеду, указанному в п. 2. Стоимость аренды составляет ${moneyWords(swap.newPrice)}. Срок аренды и размер залога не изменяются.`),
-      p("5. Арендатор осмотрел переданный Велосипед, претензий к его техническому состоянию и комплектности не имеет."),
-      p("6. Настоящее Приложение является неотъемлемой частью Договора и составлено в двух экземплярах, по одному для каждой из Сторон."),
-      { text: "", margin: [0, 0, 0, 8] },
-      signaturesBlock(d, lessor, false),
+      { text: `Приложение №3\nк Договору аренды электрического Велосипеда № ${d.contractNumber || "—"}\nот ${fmtDateRu(d.date)} г.\n(замена Велосипеда)`, alignment: "right", fontSize: 8, margin: [0, 0, 0, 10] },
+      ...contractBody(d, overrides, swapDate),
     ],
   };
 }
 
-export async function buildBikeSwapPdfBlob(d: ContractData, swap: BikeSwapActData, overrides?: DocumentOverrides): Promise<Blob> {
-  return toBlob(buildBikeSwapDoc(d, swap, overrides));
+export async function buildBikeSwapPdfBlob(d: ContractData, swapDate: Date, overrides?: DocumentOverrides): Promise<Blob> {
+  return toBlob(buildBikeSwapDoc(d, swapDate, overrides));
 }
