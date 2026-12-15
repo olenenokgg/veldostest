@@ -232,6 +232,13 @@
       "when": 1797202145800,
       "tag": "0032_sync_bike_status_on_rental_delete_and_return",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797324610630,
+      "tag": "0033_allow_long_rental_extension_history",
+      "breakpoints": true
     }
   ]
 }

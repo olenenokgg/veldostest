@@ -8,6 +8,7 @@
 - New rental repair checks share `rental-availability` and block only `in_progress` repairs so completed repairs agree with the database's release-to-available transition.
 - Rental bicycle options share one user-and-location-scoped query, warmed on the rental page with parallel bounded reads and explicit error/retry states, so opening the issue dialog does not wait on sequential requests or cache premature empty results.
 - Rental replacement prices use `document_overrides.rentalPrice` and `rental-price.ts`, independently of received payments and extensions, so changing an agreed price does not rewrite revenue.
+- Rental extension history remains in rental notes with a 20,000-character database limit so long-running contracts stay extendable; never restore the legacy 2,000-character cap.
 - Shift totals and cash balance share `src/lib/shift-report.ts` across the daily page and automatic archive so their accounting stays consistent.
 - Rental deposits are separate cash liabilities, never sales revenue; legacy archive data may lack deposit totals and must remain readable.
 - Split payments are stored as `payment_source = "mixed"` plus `payment_splits` [{source, amount}]; every total/commission must go through `paymentParts`/`amountBySource` in `src/lib/finance.ts` so split rows are counted per method.
