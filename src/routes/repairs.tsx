@@ -57,9 +57,9 @@ function statusBadge(r: any) {
 }
 
 function paymentLabel(src: string | null | undefined) {
-  if (src === "qr") return "QR";
-  if (src === "card") return "Банковская карта";
-  if (src === "yandex_pro") return "Яндекс.Про";
+  if (src === "qr") return "Qr";
+  if (src === "card") return "Карта";
+  if (src === "yandex_pro") return "Безналичные";
   if (src === "cash") return "Наличные";
   return "—";
 }

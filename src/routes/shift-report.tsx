@@ -47,10 +47,10 @@ function lines(d: ShiftData, cash: number) {
       ["Залоги возвращены · наличные", `${d.deposits.returned.count} шт. · ${fmtMoney(d.deposits.returned.amount)}`],
     ] : []),
     null,
-    ["QR", fmtMoney(d.pay.qr)],
+    ["Qr", fmtMoney(d.pay.qr)],
     ["Карта", fmtMoney(d.pay.card)],
     ["Наличные", fmtMoney(d.pay.cash)],
-    ...(d.pay.other ? [["Другое (Яндекс.Про и пр.)", fmtMoney(d.pay.other)]] : []),
+    ...(d.pay.other ? [["Другое (Безналичные и пр.)", fmtMoney(d.pay.other)]] : []),
     ["Остаток в кассовом ящике", fmtMoney(cash)],
     ["Выручка", fmtMoney(d.revenue)],
   ] as ([string, string] | null)[];

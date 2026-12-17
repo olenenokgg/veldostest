@@ -9,11 +9,11 @@ export const CARD_COMMISSION_RATE = 2.3 / 100;
 export const MIXED_PAYMENT = "mixed";
 
 export const PAYMENT_LABELS: Record<string, string> = {
-  yandex_pro: "Яндекс.Про",
-  qr: "QR",
-  card: "Банковская карта",
+  yandex_pro: "Безналичные",
+  qr: "Qr",
+  card: "Карта",
   cash: "Наличные",
-  mixed: "Несколько способов",
+  mixed: "Смешанная оплата",
 };
 
 export const paymentCommissionRate = (source: PaymentSource) => {

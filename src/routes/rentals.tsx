@@ -44,10 +44,10 @@ export const Route = createFileRoute("/rentals")({
 });
 
 const PAYMENT_SOURCES = [
-  { value: "yandex_pro", label: "Яндекс.Про (−5%)" },
-  { value: "qr", label: "QR (−0.8%)" },
-  { value: "card", label: "Банковская карта (−2.3%)" },
   { value: "cash", label: "Наличные" },
+  { value: "yandex_pro", label: "Безналичные" },
+  { value: "card", label: "Карта" },
+  { value: "qr", label: "Qr" },
 ];
 
 // Helper to format a Date for <input type="datetime-local"> (local TZ, no seconds)
@@ -702,8 +702,8 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
                 <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Наличные</SelectItem>
-                  <SelectItem value="qr">QR</SelectItem>
-                  <SelectItem value="card">Банковская карта</SelectItem>
+                  <SelectItem value="qr">Qr</SelectItem>
+                  <SelectItem value="card">Карта</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -13,9 +13,9 @@ type Props = {
   sources?: string[];
 };
 
-const DEFAULT_SOURCES = ["yandex_pro", "qr", "card", "cash"];
+const DEFAULT_SOURCES = ["cash", "yandex_pro", "card", "qr"];
 
-/** Выбор способа оплаты с вариантом «Несколько способов» (часть картой, часть наличными и т.п.). */
+/** Выбор способа оплаты с вариантом «Смешанная оплата» (часть картой, часть наличными и т.п.). */
 export function PaymentPicker({ value, splits, onChange, total, sources = DEFAULT_SOURCES }: Props) {
   const isMixed = value === MIXED_PAYMENT;
   const sum = splits.reduce((s, p) => s + (Number(p.amount) || 0), 0);

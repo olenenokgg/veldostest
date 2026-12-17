@@ -19,12 +19,20 @@ import { Download, FileText } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reports")({
+  head: () => ({ meta: [
+    { title: "Отчёты — Veldos" },
+    { name: "description", content: "Выручка, прибыль и способы оплаты по точкам Veldos." },
+    { property: "og:title", content: "Отчёты — Veldos" },
+    { property: "og:description", content: "Выручка, прибыль и способы оплаты по точкам Veldos." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => <AppShell><ReportsPage /></AppShell>,
 });
 
 type RentPayment = { date: string; kind: string; contract: string; bike: string; customer: string; amount: number; source: string | null };
 type DetailRow = { date: string; title: string; sub?: string; amount: number; source: string | null; net?: number };
-const PS_LABEL: Record<string, string> = { qr: "QR", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс.Про" };
+const PS_LABEL: Record<string, string> = { qr: "Qr", card: "Карта", cash: "Наличные", yandex_pro: "Безналичные" };
 const DETAIL_TITLES: Record<string, string> = {
   rent: "Аренда: выдачи и продления", charges: "Удержания за ущерб и прочее", deposits: "Залоги",
   sales: "Продажи запчастей", bikeSales: "Продажа велосипедов", repairs: "Ремонты", expenses: "Прочие расходы",
@@ -319,7 +327,7 @@ function ReportsPage() {
         (s: number, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
 
-      // Комиссии: Яндекс.Про — 5%, QR — 0.8%
+      // Комиссии: Безналичные — 5%, QR — 0.8%
       const yandexProCommissionRate = 0.05;
       const qrCommissionRate = 0.008;
       const cardCommissionRate = 0.023;
@@ -532,8 +540,8 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
-                row("Комиссия Яндекс.Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
-                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
+                row("Комиссия Безналичные (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
+                row("Комиссия Qr (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
                 row("Комиссия банк. карта (2.3%)", "− " + fmtMoney(data.rentalsCardCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
@@ -613,7 +621,7 @@ function ReportsPage() {
                 row("Выручка (итог с учётом скидок)", fmtMoney(data.repairsRevenue)),
                 row("Себестоимость деталей со склада", fmtMoney(data.repairsParts)),
                 row("Выплаты мастерам", fmtMoney(data.masterPayouts)),
-                row("Комиссия QR (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
+                row("Комиссия Qr (0.8%)", "− " + fmtMoney(data.repairsQrCommission)),
                 row("Комиссия банк. карта (2.3%)", "− " + fmtMoney(data.repairsCardCommission)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit), true),
               ],
@@ -626,10 +634,10 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Приходы по форме оплаты (аренда + ремонты)"), {}],
-                row("QR", fmtMoney(data.incomeQR)),
-                row("Банковская карта", fmtMoney(data.incomeCard)),
+                row("Qr", fmtMoney(data.incomeQR)),
+                row("Карта", fmtMoney(data.incomeCard)),
                 row("Наличные", fmtMoney(data.incomeCash)),
-                row("Яндекс.Про", fmtMoney(data.incomeYandex)),
+                row("Безналичные", fmtMoney(data.incomeYandex)),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -899,8 +907,8 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary" onDetails={() => setDetailKey("rent")}>
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Яндекс.Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
+            <Line label="Комиссия Безналичные (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label="Комиссия Qr (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.rentalsCardCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
@@ -957,16 +965,16 @@ function ReportsPage() {
             <Line label="Выручка (итог с учётом скидок)" value={fmtMoney(data.repairsRevenue)} />
             <Line label="Себестоимость деталей со склада" value={fmtMoney(data.repairsParts)} muted />
             <Line label="Выплаты мастерам" value={fmtMoney(data.masterPayouts)} muted />
-            <Line label="Комиссия QR (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
+            <Line label="Комиссия Qr (0.8%)" value={"− " + fmtMoney(data.repairsQrCommission)} muted />
             <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.repairsCardCommission)} muted />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} bold />
           </BlockCard>
 
           <BlockCard title="Приходы по форме оплаты" subtitle="аренда + ремонты" accent="primary">
-            <Line label="QR" value={fmtMoney(data.incomeQR)} />
-            <Line label="Банковская карта" value={fmtMoney(data.incomeCard)} />
+            <Line label="Qr" value={fmtMoney(data.incomeQR)} />
+            <Line label="Карта" value={fmtMoney(data.incomeCard)} />
             <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
-            <Line label="Яндекс.Про" value={fmtMoney(data.incomeYandex)} muted />
+            <Line label="Безналичные" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>
 
           <BlockCard title="Прочие расходы" subtitle="траты из кассы" onDetails={() => setDetailKey("expenses")}>

@@ -13,10 +13,10 @@ import { cityNameForLocation } from "@/lib/contract-templates";
 import { toast } from "sonner";
 
 const PAYMENT_SOURCES = [
-  { value: "yandex_pro", label: "Яндекс.Про" },
-  { value: "qr", label: "QR" },
-  { value: "card", label: "Банковская карта" },
   { value: "cash", label: "Наличные" },
+  { value: "yandex_pro", label: "Безналичные" },
+  { value: "card", label: "Карта" },
+  { value: "qr", label: "Qr" },
 ];
 
 export function QuickExtendDialog({ rental, onClose, onDone }: { rental: any; onClose: () => void; onDone: () => void }) {
@@ -221,8 +221,8 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
                 <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Наличные</SelectItem>
-                  <SelectItem value="qr">QR</SelectItem>
-                  <SelectItem value="card">Банковская карта</SelectItem>
+                  <SelectItem value="qr">Qr</SelectItem>
+                  <SelectItem value="card">Карта</SelectItem>
                 </SelectContent>
               </Select>
             </div>
