@@ -239,6 +239,13 @@
       "when": 1797324610630,
       "tag": "0033_allow_long_rental_extension_history",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797515363616,
+      "tag": "0034_rental_damage_payment_splits",
+      "breakpoints": true
     }
   ]
 }

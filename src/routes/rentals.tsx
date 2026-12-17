@@ -5,7 +5,7 @@ import { rentalBatteryCount } from "@/lib/rental-batteries";
 import { RENTAL_BLOCKING_REPAIR_STATUS } from "@/lib/rental-availability";
 import { rentalBikeOptions } from "@/lib/rental-bike-options";
 import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
-import { MIXED_PAYMENT, cleanSplits, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
+import { MIXED_PAYMENT, cleanSplits, paymentFields, returnPaymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -519,6 +519,7 @@ function RentalsPage() {
                 <SelectContent>
                   <SelectItem value="any">Любая</SelectItem>
                   {PAYMENT_SOURCES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                  <SelectItem value={MIXED_PAYMENT}>Смешанная оплата</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -553,19 +554,22 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
   const [damagePayment, setDamagePayment] = useState<string>("cash");
+  const [damageSplits, setDamageSplits] = useState<PaymentSplit[]>([]);
   const [otherCharge, setOtherCharge] = useState("0");
   const [sendToRepair, setSendToRepair] = useState(false);
   const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setDamageSplits([]); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
 
 
   if (!rental) return null;
 
   const submit = async () => {
+    const paymentError = splitError(damagePayment, damageSplits, (Number(damage) || 0) + (Number(otherCharge) || 0));
+    if ((Number(damage) || 0) + (Number(otherCharge) || 0) > 0 && paymentError) return toast.error(paymentError);
     setBusy(true);
     try {
       const returnedAt = new Date();
@@ -656,7 +660,7 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
         archived: true,
         deposit_returned: depositRetNum,
         damage_charge: damageNum,
-        damage_payment_source: damageNum > 0 ? damagePayment : null,
+        ...returnPaymentFields(damagePayment, damageSplits, damageNum + otherNum),
         other_charge: otherNum,
       } as any).eq("id", rental.id);
       if (error) { setBusy(false); return toast.error(error.message); }
@@ -695,17 +699,12 @@ function ReturnDialog({ rental, onClose, onDone }: { rental: any; onClose: () =>
             <Label>Удержание за поломки, ₽</Label>
             <Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} />
           </div>
-          {(Number(damage) || 0) > 0 && (
+          {(Number(damage) || 0) + (Number(otherCharge) || 0) > 0 && (
             <div className="space-y-2">
               <Label>Способ оплаты штрафа</Label>
-              <Select value={damagePayment} onValueChange={setDamagePayment}>
-                <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cash">Наличные</SelectItem>
-                  <SelectItem value="qr">Qr</SelectItem>
-                  <SelectItem value="card">Карта</SelectItem>
-                </SelectContent>
-              </Select>
+              <PaymentPicker value={damagePayment} splits={damageSplits}
+                total={(Number(damage) || 0) + (Number(otherCharge) || 0)}
+                onChange={(v, sp) => { setDamagePayment(v); setDamageSplits(sp); }} />
             </div>
           )}
           <div className="space-y-2">
@@ -897,7 +896,7 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
               <Info label="Возвращено залога" value={fmtMoney(rental.deposit_returned)} />
               <Info label="Удержано за поломки" value={fmtMoney(rental.damage_charge)} />
               {Number(rental.damage_charge) > 0 && (
-                <Info label="Оплата штрафа" value={sourceLabel(rental.damage_payment_source)} />
+                <Info label="Оплата штрафа" value={sourceLabel(rental.damage_payment_source, rental.damage_payment_splits)} />
               )}
               {Number(rental.other_charge) > 0 && (
                 <Info label="Прочие расходы" value={fmtMoney(rental.other_charge)} />

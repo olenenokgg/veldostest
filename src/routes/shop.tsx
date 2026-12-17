@@ -259,13 +259,6 @@ function NewProductForm({ defaultLocationId, onDone }: { defaultLocationId: stri
   );
 }
 
-const SHOP_PAYMENT_SOURCES = [
-  { value: "cash", label: "Наличные" },
-  { value: "yandex_pro", label: "Безналичные" },
-  { value: "card", label: "Карта" },
-  { value: "qr", label: "Qr" },
-];
-
 function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState(String(product?.price ?? ""));
@@ -318,7 +311,6 @@ function SellForm({ product, onDone }: { product: any; onDone: () => void }) {
       <div className="space-y-2">
         <Label>Способ оплаты</Label>
         <PaymentPicker value={paymentSource} splits={paymentSplits} total={Number(total) || 0}
-          sources={SHOP_PAYMENT_SOURCES.map((s) => s.value)}
           onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
       </div>
       <div className="text-right text-sm">Итого: <span className="font-bold">{fmtMoney(Number(total) || 0)}</span></div>

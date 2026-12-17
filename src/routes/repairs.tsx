@@ -922,7 +922,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
           <div className="space-y-2">
             <Label>Форма оплаты</Label>
-            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal} sources={["qr", "card", "cash"]}
+            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal}
               onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
           </div>
           {canAssignMaster && (
@@ -1086,7 +1086,7 @@ function EditRepairDialog({ repair, onClose, onDone }: { repair: any; onClose: (
           <div className="text-right text-sm">К оплате: <b className="text-lg">{fmtMoney(computedTotal)}</b></div>
           <div className="space-y-2">
             <Label>Форма оплаты</Label>
-            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal} sources={["qr", "card", "cash"]}
+            <PaymentPicker value={paymentSource} splits={paymentSplits} total={computedTotal}
               onChange={(v, sp) => { setPaymentSource(v); setPaymentSplits(sp); }} />
           </div>
           {canAssignMaster && (

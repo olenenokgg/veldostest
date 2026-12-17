@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MIXED_PAYMENT, PAYMENT_LABELS, type PaymentSplit } from "@/lib/finance";
+import { MIXED_PAYMENT, PAYMENT_LABELS, PAYMENT_SOURCES, type PaymentSplit } from "@/lib/finance";
 import { Plus, X } from "lucide-react";
 
 type Props = {
@@ -10,13 +10,11 @@ type Props = {
   onChange: (value: string, splits: PaymentSplit[]) => void;
   /** Общая сумма оплаты — для подсказки и автозаполнения остатка. */
   total?: number;
-  sources?: string[];
 };
 
-const DEFAULT_SOURCES = ["cash", "yandex_pro", "card", "qr"];
-
 /** Выбор способа оплаты с вариантом «Смешанная оплата» (часть картой, часть наличными и т.п.). */
-export function PaymentPicker({ value, splits, onChange, total, sources = DEFAULT_SOURCES }: Props) {
+export function PaymentPicker({ value, splits, onChange, total }: Props) {
+  const sources = PAYMENT_SOURCES;
   const isMixed = value === MIXED_PAYMENT;
   const sum = splits.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const t = Number(total) || 0;
@@ -25,7 +23,7 @@ export function PaymentPicker({ value, splits, onChange, total, sources = DEFAUL
     if (v === MIXED_PAYMENT && !splits.length) {
       onChange(v, [
         { source: "cash", amount: 0 },
-        { source: sources.includes("card") ? "card" : sources[0], amount: t },
+        { source: "card", amount: t },
       ]);
     } else onChange(v, splits);
   };
@@ -35,7 +33,7 @@ export function PaymentPicker({ value, splits, onChange, total, sources = DEFAUL
   return (
     <div className="space-y-2">
       <Select value={value} onValueChange={setValue}>
-        <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
+        <SelectTrigger aria-label="Способ оплаты"><SelectValue placeholder="Выберите" /></SelectTrigger>
         <SelectContent>
           {sources.map((s) => <SelectItem key={s} value={s}>{PAYMENT_LABELS[s] ?? s}</SelectItem>)}
           <SelectItem value={MIXED_PAYMENT}>{PAYMENT_LABELS.mixed}</SelectItem>

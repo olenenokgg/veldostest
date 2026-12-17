@@ -52,7 +52,7 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   const [issued, returned, ext, repairs, sales, bikeSales, expenses] = await Promise.all([
     sb.from("rentals").select("id,amount_paid,payment_source,payment_splits,deposit").in("bike_id", bikeIds.length ? bikeIds : none)
       .neq("status", "pending").gte("start_date", fromIso).lte("start_date", toIso),
-    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
+    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
       .not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits").eq("location_id", locationId)
       .gte("created_at", fromIso).lte("created_at", toIso),
@@ -89,7 +89,7 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   let returnsAmount = 0;
   for (const r of returned.data ?? []) {
     const a = Number(r.damage_charge || 0) + Number(r.other_charge || 0);
-    returnsAmount += a; addPay(pay, r.damage_payment_source, a);
+    returnsAmount += a; addPay(pay, r.damage_payment_source, a, r.damage_payment_splits);
     const deposit = Number(r.deposit_returned) || 0;
     if (deposit > 0) { deposits.returned.count++; deposits.returned.amount += deposit; }
   }
@@ -254,7 +254,7 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
   const [issuesQ, returnsQ, extQ, repairsQ, salesQ, bikeSalesQ, expensesQ, activeQ] = await Promise.all([
     sb.from("rentals").select("id,amount_paid,payment_source,payment_splits,contract_number,start_date,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
       .neq("status", "pending").in("bike.location_id", inIds).gte("start_date", fromIso).lte("start_date", toIso).order("start_date"),
-    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,contract_number,returned_at,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
+    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,damage_payment_splits,contract_number,returned_at,bike:bikes!inner(location_id,serial_number,model),customer:customers(full_name)")
       .in("bike.location_id", inIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso).order("returned_at"),
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits,created_at,days,rental:rentals(contract_number,notes,bike:bikes(serial_number,model))")
       .in("location_id", inIds).gte("created_at", fromIso).lte("created_at", toIso).order("created_at"),
@@ -299,7 +299,7 @@ export async function fetchShiftDetails(locationIds: string[], fromIso: string, 
     title: bikeTitle(r.bike),
     sub: `Договор №${r.contract_number ?? "—"}${r.customer?.full_name ? ` · ${r.customer.full_name}` : ""}`,
     amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0),
-    pay: r.damage_payment_source,
+    pay: r.damage_payment_source, splits: r.damage_payment_splits,
   }));
 
   const extensions = (extQ.data ?? []).map((e: any) => {

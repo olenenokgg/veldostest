@@ -13,6 +13,8 @@ function clientFor(rows: Record<string, any[]>, failingTable?: string) {
       let result = [...(rows[table] ?? [])];
       const query: any = {
         select: () => query,
+        // These fixtures have no repair rows; the production repair filter is covered separately.
+        or: () => query,
         eq: (key: string, value: any) => { result = result.filter(r => r[key] === value); return query; },
         neq: (key: string, value: any) => { result = result.filter(r => r[key] !== value); return query; },
         in: (key: string, values: any[]) => { result = result.filter(r => values.includes(r[key])); return query; },
@@ -70,6 +72,18 @@ describe("shift accounting", () => {
   });
   test("failed rental reads do not silently display zero revenue", async () => {
     await expect(computeShift("lublino", from, to, clientFor(fixture(), "rentals"))).rejects.toThrow("Read failed");
+  });
+});
+
+describe("return payment accounting", () => {
+  test("mixed return charges add only their cash part to cash", async () => {
+    const rows = fixture();
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", damage_charge: 400, other_charge: 100, damage_payment_source: "mixed", damage_payment_splits: [{ source: "cash", amount: 200 }, { source: "card", amount: 300 }], deposit_returned: 0 } as any];
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.returns.amount).toBe(500);
+    expect(shift.pay.cash).toBe(200);
+    expect(shift.pay.card).toBe(300);
+    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(10200);
   });
 });
 

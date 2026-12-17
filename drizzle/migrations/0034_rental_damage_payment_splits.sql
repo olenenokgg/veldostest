@@ -1,0 +1,2 @@
+ALTER TABLE public.rentals ADD COLUMN damage_payment_splits jsonb NOT NULL DEFAULT '[]'::jsonb;
+COMMENT ON COLUMN public.rentals.damage_payment_splits IS 'Payment method amounts for mixed return charges; read with damage_payment_source.';

@@ -196,7 +196,7 @@ function ReportsPage() {
         .select("id,quantity,unit_price,unit_cost,total,payment_source,payment_splits,created_at,product_id,product:products(name,cost,price,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,payment_source,payment_splits,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,damage_payment_source,damage_payment_splits,payment_source,payment_splits,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
         .neq("status", "pending")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Продления — по дате оплаты продления
@@ -428,10 +428,10 @@ function ReportsPage() {
             amount: p.amount, source: p.source,
             net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
           })),
-          charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).map((r) => ({
+          charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).flatMap((r) => paymentParts(r.damage_payment_source, r.damage_payment_splits, Number(r.damage_charge || 0) + Number(r.other_charge || 0)).map((part) => ({
             date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
-            amount: Number(r.damage_charge || 0) + Number(r.other_charge || 0), source: null,
-          })),
+            amount: part.amount, source: r.damage_payment_source ? part.source : null,
+          }))),
           deposits: [
             ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
             ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: `Закрытие · дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),

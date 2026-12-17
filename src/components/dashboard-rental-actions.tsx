@@ -1,5 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
-import { MIXED_PAYMENT, paymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
+import { MIXED_PAYMENT, paymentFields, returnPaymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { cityNameForLocation } from "@/lib/contract-templates";
 import { toast } from "sonner";
@@ -91,18 +90,21 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
   const [depositReturned, setDepositReturned] = useState("");
   const [damage, setDamage] = useState("0");
   const [damagePayment, setDamagePayment] = useState<string>("cash");
+  const [damageSplits, setDamageSplits] = useState<PaymentSplit[]>([]);
   const [otherCharge, setOtherCharge] = useState("0");
   const [sendToRepair, setSendToRepair] = useState(false);
   const [repairNote, setRepairNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
+    if (rental) { setDepositReturned(String(rental.deposit ?? 0)); setDamage("0"); setDamagePayment("cash"); setDamageSplits([]); setOtherCharge("0"); setSendToRepair(false); setRepairNote(""); }
   }, [rental]);
   if (!rental) return null;
 
 
   const submit = async () => {
+    const paymentError = splitError(damagePayment, damageSplits, (Number(damage) || 0) + (Number(otherCharge) || 0));
+    if ((Number(damage) || 0) + (Number(otherCharge) || 0) > 0 && paymentError) return toast.error(paymentError);
     setBusy(true);
     const returnedAt = new Date();
     const depositRetNum = Number(depositReturned) || 0;
@@ -185,7 +187,7 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
       archived: true,
       deposit_returned: depositRetNum,
       damage_charge: damageNum,
-      damage_payment_source: damageNum > 0 ? damagePayment : null,
+      ...returnPaymentFields(damagePayment, damageSplits, damageNum + otherNum),
       other_charge: otherNum,
     }).eq("id", rental.id);
     if (error) { setBusy(false); return toast.error(error.message); }
@@ -214,17 +216,12 @@ export function QuickReturnDialog({ rental, onClose, onDone }: { rental: any; on
           <div className="text-sm text-muted-foreground">Залог по договору: <b>{fmtMoney(rental.deposit)}</b></div>
           <div className="space-y-2"><Label>Сколько возвращаем клиенту, ₽</Label><Input type="number" step="0.01" value={depositReturned} onChange={(e) => setDepositReturned(e.target.value)} /></div>
           <div className="space-y-2"><Label>Удержание за поломки, ₽</Label><Input type="number" step="0.01" value={damage} onChange={(e) => setDamage(e.target.value)} /></div>
-          {(Number(damage) || 0) > 0 && (
+          {(Number(damage) || 0) + (Number(otherCharge) || 0) > 0 && (
             <div className="space-y-2">
               <Label>Способ оплаты штрафа</Label>
-              <Select value={damagePayment} onValueChange={setDamagePayment}>
-                <SelectTrigger><SelectValue placeholder="Выберите" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cash">Наличные</SelectItem>
-                  <SelectItem value="qr">Qr</SelectItem>
-                  <SelectItem value="card">Карта</SelectItem>
-                </SelectContent>
-              </Select>
+              <PaymentPicker value={damagePayment} splits={damageSplits}
+                total={(Number(damage) || 0) + (Number(otherCharge) || 0)}
+                onChange={(v, sp) => { setDamagePayment(v); setDamageSplits(sp); }} />
             </div>
           )}
           <div className="space-y-2"><Label>Прочие расходы, ₽ (если залога не хватило)</Label><Input type="number" step="0.01" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} /></div>

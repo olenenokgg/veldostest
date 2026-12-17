@@ -8,6 +8,8 @@ export const CARD_COMMISSION_RATE = 2.3 / 100;
 /** Значение payment_source, когда оплата разделена на несколько способов. */
 export const MIXED_PAYMENT = "mixed";
 
+export const PAYMENT_SOURCES = ["cash", "yandex_pro", "card", "qr"];
+
 export const PAYMENT_LABELS: Record<string, string> = {
   yandex_pro: "Безналичные",
   qr: "Qr",
@@ -78,4 +80,13 @@ export const splitError = (source: string, splits: PaymentSplit[], amount: numbe
   if (Math.abs(total - (Number(amount) || 0)) > 0.5)
     return `Сумма частей (${Math.round(total)} ₽) не равна сумме оплаты (${Math.round(Number(amount) || 0)} ₽)`;
   return null;
+};
+
+/** Оплата доплат при возврате: отдельные части, не смешанные с оплатой аренды. */
+export const returnPaymentFields = (source: string, splits: PaymentSplit[], amount: number) => {
+  const payment = paymentFields(source, splits);
+  return {
+    damage_payment_source: amount > 0 ? payment.payment_source : null,
+    damage_payment_splits: amount > 0 ? payment.payment_splits : [],
+  };
 };

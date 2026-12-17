@@ -944,6 +944,7 @@ export type Database = {
           customer_id: string | null
           damage_charge: number
           damage_payment_source: string | null
+          damage_payment_splits: NonNullable<Json>
           deposit: number
           deposit_returned: number
           document_overrides: NonNullable<Json>
@@ -972,6 +973,7 @@ export type Database = {
           customer_id?: string | null
           damage_charge?: number
           damage_payment_source?: string | null
+          damage_payment_splits?: NonNullable<Json>
           deposit?: number
           deposit_returned?: number
           document_overrides?: NonNullable<Json>
@@ -999,6 +1001,7 @@ export type Database = {
           customer_id?: string | null
           damage_charge?: number
           damage_payment_source?: string | null
+          damage_payment_splits?: NonNullable<Json>
           deposit?: number
           deposit_returned?: number
           document_overrides?: NonNullable<Json>

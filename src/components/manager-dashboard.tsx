@@ -122,7 +122,7 @@ export function ManagerDashboard({
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
         sb.from("rental_extensions").select("id,created_at,rental_id,days,amount,payment_source,payment_splits,created_by")
           .in("location_id", scopeIds).gte("created_at", fromIso).lte("created_at", toIso),
-        sb.from("rentals").select("id,returned_at,contract_number,damage_charge,other_charge,damage_payment_source,deposit_returned,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
+        sb.from("rentals").select("id,returned_at,contract_number,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit_returned,bike:bikes!inner(model,serial_number,location_id),customer:customers(full_name)")
           .in("bike.location_id", scopeIds).not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
         sb.from("expenses").select("id,spent_at,amount,note,category,created_by")
           .in("location_id", scopeIds).gte("spent_at", fromIso).lte("spent_at", toIso),
@@ -200,6 +200,7 @@ export function ManagerDashboard({
           Number(r.deposit_returned) > 0 ? `Залог возвращён: ${fmtMoney(r.deposit_returned)}` : "",
           Number(r.damage_charge) > 0 ? `Удержание: ${fmtMoney(r.damage_charge)}` : "",
           Number(r.other_charge) > 0 ? `Прочие расходы: ${fmtMoney(r.other_charge)}` : "",
+          r.damage_payment_source ? payLabel(r.damage_payment_source, r.damage_payment_splits) : "",
         ].filter(Boolean).join(" · "),
         amount: Number(r.damage_charge) + Number(r.other_charge) || 0, onClick: () => onOpenRental(r.id),
       });

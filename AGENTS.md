@@ -15,3 +15,5 @@
 - Repair tabs render the complete filtered list in a keyboard/touch/wheel-scrollable viewport with hidden scrollbars; scale only to width, never to total history height, and observe content changes rather than self-induced table resizes to preserve readability without changing the shared app shell.
 - Repair income is recognised via `src/lib/repair-income.ts` (completion day, or debt payment day for credit repairs; unpaid debts excluded) in Reports, shift totals and Dashboard so all readers agree.
 - Product sales profit goes through `salesSummary` in `src/lib/product-sales.ts`: write-offs (`product_writeoffs`) and zero-revenue sale rows reduce stock but are excluded from revenue and cost of goods, so removing stock never lowers profit; the sale form refuses a zero total.
+
+- Payment selectors share the complete ordered list in finance.ts; return charges store their own damage_payment_splits and use the same paymentParts accounting as other mixed payments, so cash is not overstated.
