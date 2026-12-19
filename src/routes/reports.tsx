@@ -1,6 +1,7 @@
 import { repairIncomeFilter, repairIncomeDate } from "@/lib/repair-income";
-import { saleRevenue, salesSummary } from "@/lib/product-sales";
-import { amountBySource, paymentParts } from "@/lib/finance";
+import { saleRevenue, salesCommission as salesCommissionOf, salesSummary } from "@/lib/product-sales";
+import { returnChargeCommission } from "@/lib/shift-report";
+import { amountBySource, paymentCommissionRate, paymentParts } from "@/lib/finance";
 import { fetchAllRows, returnChargeTotals } from "@/lib/report-data";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -169,7 +170,7 @@ function ReportsPage() {
       if (locFilter !== null) {
         if (locFilter.length === 0) {
           return {
-            itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0, writtenOffQty: 0, writtenOffCost: 0,
+            itemsSold: 0, salesTotal: 0, salesCost: 0, salesProfit: 0, salesCommission: 0, chargesCommission: 0, writtenOffQty: 0, writtenOffCost: 0,
             rentalsTotal: 0, damageTotal: 0, otherChargeTotal: 0, depositIn: 0, depositOut: 0, depositWithheld: 0, activeDepositTotal: 0,
             yandexCommission: 0, qrCommission: 0,
             rentalsYandexCommission: 0, rentalsQrCommission: 0, rentalsCardCommission: 0,
@@ -258,8 +259,11 @@ function ReportsPage() {
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
 
       // Списания (и старые «продажи за 0 ₽») не входят в выручку и себестоимость проданного
-      const { sold: salesRows, itemsSold, salesCount, salesTotal, salesCost, salesProfit, writtenOffQty, writtenOffCost } =
+      const { sold: salesRows, itemsSold, salesCount, salesTotal, salesCost, salesProfit: salesGrossProfit, writtenOffQty, writtenOffCost } =
         salesSummary((sales.data ?? []) as any[], (writeoffsRes.data ?? []) as any[]);
+      // Комиссия за приём оплаты уменьшает прибыль с продаж так же, как с аренды и ремонтов
+      const salesCommission = salesCommissionOf(salesRows as any[]);
+      const salesProfit = salesGrossProfit - salesCommission;
       const rowRevenue = saleRevenue;
 
       const rentalsRows = (rentals.data ?? []) as any[];
@@ -298,6 +302,7 @@ function ReportsPage() {
       const returnedRows = (returnedRes.data ?? []) as any[];
       // Удержания и доплаты при возврате — по дню возврата, как в смене
       const { damageTotal, otherChargeTotal } = returnChargeTotals(returnedRows);
+      const chargesCommission = returnChargeCommission(returnedRows);
       const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
       const depositOut = returnedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
       const depositWithheld = returnedRows.reduce(
@@ -330,10 +335,10 @@ function ReportsPage() {
         (s: number, r: any) => s + Number(r.labor_cost || 0) * (percentMap[r.master_id] ?? 0) / 100, 0
       );
 
-      // Комиссии: Безналичные — 5%, QR — 0.8%
-      const yandexProCommissionRate = 0.05;
-      const qrCommissionRate = 0.008;
-      const cardCommissionRate = 0.023;
+      // Ставки комиссий — общие с остальным приложением (finance.ts)
+      const yandexProCommissionRate = paymentCommissionRate("yandex_pro");
+      const qrCommissionRate = paymentCommissionRate("qr");
+      const cardCommissionRate = paymentCommissionRate("card");
 
       const rentalsByPS = (src: string) =>
         rentPayments.reduce((s: number, p) => s + (p.source === src ? p.amount : 0), 0);
@@ -404,10 +409,10 @@ function ReportsPage() {
         perExpenseMap[name].amount += Number(e.amount || 0);
       }
 
-      const totalProfit = -expensesTotal + salesProfit + rentalsNet + damageTotal + otherChargeTotal + repairsProfit + bikeSaleProfit;
+      const totalProfit = -expensesTotal + salesProfit + rentalsNet + damageTotal + otherChargeTotal - chargesCommission + repairsProfit + bikeSaleProfit;
 
       return {
-        itemsSold, salesTotal, salesCost, salesProfit, writtenOffQty, writtenOffCost,
+        itemsSold, salesTotal, salesCost, salesProfit, salesCommission, chargesCommission, writtenOffQty, writtenOffCost,
         rentalsTotal, damageTotal, otherChargeTotal, depositIn, depositOut, depositWithheld, activeDepositTotal,
         yandexCommission, qrCommission,
         rentalsYandexCommission, rentalsQrCommission, rentalsCardCommission,
@@ -429,7 +434,7 @@ function ReportsPage() {
           rent: rentPayments.map((p) => ({
             date: p.date, title: `${p.kind} · дог. ${p.contract}`, sub: `${p.customer} · ${p.bike}`,
             amount: p.amount, source: p.source,
-            net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
+            net: p.amount * (1 - paymentCommissionRate(p.source)),
           })),
           charges: returnedRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).flatMap((r) => paymentParts(r.damage_payment_source, r.damage_payment_splits, Number(r.damage_charge || 0) + Number(r.other_charge || 0)).map((part) => ({
             date: r.returned_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
@@ -549,7 +554,8 @@ function ReportsPage() {
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
                 row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
-                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal), true),
+                row("Комиссии с доплат при возврате (Безналичные, Карта, Qr)", "− " + fmtMoney(data.chargesCommission)),
+                row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission), true),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -578,6 +584,7 @@ function ReportsPage() {
                 row("Количество продаж", String(data.salesCount)),
                 row("Выручка с продаж", fmtMoney(data.salesTotal)),
                 row("Себестоимость проданного", fmtMoney(data.salesCost)),
+                row("Комиссии (Безналичные, Карта, Qr)", "− " + fmtMoney(data.salesCommission)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
                 row("Списано со склада (не учитывается в прибыли)", `${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`),
               ],
@@ -664,7 +671,7 @@ function ReportsPage() {
               widths: ["*", "auto"],
               body: [
                 [sectionHeader("Итого"), {}],
-                row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)),
+                row("Прибыль с аренды (с учётом комиссий, ущерба и прочих расходов)", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit)),
                 row("Прибыль с продажи велосипедов", fmtMoney(data.bikeSaleProfit)),
                 row("Прибыль с ремонтов", fmtMoney(data.repairsProfit)),
@@ -917,7 +924,8 @@ function ReportsPage() {
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
             <button type="button" className="text-xs text-primary underline" onClick={() => setDetailKey("charges")}>Подробнее об удержаниях</button>
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} bold />
+            <Line label="Комиссии с доплат при возврате (Безналичные, Карта, Qr)" value={"− " + fmtMoney(data.chargesCommission)} muted />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission)} bold />
           </BlockCard>
 
           <BlockCard title="Залог" subtitle="не учитывается в общей сумме" accent="muted" onDetails={() => setDetailKey("deposits")}>
@@ -933,6 +941,7 @@ function ReportsPage() {
             <Line label="Количество продаж" value={String(data.salesCount)} />
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
             <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
+            <Line label="Комиссии (Безналичные, Карта, Qr)" value={"− " + fmtMoney(data.salesCommission)} muted />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
             <Line label="Списано со склада (не учитывается в прибыли)" value={`${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`} muted />
           </BlockCard>
@@ -989,7 +998,7 @@ function ReportsPage() {
           </BlockCard>
 
           <BlockCard title="Итого" accent="success">
-            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal)} />
+            <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission)} />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} />
             <Line label="Прибыль с продажи велосипедов" value={fmtMoney(data.bikeSaleProfit)} />
             <Line label="Прибыль с ремонтов" value={fmtMoney(data.repairsProfit)} />

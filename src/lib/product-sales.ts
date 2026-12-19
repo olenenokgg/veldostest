@@ -1,7 +1,11 @@
 // Продажи запчастей и списания для отчётов.
 // Списание убирает товар со склада, но не входит ни в выручку, ни в себестоимость проданного,
 // поэтому не уменьшает прибыль. Старые «продажи за 0 ₽» считаются списаниями.
+import { commissionFor } from "./finance";
+
 type SaleRow = {
+  payment_source?: string | null;
+  payment_splits?: unknown;
   quantity?: number | string | null;
   total?: number | string | null;
   unit_price?: number | string | null;
@@ -42,3 +46,7 @@ export function salesSummary<T extends SaleRow>(rows: readonly T[], writeoffs: r
       writeoffs.reduce((s, w) => s + Number(w.qty || 0) * Number(w.product?.cost ?? 0), 0),
   };
 }
+
+/** Комиссия за приём оплаты (Безналичные, Карта, Qr) с проданного; наличные и списания — без комиссии. */
+export const salesCommission = (rows: readonly SaleRow[]) =>
+  rows.filter((r) => !isWriteoffSale(r)).reduce((s, r) => s + commissionFor(r.payment_source, r.payment_splits, saleRevenue(r)), 0);

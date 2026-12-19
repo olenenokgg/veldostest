@@ -2,7 +2,7 @@
 import { describe, expect, test, mock } from "bun:test";
 
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
-const { computeShift, computeCashBalance, extensionNote } = await import("./shift-report");
+const { computeShift, computeCashBalance, extensionNote, returnChargeCommission } = await import("./shift-report");
 
 const from = "2026-10-26T21:00:00.000Z";
 const to = "2026-10-27T12:00:00.000Z";
@@ -128,5 +128,19 @@ describe("damage withheld from the deposit", () => {
     expect(shift.revenue).toBe(3200);
     expect(shift.pay.card).toBe(2200);
     expect(shift.pay.cash).toBe(0);
+  });
+});
+
+describe("commission on return charges", () => {
+  test("a surcharge paid by card loses 2.3%, by Qr 0.8%", () => {
+    expect(returnChargeCommission([{ damage_charge: 1000, damage_payment_source: "card" }])).toBeCloseTo(23);
+    expect(returnChargeCommission([{ other_charge: 1000, damage_payment_source: "qr" }])).toBeCloseTo(8);
+  });
+  test("damage kept from the deposit carries no commission, only the surcharge above it", () => {
+    expect(returnChargeCommission([{ damage_charge: 3000, deposit: 2000, deposit_returned: 0, damage_payment_source: "card" }])).toBeCloseTo(23);
+    expect(returnChargeCommission([{ damage_charge: 2000, deposit: 2000, deposit_returned: 0, damage_payment_source: "card" }])).toBe(0);
+  });
+  test("cash surcharges carry no commission", () => {
+    expect(returnChargeCommission([{ damage_charge: 1000, damage_payment_source: "cash" }, { damage_charge: 500 }])).toBe(0);
   });
 });

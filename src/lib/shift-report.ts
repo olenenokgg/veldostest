@@ -1,5 +1,5 @@
 import { repairIncomeFilter, repairIncomeDate } from "./repair-income";
-import { cleanSplits, paymentLabelOf, paymentParts } from "@/lib/finance";
+import { cleanSplits, commissionFor, paymentLabelOf, paymentParts } from "@/lib/finance";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/format";
 import { fetchAllRows } from "@/lib/report-data";
@@ -50,6 +50,10 @@ export const returnMoney = (r: { damage_charge?: any; other_charge?: any; deposi
   const fromDeposit = Math.min(charge, kept);
   return { charge, fromDeposit, paid: charge - fromDeposit };
 };
+
+/** Комиссия с доплат при возврате: только с новых денег, удержанное из залога уже было принято как залог. */
+export const returnChargeCommission = (rows: readonly any[]) =>
+  rows.reduce((s, r) => s + commissionFor(r.damage_payment_source, r.damage_payment_splits, returnMoney(r).paid), 0);
 
 export async function computeShift(locationId: string, fromIso: string, toIso: string, client: any = supabase): Promise<ShiftData> {
   const sb = client;
