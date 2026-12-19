@@ -2,6 +2,7 @@ import { repairIncomeFilter, repairIncomeDate } from "./repair-income";
 import { cleanSplits, paymentLabelOf, paymentParts } from "@/lib/finance";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/format";
+import { fetchAllRows } from "@/lib/report-data";
 
 export type PayBuckets = { qr: number; card: number; cash: number; other: number };
 export type ShiftData = {
@@ -12,7 +13,7 @@ export type ShiftData = {
   partSales: { count: number; amount: number };
   bikeSales: { count: number; amount: number };
   expenses: { count: number; amount: number };
-  deposits?: { received: { count: number; amount: number }; returned: { count: number; amount: number } };
+  deposits?: { received: { count: number; amount: number }; returned: { count: number; amount: number }; withheld?: { count: number; amount: number } };
   pay: PayBuckets;
   revenue: number;
 };
@@ -39,6 +40,17 @@ const repairTotal = (r: any) => {
   return Math.max(0, sub * (1 - Number(r.discount || 0) / 100));
 };
 
+/**
+ * Новые деньги при возврате: удержание из залога уже лежит в кассе как залог,
+ * поэтому в приход по способам оплаты идёт только доплата сверх удержанного.
+ */
+export const returnMoney = (r: { damage_charge?: any; other_charge?: any; deposit?: any; deposit_returned?: any }) => {
+  const charge = Number(r.damage_charge || 0) + Number(r.other_charge || 0);
+  const kept = Math.max(0, Number(r.deposit || 0) - Number(r.deposit_returned || 0));
+  const fromDeposit = Math.min(charge, kept);
+  return { charge, fromDeposit, paid: charge - fromDeposit };
+};
+
 export async function computeShift(locationId: string, fromIso: string, toIso: string, client: any = supabase): Promise<ShiftData> {
   const sb = client;
   const [{ data: bikes }, { data: products }] = await Promise.all([
@@ -49,10 +61,11 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   const productIds: string[] = (products ?? []).map((p: any) => p.id);
   const none = ["00000000-0000-0000-0000-000000000000"];
 
-  const [issued, returned, ext, repairs, sales, bikeSales, expenses] = await Promise.all([
+  // Все строки периода страницами: касса считается с даты последней сверки и не должна обрезаться на лимите выдачи
+  const [issued, returned, ext, repairs, sales, bikeSales, expenses] = (await Promise.all([
     sb.from("rentals").select("id,amount_paid,payment_source,payment_splits,deposit").in("bike_id", bikeIds.length ? bikeIds : none)
       .neq("status", "pending").gte("start_date", fromIso).lte("start_date", toIso),
-    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
+    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
       .not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits").eq("location_id", locationId)
       .gte("created_at", fromIso).lte("created_at", toIso),
@@ -64,20 +77,17 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
       .gte("created_at", fromIso).lte("created_at", toIso),
     sb.from("expenses").select("amount").eq("location_id", locationId)
       .gte("spent_at", fromIso).lte("spent_at", toIso),
-  ]);
-
-  for (const result of [issued, returned, ext, repairs, sales, bikeSales, expenses]) {
-    if (result.error) throw result.error;
-  }
+  ].map((q) => fetchAllRows(q)))).map((data) => ({ data }));
   const pay = emptyPay();
-  const deposits = { received: { count: 0, amount: 0 }, returned: { count: 0, amount: 0 } };
+  const deposits = { received: { count: 0, amount: 0 }, returned: { count: 0, amount: 0 }, withheld: { count: 0, amount: 0 } };
   const issuedRows = issued.data ?? [];
   // Доплаты за продления хранятся внутри суммы аренды — вычитаем их из суммы выдачи
   let extByRental: Record<string, number> = {};
   if (issuedRows.length) {
-    const { data: allExt, error } = await sb.from("rental_extensions").select("rental_id,amount").in("rental_id", issuedRows.map((r: any) => r.id));
-    if (error) throw error;
-    for (const e of allExt ?? []) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
+    const ids = issuedRows.map((r: any) => r.id);
+    const allExt: any[] = [];
+    for (let i = 0; i < ids.length; i += 200) allExt.push(...await fetchAllRows(sb.from("rental_extensions").select("rental_id,amount").in("rental_id", ids.slice(i, i + 200))));
+    for (const e of allExt) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
   }
   let issuesAmount = 0;
   for (const r of issuedRows) {
@@ -88,8 +98,9 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   }
   let returnsAmount = 0;
   for (const r of returned.data ?? []) {
-    const a = Number(r.damage_charge || 0) + Number(r.other_charge || 0);
-    returnsAmount += a; addPay(pay, r.damage_payment_source, a, r.damage_payment_splits);
+    const { charge: a, fromDeposit, paid } = returnMoney(r);
+    returnsAmount += a; addPay(pay, r.damage_payment_source, paid, r.damage_payment_splits);
+    if (fromDeposit > 0) { deposits.withheld.count++; deposits.withheld.amount += fromDeposit; }
     const deposit = Number(r.deposit_returned) || 0;
     if (deposit > 0) { deposits.returned.count++; deposits.returned.amount += deposit; }
   }
@@ -151,7 +162,7 @@ const emptyShift = (): ShiftData => ({
   partSales: { count: 0, amount: 0 },
   bikeSales: { count: 0, amount: 0 },
   expenses: { count: 0, amount: 0 },
-  deposits: { received: { count: 0, amount: 0 }, returned: { count: 0, amount: 0 } },
+  deposits: { received: { count: 0, amount: 0 }, returned: { count: 0, amount: 0 }, withheld: { count: 0, amount: 0 } },
   pay: emptyPay(),
   revenue: 0,
 });
@@ -174,6 +185,7 @@ export async function computeShiftMulti(locationIds: string[], fromIso: string, 
     if (acc.deposits && p.deposits) {
       acc.deposits.received = addCount(acc.deposits.received, p.deposits.received);
       acc.deposits.returned = addCount(acc.deposits.returned, p.deposits.returned);
+      if (acc.deposits.withheld && p.deposits.withheld) acc.deposits.withheld = addCount(acc.deposits.withheld, p.deposits.withheld);
     }
     acc.pay.qr += p.pay.qr;
     acc.pay.card += p.pay.card;

@@ -23,6 +23,7 @@ function clientFor(rows: Record<string, any[]>, failingTable?: string) {
         lte: (key: string, value: string) => { result = result.filter(r => r[key] <= value); return query; },
         not: (key: string) => { result = result.filter(r => r[key] != null); return query; },
         order: (key: string, options: { ascending: boolean }) => { result.sort((a, b) => String(a[key]).localeCompare(String(b[key])) * (options.ascending ? 1 : -1)); return query; },
+        range: (a: number, b: number) => { const page: any = { ...query, then: (resolve: any, reject: any) => Promise.resolve({ data: result.slice(a, b + 1), error: table === failingTable ? new Error("Read failed") : null }).then(resolve, reject) }; return page; },
         limit: (n: number) => { result = result.slice(0, n); return query; },
         maybeSingle: async () => ({ data: result[0] ?? null, error: null }),
         then: (resolve: any, reject: any) => Promise.resolve({ data: result, error: table === failingTable ? new Error("Read failed") : null }).then(resolve, reject),
@@ -78,7 +79,7 @@ describe("shift accounting", () => {
 describe("return payment accounting", () => {
   test("mixed return charges add only their cash part to cash", async () => {
     const rows = fixture();
-    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", damage_charge: 400, other_charge: 100, damage_payment_source: "mixed", damage_payment_splits: [{ source: "cash", amount: 200 }, { source: "card", amount: 300 }], deposit_returned: 0 } as any];
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", damage_charge: 400, other_charge: 100, damage_payment_source: "mixed", damage_payment_splits: [{ source: "cash", amount: 200 }, { source: "card", amount: 300 }], deposit: 0, deposit_returned: 0 } as any];
     const shift = await computeShift("lublino", from, to, clientFor(rows));
     expect(shift.returns.amount).toBe(500);
     expect(shift.pay.cash).toBe(200);
@@ -104,5 +105,28 @@ describe("extension note", () => {
   });
   test("returns null when there is no extension note", () => {
     expect(extensionNote("тг @samir_vx", "2026-10-21T16:01:00Z", 7)).toBeNull();
+  });
+});
+
+describe("damage withheld from the deposit", () => {
+  const returned = (extra: any) => {
+    const rows = fixture();
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", ...extra } as any];
+    return rows;
+  };
+  test("450 kept from a 2000 deposit is revenue but not new cash: drawer 10000 - 1550", async () => {
+    const rows = returned({ deposit_returned: 1550, damage_charge: 450, damage_payment_source: "cash" });
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.revenue).toBe(450);
+    expect(shift.pay.cash).toBe(0);
+    expect(shift.deposits?.withheld).toEqual({ count: 1, amount: 450 });
+    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(8450);
+  });
+  test("a charge above the kept deposit adds only the extra payment: 3200 charge, 1000 kept, 2200 by card", async () => {
+    const rows = returned({ deposit: 1000, deposit_returned: 0, damage_charge: 1000, other_charge: 2200, damage_payment_source: "card" });
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.revenue).toBe(3200);
+    expect(shift.pay.card).toBe(2200);
+    expect(shift.pay.cash).toBe(0);
   });
 });

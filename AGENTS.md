@@ -18,3 +18,4 @@
 
 - Payment selectors share the complete ordered list in finance.ts; return charges store their own damage_payment_splits and use the same paymentParts accounting as other mixed payments, so cash is not overstated.
 - Reports load period data through `fetchAllRows` in `src/lib/report-data.ts` (paged, errors thrown) and take return charges from contracts returned in the period, so long periods are not cut at the API row limit and Reports agree with shift totals.
+- Return charges covered by the kept part of a deposit go through `returnMoney` in `src/lib/shift-report.ts`: they are revenue but add nothing to payment-method totals or the cash drawer, because that money was already counted as the deposit.

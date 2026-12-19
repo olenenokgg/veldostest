@@ -45,6 +45,7 @@ function lines(d: ShiftData, cash: number) {
     ...(d.deposits ? [
       ["Залоги получены · наличные", `${d.deposits.received.count} шт. · ${fmtMoney(d.deposits.received.amount)}`],
       ["Залоги возвращены · наличные", `${d.deposits.returned.count} шт. · ${fmtMoney(d.deposits.returned.amount)}`],
+      ...(d.deposits.withheld?.amount ? [["Удержано из залога (уже в кассе)", `${d.deposits.withheld.count} шт. · ${fmtMoney(d.deposits.withheld.amount)}`]] : []),
     ] : []),
     null,
     ["Qr", fmtMoney(d.pay.qr)],
