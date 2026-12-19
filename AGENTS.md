@@ -17,3 +17,4 @@
 - Product sales profit goes through `salesSummary` in `src/lib/product-sales.ts`: write-offs (`product_writeoffs`) and zero-revenue sale rows reduce stock but are excluded from revenue and cost of goods, so removing stock never lowers profit; the sale form refuses a zero total.
 
 - Payment selectors share the complete ordered list in finance.ts; return charges store their own damage_payment_splits and use the same paymentParts accounting as other mixed payments, so cash is not overstated.
+- Reports load period data through `fetchAllRows` in `src/lib/report-data.ts` (paged, errors thrown) and take return charges from contracts returned in the period, so long periods are not cut at the API row limit and Reports agree with shift totals.

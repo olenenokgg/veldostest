@@ -1,6 +1,7 @@
 import { repairIncomeFilter, repairIncomeDate } from "@/lib/repair-income";
 import { saleRevenue, salesSummary } from "@/lib/product-sales";
 import { amountBySource, paymentParts } from "@/lib/finance";
+import { fetchAllRows, returnChargeTotals } from "@/lib/report-data";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -205,7 +206,7 @@ function ReportsPage() {
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       // Возвраты залога — по дате возврата, а не по дате создания договора
       const returnedQ = supabase.from("rentals")
-        .select("id,deposit,deposit_returned,returned_at,bike_id,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
+        .select("id,deposit,deposit_returned,damage_charge,other_charge,damage_payment_source,damage_payment_splits,returned_at,bike_id,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
         .not("returned_at", "is", null)
         .gte("returned_at", fromIso).lte("returned_at", toIso);
       const repairsQ = (supabase.from("repairs") as any)
@@ -248,8 +249,10 @@ function ReportsPage() {
         .in("status", ["active", "pending", "overdue"]).eq("archived", false);
       if (bikeIds !== null) activeDepQ.in("bike_id", bikeIds);
 
-      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes, writeoffsRes] = await Promise.all([salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ, writeoffsQ]);
-      if (writeoffsRes.error) throw writeoffsRes.error;
+      // Все строки периода, страницами: длинный период не обрезается на лимите выдачи
+      const [sales, rentals, returnedRes, repairs, products, activeDep, bikeSales, expensesRes, extRes, writeoffsRes] = (await Promise.all(
+        [salesQ, rentalsQ, returnedQ, repairsQ, productsQ, activeDepQ, bikeSalesQ, expensesQ, extQ, writeoffsQ].map((q) => fetchAllRows(q)),
+      )).map((rows) => ({ data: rows }));
 
       const unitCostOf = (r: any) =>
         r.unit_cost != null ? Number(r.unit_cost) : Number(r.product?.cost ?? r.sale_bike?.cost ?? 0);
@@ -266,8 +269,8 @@ function ReportsPage() {
       if (rentalsRows.length) {
         const ids = rentalsRows.map((r) => r.id);
         for (let i = 0; i < ids.length; i += 200) {
-          const { data: allExt } = await (supabase.from("rental_extensions") as any).select("rental_id,amount").in("rental_id", ids.slice(i, i + 200));
-          for (const e of allExt ?? []) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
+          const allExt = await fetchAllRows<any>((supabase.from("rental_extensions") as any).select("rental_id,amount").in("rental_id", ids.slice(i, i + 200)));
+          for (const e of allExt) extByRental[e.rental_id] = (extByRental[e.rental_id] ?? 0) + Number(e.amount || 0);
         }
       }
       const rentPayments: RentPayment[] = [
@@ -289,12 +292,12 @@ function ReportsPage() {
         }))),
       ].sort((a, b) => a.date.localeCompare(b.date));
       const rentalsTotal = rentPayments.reduce((s, p) => s + p.amount, 0);
-      const damageTotal = rentalsRows.reduce((s, r: any) => s + Number(r.damage_charge || 0), 0);
-      const otherChargeTotal = rentalsRows.reduce((s, r: any) => s + Number(r.other_charge || 0), 0);
 
       // Залоги: внесено — по договорам, созданным в периоде;
       // возвращено/удержано — по договорам, закрытым в периоде
       const returnedRows = (returnedRes.data ?? []) as any[];
+      // Удержания и доплаты при возврате — по дню возврата, как в смене
+      const { damageTotal, otherChargeTotal } = returnChargeTotals(returnedRows);
       const depositIn = rentalsRows.reduce((s, r: any) => s + Number(r.deposit || 0), 0);
       const depositOut = returnedRows.reduce((s, r: any) => s + Number(r.deposit_returned || 0), 0);
       const depositWithheld = returnedRows.reduce(
@@ -428,8 +431,8 @@ function ReportsPage() {
             amount: p.amount, source: p.source,
             net: p.amount * (1 - (p.source === "qr" ? qrCommissionRate : p.source === "card" ? cardCommissionRate : p.source === "yandex_pro" ? yandexProCommissionRate : 0)),
           })),
-          charges: rentalsRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).flatMap((r) => paymentParts(r.damage_payment_source, r.damage_payment_splits, Number(r.damage_charge || 0) + Number(r.other_charge || 0)).map((part) => ({
-            date: r.created_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
+          charges: returnedRows.filter((r) => Number(r.damage_charge || 0) + Number(r.other_charge || 0) > 0).flatMap((r) => paymentParts(r.damage_payment_source, r.damage_payment_splits, Number(r.damage_charge || 0) + Number(r.other_charge || 0)).map((part) => ({
+            date: r.returned_at, title: `Дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · ущерб ${fmtMoney(Number(r.damage_charge || 0))} · прочее ${fmtMoney(Number(r.other_charge || 0))}`,
             amount: part.amount, source: r.damage_payment_source ? part.source : null,
           }))),
           deposits: [
