@@ -245,6 +245,7 @@ function ActivityPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">{ACTION_LABEL[l.action] ?? l.action}</Badge>
+                    {l.details?.revert_of && <Badge variant="secondary" className="ml-1">Отмена</Badge>}
                   </TableCell>
                   <TableCell className="text-sm">
                     <Badge className={ENTITY_COLOR[l.entity] ?? ""} variant="secondary">{ENTITY_LABEL[l.entity] ?? l.entity}</Badge>
@@ -265,7 +266,7 @@ function ActivityPage() {
                     {amountOf(l) != null ? fmtMoney(amountOf(l)) : "—"}
                   </TableCell>
                   <TableCell className="text-right">
-                    {(isOwnerRole || isBoss) && <Button
+                    {(isOwnerRole || isBoss) && !l.details?.revert_of && <Button
                       size="sm"
                       variant="ghost"
                       disabled={reverting === l.id}
