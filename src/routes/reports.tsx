@@ -198,9 +198,10 @@ function ReportsPage() {
         .select("id,quantity,unit_price,unit_cost,total,payment_source,payment_splits,created_at,product_id,product:products(name,cost,price,location_id)")
         .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
       const rentalsQ = supabase.from("rentals")
-        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,damage_payment_source,damage_payment_splits,payment_source,payment_splits,created_at,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
+        .select("id,amount_paid,deposit,deposit_returned,damage_charge,other_charge,damage_payment_source,damage_payment_splits,payment_source,payment_splits,created_at,start_date,returned_at,status,bike_id,archived,contract_number,bike:bikes(serial_number,model),customer:customers(full_name)")
         .neq("status", "pending")
-        .gte("created_at", fromIso).lte("created_at", toIso).order("created_at");
+        // Аренда считается по дате выдачи, как в отчёте смены, а не по дате создания договора
+        .gte("start_date", fromIso).lte("start_date", toIso).order("start_date");
       // Продления — по дате оплаты продления
       const extQ = (supabase.from("rental_extensions") as any)
         .select("id,rental_id,amount,payment_source,payment_splits,created_at,location_id,rental:rentals(contract_number,status,bike_id,bike:bikes(serial_number,model),customer:customers(full_name))")
@@ -281,7 +282,7 @@ function ReportsPage() {
         // Разделённая оплата (часть картой, часть наличными) — отдельной строкой на каждый способ
         ...rentalsRows.flatMap((r) => paymentParts(r.payment_source, r.payment_splits,
           Math.max(0, Number(r.amount_paid || 0) - (extByRental[r.id] ?? 0))).map((part) => ({
-          date: r.created_at, kind: "Выдача", contract: r.contract_number ?? "—",
+          date: r.start_date, kind: "Выдача", contract: r.contract_number ?? "—",
           bike: r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—",
           customer: r.customer?.full_name ?? "—",
           amount: part.amount,
@@ -441,7 +442,7 @@ function ReportsPage() {
             amount: part.amount, source: r.damage_payment_source ? part.source : null,
           }))),
           deposits: [
-            ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.created_at, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
+            ...rentalsRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.start_date, title: `Внесён · дог. ${r.contract_number ?? "—"}`, sub: r.customer?.full_name ?? "", amount: Number(r.deposit || 0), source: null })),
             ...returnedRows.filter((r) => Number(r.deposit || 0) > 0).map((r) => ({ date: r.returned_at, title: `Закрытие · дог. ${r.contract_number ?? "—"}`, sub: `${r.customer?.full_name ?? "—"} · ${r.bike ? `№${r.bike.serial_number ?? "—"} ${r.bike.model ?? ""}` : "—"} · возвращено ${fmtMoney(Number(r.deposit_returned || 0))} · удержано ${fmtMoney(Number(r.deposit || 0) - Number(r.deposit_returned || 0))}`, amount: Number(r.deposit || 0), source: null })),
           ],
           sales: (salesRows as any[]).flatMap((s) => paymentParts(s.payment_source, s.payment_splits, rowRevenue(s)).map((part) => ({
