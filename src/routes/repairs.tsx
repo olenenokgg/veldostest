@@ -740,53 +740,6 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
-  const { data: customersAll } = useQuery({
-    queryKey: ["customers-for-repair", cityId],
-    queryFn: async () => (await supabase.from("customers").select("id,full_name,phone").eq("city_id", cityId ?? "").order("full_name")).data ?? [],
-  });
-
-  // Автозаполнение по телефону
-  useEffect(() => {
-    if (!phone || !customersAll) return;
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 4) return;
-    const found = customersAll.find((c: any) => (c.phone ?? "").replace(/\D/g, "") === digits);
-    if (found && !customerName) setCustomerName(found.full_name ?? "");
-  }, [phone, customersAll]);
-
-  // Автозаполнение по фамилии/имени клиента
-  useEffect(() => {
-    if (!customerName || !customersAll || phone) return;
-    const q = customerName.trim().toLowerCase();
-    if (q.length < 3) return;
-    const found = customersAll.find((c: any) => (c.full_name ?? "").toLowerCase().includes(q));
-    if (found && found.phone) setPhone(found.phone);
-  }, [customerName, customersAll]);
-
-  // Если выбрали наш велосипед — подтягиваем клиента из активной аренды
-  useEffect(() => {
-    if (!bikeId || bikeId === "__external") return;
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("rentals")
-        .select("customer:customers(full_name,phone)")
-        .eq("bike_id", bikeId)
-        .in("status", ["active", "pending"])
-        .order("created_at", { ascending: false })
-        .limit(1);
-      if (cancelled) return;
-      const cust = (data as any[])?.[0]?.customer;
-      if (cust) {
-        if (!phone && cust.phone) setPhone(cust.phone);
-        if (!customerName && cust.full_name) setCustomerName(cust.full_name);
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bikeId]);
-
-
   const partsCost = useMemo(() => parts.reduce((s, r) => {
     const p = (products ?? []).find((x: any) => x.id === r.product_id);
     return s + (p ? Number(p.price) * r.qty : 0);
