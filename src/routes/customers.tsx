@@ -1,4 +1,5 @@
 import { paymentLabelOf } from "@/lib/finance";
+import { customerContacts } from "@/lib/customer-contacts";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -363,7 +364,9 @@ export function HistoryDialog({ customer, onClose }: { customer: any; onClose: (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Info label="Телефон" value={customer.phone ?? "—"} />
-            <Info label="Доп. телефон" value={customer.additional_phone ?? "—"} />
+            {customerContacts(customer).length ? customerContacts(customer).map((contact, i) => (
+              <Info key={i} label={`Доп. телефон${contact.owner ? ` · ${contact.owner}` : ""}`} value={contact.phone || "—"} />
+            )) : <Info label="Доп. телефон" value="—" />}
             <Info label="Дата рождения" value={customer.birth_date ? fmtDate(customer.birth_date) : "—"} />
             {isOwner && <Info label="Паспорт" value={customer.passport_series_number ?? "—"} />}
             {isOwner && <Info label="Когда выдан" value={customer.passport_issued_date ? fmtDate(customer.passport_issued_date) : "—"} />}

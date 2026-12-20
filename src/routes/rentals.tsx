@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { customerContacts } from "@/lib/customer-contacts";
 import { BikeSwapDialog } from "@/components/bike-swap-dialog";
 import { canSwapBike } from "@/lib/bike-swap";
 import { rentalBatteryCount } from "@/lib/rental-batteries";
@@ -105,7 +106,7 @@ function RentalsPage() {
     queryFn: async () => {
       let q = supabase
         .from("rentals")
-        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone,additional_phone_owner)")
+        .select("*, bike:bikes!inner(model,serial_number,location_id), customer:customers(full_name,phone,additional_phone,additional_phone_owner,extra_phones)")
         .order("created_at", { ascending: false });
       if (locationId) {
         q = q.eq("bike.location_id", locationId);
@@ -829,7 +830,7 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
       const sb = supabase as any;
       const ids: string[] = rental.battery_ids ?? [];
       const [c, b, e] = await Promise.all([
-        rental.customer_id ? sb.from("customers").select("additional_phone,additional_phone_owner,lead_source,contact_channel,contact_login").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+        rental.customer_id ? sb.from("customers").select("additional_phone,additional_phone_owner,extra_phones,lead_source,contact_channel,contact_login").eq("id", rental.customer_id).maybeSingle() : Promise.resolve({ data: null }),
         ids.length ? sb.from("batteries").select("number").in("id", ids) : Promise.resolve({ data: [] }),
         sb.from("rental_extensions").select("amount").eq("rental_id", rental.id),
       ]);
@@ -877,12 +878,13 @@ export function RentalDetailsDialog({ rental, onClose }: { rental: any; onClose:
           <div className="grid grid-cols-2 gap-3">
             <Info label="Клиент" value={rental.customer?.full_name ?? "—"} />
             <Info label="Телефон" value={rental.customer?.phone ?? "—"} />
-            {(extra?.customer?.additional_phone ?? rental.customer?.additional_phone) && (
+            {customerContacts(extra?.customer ?? rental.customer).map((contact, i) => (
               <Info
-                label={`Доп. телефон${(extra?.customer?.additional_phone_owner ?? rental.customer?.additional_phone_owner) ? ` · ${extra?.customer?.additional_phone_owner ?? rental.customer?.additional_phone_owner}` : ""}`}
-                value={extra?.customer?.additional_phone ?? rental.customer?.additional_phone}
+                key={i}
+                label={`Доп. телефон${contact.owner ? ` · ${contact.owner}` : ""}`}
+                value={contact.phone || "—"}
               />
-            )}
+            ))}
             <Info label="Велосипед" value={`${rental.bike?.model ?? ""} · ${rental.bike?.serial_number ?? ""}${extra?.batteries?.length ? ` · АКБ ${extra.batteries.join(", ")}` : ""}`} />
             <Info label="Период" value={`${periodLabel(rental.period)} · ${fmtShort(rental.start_date)}–${fmtShort(rental.end_date)}`} />
             <Info label="Стоимость аренды" value={fmtMoney(rentalPrice(rental, Number(extra?.extTotal ?? 0)))} />
