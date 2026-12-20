@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { matchesBatteryFilter } from "@/lib/battery-filter";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +17,19 @@ import { toast } from "sonner";
 import { useLocationCtx } from "@/lib/location-context";
 
 export const Route = createFileRoute("/batteries")({
+  validateSearch: (search: Record<string, unknown>): { q?: string; status?: string; type?: string } => ({
+    ...(typeof search["q"] === "string" ? { q: search["q"] } : {}),
+    ...(typeof search["status"] === "string" ? { status: search["status"] } : {}),
+    ...(typeof search["type"] === "string" ? { type: search["type"] } : {}),
+  }),
+  head: () => ({ meta: [
+    { title: "Аккумуляторы — Veldos" },
+    { name: "description", content: "Номерной учёт аккумуляторов Veldos: поиск по номеру, статусу и типу." },
+    { property: "og:title", content: "Аккумуляторы — Veldos" },
+    { property: "og:description", content: "Номерной учёт аккумуляторов Veldos: поиск по номеру, статусу и типу." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => <AppShell><BatteriesPage /></AppShell>,
 });
 
@@ -31,7 +45,12 @@ function BatteriesPage() {
   const { locationId, locations, cityId } = useLocationCtx();
   const [open, setOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
-  const [search, setSearch] = useState("");
+  const params = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const search = params.q ?? "";
+  const status = params.status && STATUS_LABEL[params.status] ? params.status : "all";
+  const type = params.type ?? "all";
+  const setSearch = (q: string) => navigate({ search: (prev) => ({ ...prev, q: q || undefined }), replace: true });
 
   const cityLocationIds = (locations ?? []).filter((l) => !cityId || l.city_id === cityId).map((l) => l.id);
 
@@ -80,6 +99,12 @@ function BatteriesPage() {
     return `N${max + 1}`;
   };
 
+  const typeNames = Array.from(new Set<string>([
+    ...(types ?? []).map((t) => t.name),
+    ...(items ?? []).map((b: any) => b.type).filter(Boolean),
+  ])).sort((a, b) => a.localeCompare(b, "ru", { numeric: true }));
+  const filteredItems = (items ?? []).filter((b: any) => matchesBatteryFilter(b, search, status, type));
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -114,14 +139,32 @@ function BatteriesPage() {
         </div>
       </div>
 
-      <div className="relative max-w-md">
+      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative w-full sm:max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по номеру, типу, заметкам…" className="pl-9" />
         {search && (
-          <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+          <button aria-label="Очистить поиск" onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
         )}
+      </div>
+      <Select value={status} onValueChange={(value) => navigate({ search: (prev) => ({ ...prev, status: value === "all" ? undefined : value }) })}>
+        <SelectTrigger aria-label="Фильтр по статусу" className="w-[180px]"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Все статусы</SelectItem>
+          {Object.entries(STATUS_LABEL).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={type} onValueChange={(value) => navigate({ search: (prev) => ({ ...prev, type: value === "all" ? undefined : value }) })}>
+        <SelectTrigger aria-label="Фильтр по типу АКБ" className="w-[180px]"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Все типы АКБ</SelectItem>
+          {typeNames.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {(search || status !== "all" || type !== "all") && <Button variant="outline" onClick={() => navigate({ search: {} })}>Сбросить фильтры</Button>}
+      <span className="text-sm text-muted-foreground">Найдено: {filteredItems.length}</span>
       </div>
 
       <Card>
@@ -137,15 +180,7 @@ function BatteriesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(items ?? []).filter((b: any) => {
-                if (!search.trim()) return true;
-                const s = search.trim().toLowerCase();
-                return (
-                  (b.number ?? "").toLowerCase().includes(s) ||
-                  (b.type ?? "").toLowerCase().includes(s) ||
-                  (b.notes ?? "").toLowerCase().includes(s)
-                );
-              }).map((b: any) => (
+              {filteredItems.map((b: any) => (
                 <TableRow key={b.id}>
                   <TableCell className="font-medium">№{b.number}</TableCell>
                   <TableCell>{b.type}</TableCell>
@@ -179,8 +214,8 @@ function BatteriesPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {(items ?? []).length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">Аккумуляторов пока нет</TableCell></TableRow>
+              {filteredItems.length === 0 && (
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-8">{(items ?? []).length === 0 ? "Аккумуляторов пока нет" : "По выбранным фильтрам аккумуляторы не найдены"}</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
