@@ -2,7 +2,7 @@
 import { describe, expect, test, mock } from "bun:test";
 
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
-const { computeShift, computeCashBalance, extensionNote, returnChargeCommission } = await import("./shift-report");
+const { computeShift, computeCashBalance, extensionNote, returnChargeCommission, returnCashMoney } = await import("./shift-report");
 
 const from = "2026-10-26T21:00:00.000Z";
 const to = "2026-10-27T12:00:00.000Z";
@@ -109,25 +109,35 @@ describe("extension note", () => {
 });
 
 describe("damage withheld from the deposit", () => {
+  // Правило действует для возвратов с 21.12.2026 00:00 МСК
+  const since = "2026-12-20T21:00:00.000Z";
+  const until = "2026-12-21T12:00:00.000Z";
   const returned = (extra: any) => {
     const rows = fixture();
-    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", ...extra } as any];
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-12-19T07:24:00.000Z", returned_at: "2026-12-21T07:24:00.000Z", ...extra } as any];
     return rows;
   };
-  test("450 kept from a 2000 deposit is revenue but not new cash: drawer 10000 - 1550", async () => {
+  test("450 kept from a 2000 deposit is revenue but not new cash", async () => {
     const rows = returned({ deposit_returned: 1550, damage_charge: 450, damage_payment_source: "cash" });
-    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    const shift = await computeShift("lublino", since, until, clientFor(rows));
     expect(shift.revenue).toBe(450);
     expect(shift.pay.cash).toBe(0);
     expect(shift.deposits?.withheld).toEqual({ count: 1, amount: 450 });
-    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(8450);
+    expect(shift.deposits?.returned.amount).toBe(1550);
   });
   test("a charge above the kept deposit adds only the extra payment: 3200 charge, 1000 kept, 2200 by card", async () => {
     const rows = returned({ deposit: 1000, deposit_returned: 0, damage_charge: 1000, other_charge: 2200, damage_payment_source: "card" });
-    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    const shift = await computeShift("lublino", since, until, clientFor(rows));
     expect(shift.revenue).toBe(3200);
     expect(shift.pay.card).toBe(2200);
     expect(shift.pay.cash).toBe(0);
+  });
+  test("returns before the rule keep the old count, so a reconciled drawer does not move: 10000 - 1550 + 450", async () => {
+    const rows = fixture();
+    rows.rentals = [{ ...rows.rentals[0], status: "returned", start_date: "2026-10-25T07:24:00.000Z", returned_at: "2026-10-27T07:24:00.000Z", deposit_returned: 1550, damage_charge: 450, damage_payment_source: "cash" } as any];
+    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(8900);
+    expect(returnCashMoney({ returned_at: "2026-12-19T11:21:27.193+00:00", deposit: 2000, deposit_returned: 0, damage_charge: 2000 })).toEqual({ charge: 2000, fromDeposit: 0, paid: 2000 });
+    expect(returnCashMoney({ returned_at: "2026-12-21T06:00:00+00:00", deposit: 2000, deposit_returned: 0, damage_charge: 2000 })).toEqual({ charge: 2000, fromDeposit: 2000, paid: 0 });
   });
 });
 

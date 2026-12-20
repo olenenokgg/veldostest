@@ -51,6 +51,19 @@ export const returnMoney = (r: { damage_charge?: any; other_charge?: any; deposi
   return { charge, fromDeposit, paid: charge - fromDeposit };
 };
 
+/**
+ * С какого момента удержание из залога перестаёт прибавляться к кассе. Возвраты до этой даты
+ * считаются по-старому, чтобы уже сверенный остаток кассы не менялся задним числом.
+ */
+export const DEPOSIT_WITHHOLDING_SINCE = "2026-12-20T21:00:00.000Z";
+
+/** Деньги возврата для кассы и способов оплаты: новое правило только для возвратов с даты его введения. */
+export const returnCashMoney = (r: { returned_at?: string | null; damage_charge?: any; other_charge?: any; deposit?: any; deposit_returned?: any }) => {
+  const m = returnMoney(r);
+  const legacy = !!r.returned_at && Date.parse(r.returned_at) < Date.parse(DEPOSIT_WITHHOLDING_SINCE);
+  return legacy ? { charge: m.charge, fromDeposit: 0, paid: m.charge } : m;
+};
+
 /** Комиссия с доплат при возврате: только с новых денег, удержанное из залога уже было принято как залог. */
 export const returnChargeCommission = (rows: readonly any[]) =>
   rows.reduce((s, r) => s + commissionFor(r.damage_payment_source, r.damage_payment_splits, returnMoney(r).paid), 0);
@@ -69,7 +82,7 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   const [issued, returned, ext, repairs, sales, bikeSales, expenses] = (await Promise.all([
     sb.from("rentals").select("id,amount_paid,payment_source,payment_splits,deposit").in("bike_id", bikeIds.length ? bikeIds : none)
       .neq("status", "pending").gte("start_date", fromIso).lte("start_date", toIso),
-    sb.from("rentals").select("id,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
+    sb.from("rentals").select("id,returned_at,damage_charge,other_charge,damage_payment_source,damage_payment_splits,deposit,deposit_returned").in("bike_id", bikeIds.length ? bikeIds : none)
       .not("returned_at", "is", null).gte("returned_at", fromIso).lte("returned_at", toIso),
     sb.from("rental_extensions").select("rental_id,amount,payment_source,payment_splits").eq("location_id", locationId)
       .gte("created_at", fromIso).lte("created_at", toIso),
@@ -102,7 +115,7 @@ export async function computeShift(locationId: string, fromIso: string, toIso: s
   }
   let returnsAmount = 0;
   for (const r of returned.data ?? []) {
-    const { charge: a, fromDeposit, paid } = returnMoney(r);
+    const { charge: a, fromDeposit, paid } = returnCashMoney(r);
     returnsAmount += a; addPay(pay, r.damage_payment_source, paid, r.damage_payment_splits);
     if (fromDeposit > 0) { deposits.withheld.count++; deposits.withheld.amount += fromDeposit; }
     const deposit = Number(r.deposit_returned) || 0;
