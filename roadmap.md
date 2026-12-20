@@ -30,6 +30,10 @@
 - [x] Keep owner and boss CRM access unchanged.
 - [x] Verify manager no longer sees the daily report entry and cannot open it by URL.
 
+# Менеджер Люблино: прошлые смены
+- [x] Восстановить просмотр архива только менеджеру назначенной точки Люблино; не менять удаление и сохранённые суммы.
+- [x] Под тестовым менеджером Люблино проверены 30 настоящих отчётов, скачивание PDF и архив на телефоне; чужая точка возвращает пустой список, кнопок удаления нет, 4 теста доступа прошли. Временная роль удалена.
+
 # StarLine tracker live tracking
 - [ ] Needs App ID / Secret from StarLine developer portal + account login (blocked: credentials not yet provided).- [ ] StarLine: список трекеров — отложено пользователем
 - [x] Склад: удаление товара для owner и boss

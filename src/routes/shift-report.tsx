@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { useLocationCtx } from "@/lib/location-context";
 import { computeShift, computeCashBalance, moscowDayStart, type ShiftData } from "@/lib/shift-report";
 import { Download, Lock, Wallet, Trash2 } from "lucide-react";
+import { canViewShiftHistory } from "@/lib/shift-report-access";
 
 export const Route = createFileRoute("/shift-report")({
   head: () => ({
@@ -91,6 +92,7 @@ function ShiftReportPage() {
   const qc = useQueryClient();
   const { isOwner, isManager } = useAuth();
   const { locationId, locations } = useLocationCtx();
+  const viewHistory = canViewShiftHistory(isOwner, isManager, locationId);
   const loc = locations.find((l) => l.id === locationId);
   const [busy, setBusy] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
@@ -111,9 +113,9 @@ function ShiftReportPage() {
     },
   });
 
-  const { data: history } = useQuery({
+  const { data: history, isLoading: historyLoading, error: historyError } = useQuery({
     queryKey: ["shift-reports", locationId],
-    enabled: !!locationId && isOwner,
+    enabled: !!locationId && viewHistory,
     queryFn: async () => {
       const { data, error } = await sb.from("shift_reports").select("*").eq("location_id", locationId)
         .order("created_at", { ascending: false }).limit(60);
@@ -188,7 +190,7 @@ function ShiftReportPage() {
         </CardContent>
       </Card>
 
-      {isOwner && <Card>
+      {viewHistory && <Card>
         <CardHeader><CardTitle>Закрытые смены</CardTitle></CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -203,7 +205,7 @@ function ShiftReportPage() {
                   <TableCell>{fmtMoney(r.revenue)}</TableCell>
                   <TableCell>{fmtMoney(r.cash_balance)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    <Button size="sm" variant="outline" onClick={() => downloadPdf(`Отчёт за смену · ${loc?.name ?? ""} · ${new Date(r.created_at).toLocaleString("ru-RU")}`, r.data, Number(r.cash_balance), `smena_${loc?.name ?? ""}_${r.report_date}.pdf`).catch((e) => toast.error(e.message))}>
+                    <Button size="sm" variant="outline" aria-label={`Скачать отчёт за ${new Date(r.report_date).toLocaleDateString("ru-RU")}`} onClick={() => downloadPdf(`Отчёт за смену · ${loc?.name ?? ""} · ${new Date(r.created_at).toLocaleString("ru-RU")}`, r.data, Number(r.cash_balance), `smena_${loc?.name ?? ""}_${r.report_date}.pdf`).catch((e) => toast.error(e.message))}>
                       <Download className="h-4 w-4" />
                     </Button>
                     {isOwner && (
@@ -217,7 +219,9 @@ function ShiftReportPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {(history ?? []).length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">Пока нет закрытых смен</TableCell></TableRow>}
+              {historyError ? <TableRow><TableCell colSpan={5} className="text-center text-destructive py-6">Не удалось получить закрытые смены. <Button variant="outline" onClick={refresh}>Повторить</Button></TableCell></TableRow>
+                : historyLoading ? <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">Загрузка закрытых смен…</TableCell></TableRow>
+                : (history ?? []).length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">Пока нет закрытых смен</TableCell></TableRow>}
             </TableBody>
           </Table>
         </CardContent>

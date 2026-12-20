@@ -253,6 +253,13 @@
       "when": 1797702030872,
       "tag": "0035_reliable_audit_revert",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797798139009,
+      "tag": "0036_restore_lyublino_manager_shift_history",
+      "breakpoints": true
     }
   ]
 }
