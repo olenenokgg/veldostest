@@ -16,6 +16,7 @@ export type SaleContractData = {
   model: string;
   frame: string;
   motor: string;
+  battery?: string;
   color: string;
   year: string;
   equipment: string;
@@ -68,7 +69,7 @@ const fmtD = (s: string) => {
 const h = (t: string) => ({ text: t, bold: true, alignment: "center", margin: [0, 8, 0, 4] });
 const p = (t: any) => ({ text: t, margin: [0, 0, 0, 4], alignment: "justify" });
 
-export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blob> {
+export function buildSaleContractDoc(d: SaleContractData) {
   const dd = new Date(d.date);
   const sl = d.seller ?? DEFAULT_LESSOR;
   const amount = Math.round(d.amount);
@@ -94,6 +95,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
             row("Марка, модель", blank(d.model)),
             row("Рама", blank(d.frame)),
             row("Мотор", blank(d.motor)),
+            row("Аккумулятор (АКБ)", blank(d.battery ?? "")),
             row("Цвет", blank(d.color)),
             row("Год выпуска", blank(d.year)),
             row("Комплектация", blank(d.equipment)),
@@ -153,6 +155,7 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
       { columns: [{ text: contractCityLine(d.city) }, { text: `«${dd.getDate()}» ${MONTHS[dd.getMonth()]} ${dd.getFullYear()} г.`, alignment: "right" }], margin: [0, 0, 0, 8] },
       p(["Мы, нижеподписавшиеся, ", sl.name, ", именуемый в дальнейшем «Продавец», с одной стороны, и гражданин(ка) ", { text: blank(d.buyerName), bold: true }, ", именуемый(-ая) в дальнейшем «Покупатель», с другой стороны, составили настоящий Акт о том, что:"]),
       p(`1. Продавец передал, а Покупатель принял следующий Товар: Электрический велосипед: Марка, модель ${blank(d.model)}, Рама № ${blank(d.frame)}, Цвет ${blank(d.color)}.`),
+      p(`Аккумулятор (АКБ): ${blank(d.battery ?? "")}.`),
       p(`2. Вместе с Товаром переданы документы: ${blank(d.documents ?? "", "Инструкция/Паспорт изделия, Гарантийный талон")}.`),
       p("3. Покупатель проверил Товар в своем присутствии. Товар осмотрен, механических повреждений (сколов, царапин, трещин) не имеет, находится в технически исправном состоянии, полностью укомплектован."),
       p("4. Покупатель подтверждает, что ознакомлен с правилами эксплуатации Товара. Претензий к качеству, комплектации и работоспособности Товара Покупатель не имеет."),
@@ -162,5 +165,9 @@ export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blo
       { columns: [{ text: `_________________ / ${sl.signLabel} /` }, { text: `_________________ / ${blank(d.buyerName, "____________")} /` }], margin: [0, 20, 0, 0] },
     ],
   };
-  return toBlob(docDef);
+  return docDef;
+}
+
+export async function buildSaleContractPdfBlob(d: SaleContractData): Promise<Blob> {
+  return toBlob(buildSaleContractDoc(d));
 }

@@ -19,7 +19,17 @@ import { ImageUpload } from "@/components/image-upload";
 import { MultiImageUpload } from "@/components/multi-image-upload";
 import { useLocationCtx } from "@/lib/location-context";
 
-export const Route = createFileRoute("/bike-sales")({ component: () => <AppShell><BikeSalesPage /></AppShell> });
+export const Route = createFileRoute("/bike-sales")({
+  head: () => ({ meta: [
+    { title: "Продажа велосипедов — Veldos" },
+    { name: "description", content: "Продажа велосипедов Veldos и договоры купли-продажи с актами передачи." },
+    { property: "og:title", content: "Продажа велосипедов — Veldos" },
+    { property: "og:description", content: "Продажа велосипедов Veldos и договоры купли-продажи с актами передачи." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><BikeSalesPage /></AppShell>,
+});
 
 function BikeSalesPage() {
   const qc = useQueryClient();
@@ -159,7 +169,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
   const [c, setC] = useState({
     number: "", buyerName: "", passportSeries: "", passportIssuedBy: "", passportIssuedDate: "",
     registrationAddress: "", phone: "", email: "",
-    model: item?.name ?? "", frame: "", motor: "", color: "", year: "",
+    model: item?.name ?? "", frame: "", motor: "", battery: "", color: "", year: "",
     equipment: "Зарядное устройство, ключи, документы",
     documents: "Инструкция/Паспорт изделия, Гарантийный талон",
   });
@@ -240,6 +250,7 @@ function SellForm({ item, onDone }: { item: any; onDone: () => void }) {
             {F("Марка, модель", "model")}
             {F("Рама (номер / материал)", "frame")}
             {F("Мотор (мощность / производитель)", "motor")}
+            {F("АКБ (тип, ёмкость, количество, номера)", "battery")}
             {F("Цвет", "color")}
             {F("Год выпуска", "year")}
           </div>
@@ -307,7 +318,7 @@ function EditContractBtn({ row, onSaved }: { row: any; onSaved: () => void }) {
     number: row.number ?? d.number ?? "", buyerName: row.buyer_name ?? d.buyerName ?? "",
     passportSeries: d.passportSeries ?? "", passportIssuedBy: d.passportIssuedBy ?? "", passportIssuedDate: d.passportIssuedDate ?? "",
     registrationAddress: d.registrationAddress ?? "", phone: d.phone ?? "", email: d.email ?? "",
-    model: d.model ?? "", frame: d.frame ?? "", motor: d.motor ?? "", color: d.color ?? "", year: d.year ?? "",
+    model: d.model ?? "", frame: d.frame ?? "", motor: d.motor ?? "", battery: d.battery ?? "", color: d.color ?? "", year: d.year ?? "",
     equipment: d.equipment ?? "", documents: d.documents ?? "",
     amount: String(row.amount ?? d.amount ?? ""),
   });
@@ -366,6 +377,7 @@ function EditContractBtn({ row, onSaved }: { row: any; onSaved: () => void }) {
             {F("Марка, модель", "model")}
             {F("Рама (номер / материал)", "frame")}
             {F("Мотор (мощность / производитель)", "motor")}
+            {F("АКБ (тип, ёмкость, количество, номера)", "battery")}
             {F("Цвет", "color")}
             {F("Год выпуска", "year")}
             {F("Сумма", "amount", "number")}
