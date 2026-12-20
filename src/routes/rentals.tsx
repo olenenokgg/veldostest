@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { matchesBikeSearch } from "@/lib/bike-search";
 import { customerContacts } from "@/lib/customer-contacts";
 import { BikeSwapDialog } from "@/components/bike-swap-dialog";
 import { canSwapBike } from "@/lib/bike-swap";
@@ -164,15 +165,9 @@ function RentalsPage() {
     });
 
   const filterBySearch = (r: any) => {
-    if (!searchQ.trim()) return true;
-    const s = searchQ.trim().toLowerCase();
-    return (
-      (r.contract_number ?? "").toLowerCase().includes(s) ||
-      (r.customer?.full_name ?? "").toLowerCase().includes(s) ||
-      (r.customer?.phone ?? "").toLowerCase().includes(s) ||
-      (r.bike?.model ?? "").toLowerCase().includes(s) ||
-      (r.bike?.serial_number ?? "").toLowerCase().includes(s)
-    );
+    return matchesBikeSearch(searchQ, [r.bike?.serial_number], [
+      r.customer?.full_name, r.customer?.phone, r.bike?.model,
+    ], [r.contract_number]);
   };
   const statusOf = (r: any) => r.status === "pending" ? "pending"
     : r.status === "returned" || r.archived ? "returned"

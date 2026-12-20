@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { matchesBikeSearch } from "@/lib/bike-search";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,7 +20,17 @@ import { useAuth } from "@/lib/auth";
 import { useLocationCtx } from "@/lib/location-context";
 import { ImageUpload } from "@/components/image-upload";
 
-export const Route = createFileRoute("/bikes")({ component: () => <AppShell><BikesPage /></AppShell> });
+export const Route = createFileRoute("/bikes")({
+  head: () => ({ meta: [
+    { title: "Велосипеды — Veldos" },
+    { name: "description", content: "Парк велосипедов Veldos: номера и доступность по пунктам выдачи." },
+    { property: "og:title", content: "Велосипеды — Veldos" },
+    { property: "og:description", content: "Парк велосипедов Veldos: номера и доступность по пунктам выдачи." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: () => <AppShell><BikesPage /></AppShell>,
+});
 
 const STATUS_GROUPS: { key: string; label: string; color: string }[] = [
   { key: "available", label: "Готовы к сдаче", color: "border-green-500 bg-green-50 dark:bg-green-950/30" },
@@ -94,15 +105,8 @@ function BikesPage() {
 
       <div className="space-y-6">
         {STATUS_GROUPS.map((g) => {
-          const s = search.trim().toLowerCase();
           const items = (bikes ?? []).filter((b: any) => b.status === g.key).filter((b: any) => {
-            if (!s) return true;
-            return (
-              (b.model ?? "").toLowerCase().includes(s) ||
-              (b.serial_number ?? "").toLowerCase().includes(s) ||
-              (b.frame_number ?? "").toLowerCase().includes(s) ||
-              (b.motor_number ?? "").toLowerCase().includes(s)
-            );
+            return matchesBikeSearch(search, [b.serial_number], [b.model, b.frame_number, b.motor_number]);
           });
           if (items.length === 0 && g.key === "retired") return null;
           return (

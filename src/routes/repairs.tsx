@@ -1,4 +1,5 @@
 import { PaymentPicker } from "@/components/payment-picker";
+import { matchesBikeSearch } from "@/lib/bike-search";
 import { cleanSplits, paymentFields, paymentLabelOf, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -162,13 +163,10 @@ function RepairsPage() {
   const filteredRepairs = (repairs ?? []).filter((r: any) => {
     if (!matchTab(r, statusTab)) return false;
     if (isMaster && !isOwner && !isManager && masterTab === "mine" && r.master_id !== user?.id) return false;
-    const s = search.trim().toLowerCase();
-    if (!s) return true;
-    return [
-      r.repair_number, String(r.repair_number ?? "").replace(/^РМ-/i, ""),
-      r.bike?.serial_number, r.bike?.model, r.bike_label, r.customer?.full_name,
+    return matchesBikeSearch(search, [r.bike?.serial_number, r.bike_label], [
+      r.bike?.model, r.bike_label, r.customer?.full_name,
       r.customer_phone, r.customer?.phone, r.description,
-    ].some((value) => String(value ?? "").toLowerCase().includes(s));
+    ], [r.repair_number]);
   });
   useEffect(() => {
     tableAreaRef.current?.scrollTo({ top: 0 });
