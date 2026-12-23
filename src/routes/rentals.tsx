@@ -7,6 +7,7 @@ import { rentalBatteryCount } from "@/lib/rental-batteries";
 import { RENTAL_BLOCKING_REPAIR_STATUS } from "@/lib/rental-availability";
 import { rentalBikeOptions } from "@/lib/rental-bike-options";
 import { parseRentalPrice, rentalPrice } from "@/lib/rental-price";
+import { rentalDurationDays, rentalEndForDays } from "@/lib/rental-dates";
 import { MIXED_PAYMENT, cleanSplits, paymentFields, returnPaymentFields, paymentLabelOf, splitError, type PaymentSplit } from "@/lib/finance";
 import type { BikeBrand } from "@/lib/contract-pdf";
 import { createFileRoute } from "@tanstack/react-router";
@@ -978,7 +979,7 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
   const [amount, setAmount] = useState(String(rental.amount_paid ?? 0));
   const [rentalPriceEdit, setRentalPriceEdit] = useState("");
   const [deposit, setDeposit] = useState(String(rental.deposit ?? 0));
-  const [periodDaysVal, setPeriodDaysVal] = useState(String(periodDays(rental.period)));
+  const [periodDaysVal, setPeriodDaysVal] = useState(String(rentalDurationDays(rental.start_date, rental.end_date)));
   const [returnAt, setReturnAt] = useState<string>(() => toLocalInput(new Date(rental.end_date ?? Date.now())));
   // document overrides
   const [contractOv, setContractOv] = useState<Record<string, string>>({});
@@ -1249,11 +1250,22 @@ function EditContractDialog({ rental, docs, onClose, onDone }: { rental: any; do
               <TabsContent value="data" className="space-y-3 mt-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>№ договора</Label><Input value={contractNumber} onChange={(e) => setContractNumber(e.target.value)} /></div>
-                  <div><Label>Дата и время договора</Label><Input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+                  <div><Label htmlFor="rental-start-edit">Дата и время договора</Label><Input id="rental-start-edit" type="datetime-local" value={date} onChange={(e) => {
+                    setDate(e.target.value);
+                    const end = rentalEndForDays(e.target.value, periodDaysVal);
+                    if (end) setReturnAt(toLocalInput(end));
+                  }} /></div>
                   <div><Label htmlFor="rental-paid-edit">Оплачено, ₽</Label><Input id="rental-paid-edit" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
                   <div><Label>Залог, ₽</Label><Input type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} /></div>
-                  <div><Label>Срок, дней</Label><Input type="number" value={periodDaysVal} onChange={(e) => setPeriodDaysVal(e.target.value)} /></div>
-                  <div className="col-span-2"><Label>Дата и время возврата</Label><Input type="datetime-local" value={returnAt} onChange={(e) => setReturnAt(e.target.value)} /></div>
+                  <div><Label htmlFor="rental-days-edit">Срок, дней</Label><Input id="rental-days-edit" type="number" min="1" step="1" value={periodDaysVal} onChange={(e) => {
+                    setPeriodDaysVal(e.target.value);
+                    const end = rentalEndForDays(date, e.target.value);
+                    if (end) setReturnAt(toLocalInput(end));
+                  }} /></div>
+                  <div className="col-span-2"><Label htmlFor="rental-end-edit">Дата и время возврата</Label><Input id="rental-end-edit" type="datetime-local" value={returnAt} onChange={(e) => {
+                    setReturnAt(e.target.value);
+                    if (e.target.value) setPeriodDaysVal(String(rentalDurationDays(date, e.target.value)));
+                  }} /></div>
                 </div>
                 <div className="font-medium pt-2">Клиент</div>
                 <div className="grid grid-cols-2 gap-3">
@@ -1821,9 +1833,7 @@ function NewRentalForm({ onDone }: { onDone: () => void }) {
             .filter((b: any) => selectedBatteryIds.includes(b.id))
             .map((b: any) => b.number),
         },
-        periodDays: isHistorical
-          ? Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / 86400_000))
-          : periodDays(period),
+        periodDays: rentalDurationDays(startDate.toISOString(), endDate.toISOString()),
         startDate,
         endDate,
         amount: Number(amount) || 0,
