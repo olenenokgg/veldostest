@@ -48,6 +48,7 @@ export const Route = createFileRoute("/rentals")({
 const PAYMENT_SOURCES = [
   { value: "cash", label: "Наличные" },
   { value: "yandex_pro", label: "Яндекс Про" },
+  { value: "bank_transfer", label: "Безналичная оплата" },
   { value: "card", label: "Карта" },
   { value: "qr", label: "Qr" },
 ];

@@ -8,10 +8,11 @@ export const CARD_COMMISSION_RATE = 2.3 / 100;
 /** Значение payment_source, когда оплата разделена на несколько способов. */
 export const MIXED_PAYMENT = "mixed";
 
-export const PAYMENT_SOURCES = ["cash", "yandex_pro", "card", "qr"];
+export const PAYMENT_SOURCES = ["cash", "yandex_pro", "bank_transfer", "card", "qr"];
 
 export const PAYMENT_LABELS: Record<string, string> = {
   yandex_pro: "Яндекс Про",
+  bank_transfer: "Безналичная оплата",
   qr: "Qr",
   card: "Карта",
   cash: "Наличные",

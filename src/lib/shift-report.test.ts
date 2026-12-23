@@ -41,6 +41,16 @@ const fixture = () => ({
 });
 
 describe("shift accounting", () => {
+  test("bank transfer counts as revenue but not cash in shift and drawer", async () => {
+    const rows = fixture();
+    rows.rentals[0]!.payment_source = "bank_transfer";
+    rows.rentals[0]!.deposit = 0;
+    const shift = await computeShift("lublino", from, to, clientFor(rows));
+    expect(shift.revenue).toBe(4500);
+    expect(shift.pay.other).toBe(4500);
+    expect(shift.pay.cash).toBe(0);
+    expect((await computeCashBalance("lublino", clientFor(rows))).balance).toBe(10000);
+  });
   test("today's issued contract is 4500 by card even when its draft was created yesterday", async () => {
     const shift = await computeShift("lublino", from, to, clientFor(fixture()));
     expect(shift.issues).toEqual({ count: 1, amount: 4500 });

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, it } from "bun:test";
-import { amountBySource, returnPaymentFields, commissionFor, paymentFields, paymentParts, splitError } from "./finance";
+import { paymentLabelOf, PAYMENT_SOURCES, amountBySource, returnPaymentFields, commissionFor, paymentFields, paymentParts, splitError } from "./finance";
 
 describe("split payments", () => {
   it("splits 4500 into 2000 cash + 2500 card", () => {
@@ -37,5 +37,25 @@ describe("return charge payment", () => {
   });
   it("rejects a mixed return payment with an incorrect total", () => {
     expect(splitError("mixed", [{ source: "cash", amount: 200 }, { source: "card", amount: 200 }], 500)).not.toBeNull();
+  });
+});
+
+describe("безналичная оплата", () => {
+  it("stores a separate method, keeping Yandex Pro available", () => {
+    expect(PAYMENT_SOURCES).toContain("bank_transfer");
+    expect(PAYMENT_SOURCES).toContain("yandex_pro");
+    expect(paymentFields("bank_transfer", [])).toEqual({ payment_source: "bank_transfer", payment_splits: [] });
+    expect(paymentLabelOf("bank_transfer")).toBe("Безналичная оплата");
+  });
+  it("has no commission and adds no cash", () => {
+    expect(commissionFor("bank_transfer", [], 4500)).toBe(0);
+    expect(amountBySource("cash", "bank_transfer", [], 4500)).toBe(0);
+    expect(amountBySource("bank_transfer", "bank_transfer", [], 4500)).toBe(4500);
+  });
+  it("keeps only the cash part in mixed payments", () => {
+    const splits = [{ source: "cash", amount: 2000 }, { source: "bank_transfer", amount: 2500 }];
+    expect(amountBySource("cash", "mixed", splits, 4500)).toBe(2000);
+    expect(amountBySource("bank_transfer", "mixed", splits, 4500)).toBe(2500);
+    expect(commissionFor("mixed", splits, 4500)).toBe(0);
   });
 });

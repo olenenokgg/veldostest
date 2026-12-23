@@ -34,7 +34,7 @@ export const Route = createFileRoute("/reports")({
 
 type RentPayment = { date: string; kind: string; contract: string; bike: string; customer: string; amount: number; source: string | null };
 type DetailRow = { date: string; title: string; sub?: string; amount: number; source: string | null; net?: number };
-const PS_LABEL: Record<string, string> = { qr: "Qr", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс Про" };
+const PS_LABEL: Record<string, string> = { qr: "Qr", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс Про", bank_transfer: "Безналичная оплата" };
 const DETAIL_TITLES: Record<string, string> = {
   rent: "Аренда: выдачи и продления", charges: "Удержания за ущерб и прочее", deposits: "Залоги",
   sales: "Продажи запчастей", bikeSales: "Продажа велосипедов", repairs: "Ремонты", expenses: "Прочие расходы",
@@ -178,7 +178,7 @@ function ReportsPage() {
             rentalsNet: 0,
             repairsRevenue: 0, repairsParts: 0, masterPayouts: 0, repairsProfit: 0,
             stockValueCost: 0, stockValueRetail: 0, intakeCost: 0, intakeCount: 0,
-            totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0, incomeCard: 0,
+            totalProfit: 0, incomeQR: 0, incomeCash: 0, incomeYandex: 0, incomeCard: 0, incomeBankTransfer: 0,
             expensesTotal: 0, expensesCount: 0, perExpense: [],
             perProduct: [], products: [], salesCount: 0, rentalsCount: 0, repairsCount: 0,
             bikeSaleItems: 0, bikeSaleTotal: 0, bikeSaleCost: 0, bikeSaleProfit: 0, bikeSaleCount: 0, perBikeSale: [],
@@ -365,6 +365,7 @@ function ReportsPage() {
       const incomeCash = rentalsByPS("cash") + repairsByPS("cash");
       const incomeYandex = rentalsByPS("yandex_pro") + repairsByPS("yandex_pro");
       const incomeCard = rentalsByPS("card") + repairsByPS("card");
+      const incomeBankTransfer = rentalsByPS("bank_transfer") + repairsByPS("bank_transfer");
 
       const perProduct: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {};
       for (const s of salesRows as any[]) {
@@ -421,7 +422,7 @@ function ReportsPage() {
         rentalsNet,
         repairsRevenue, repairsParts, masterPayouts, repairsProfit,
         stockValueCost, stockValueRetail, intakeCost, intakeCount: newProductsInPeriod.length,
-        totalProfit, incomeQR, incomeCash, incomeYandex, incomeCard,
+        totalProfit, incomeQR, incomeCash, incomeYandex, incomeCard, incomeBankTransfer,
         expensesTotal, expensesCount: expenseRows.length, perExpense: Object.values(perExpenseMap),
         perProduct: Object.values(perProduct),
         products: productsRows,
@@ -649,6 +650,7 @@ function ReportsPage() {
                 row("Карта", fmtMoney(data.incomeCard)),
                 row("Наличные", fmtMoney(data.incomeCash)),
                 row("Яндекс Про", fmtMoney(data.incomeYandex)),
+                row("Безналичная оплата", fmtMoney(data.incomeBankTransfer)),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -988,6 +990,7 @@ function ReportsPage() {
             <Line label="Карта" value={fmtMoney(data.incomeCard)} />
             <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
             <Line label="Яндекс Про" value={fmtMoney(data.incomeYandex)} muted />
+            <Line label="Безналичная оплата" value={fmtMoney(data.incomeBankTransfer)} muted />
           </BlockCard>
 
           <BlockCard title="Прочие расходы" subtitle="траты из кассы" onDetails={() => setDetailKey("expenses")}>

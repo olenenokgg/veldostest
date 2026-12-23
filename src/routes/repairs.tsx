@@ -62,6 +62,7 @@ function paymentLabel(src: string | null | undefined) {
   if (src === "qr") return "Qr";
   if (src === "card") return "Карта";
   if (src === "yandex_pro") return "Яндекс Про";
+  if (src === "bank_transfer") return "Безналичная оплата";
   if (src === "cash") return "Наличные";
   return "—";
 }
