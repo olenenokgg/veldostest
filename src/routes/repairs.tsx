@@ -1,5 +1,6 @@
 import { PaymentPicker } from "@/components/payment-picker";
 import { matchesBikeSearch } from "@/lib/bike-search";
+import { customersByPhone, phoneKey, phoneLikePattern } from "@/lib/repair-client-lookup";
 import { cleanSplits, paymentFields, paymentLabelOf, type PaymentSplit } from "@/lib/finance";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -738,6 +739,28 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
+  // Подсказка клиента по полному номеру телефона: показывается, но подставляется только по нажатию
+  const lookupKey = phoneKey(phone);
+  const { data: phoneCandidates } = useQuery({
+    queryKey: ["repair-customer-by-phone", cityId, lookupKey],
+    enabled: !!lookupKey && !!cityId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("id,full_name,phone")
+        .eq("city_id", cityId ?? "")
+        .ilike("phone", phoneLikePattern(lookupKey ?? ""))
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const suggestedCustomers = useMemo(
+    () => customersByPhone(phone, phoneCandidates ?? []).filter((c) => (c.full_name ?? "").trim() !== customerName.trim()),
+    [phone, phoneCandidates, customerName],
+  );
+
   const partsCost = useMemo(() => parts.reduce((s, r) => {
     const p = (products ?? []).find((x: any) => x.id === r.product_id);
     return s + (p ? Number(p.price) * r.qty : 0);
@@ -856,6 +879,19 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
             <div className="space-y-2"><Label>Телефон клиента</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7..." /></div>
             <div className="space-y-2"><Label>Имя клиента</Label><Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div>
           </div>
+          {suggestedCustomers.length > 0 && (
+            <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-2" role="status">
+              <div className="text-muted-foreground">Клиент с этим номером уже есть:</div>
+              {suggestedCustomers.map((c) => (
+                <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="min-w-0 font-medium break-words">{c.full_name}</span>
+                  <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => setCustomerName((c.full_name ?? "").trim())}>
+                    Подставить
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="space-y-2"><Label>Что сделать</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={2} placeholder="Опишите, что нужно сделать по ремонту" /></div>
           {showMasterNoteField && (
             <div className="space-y-2">
