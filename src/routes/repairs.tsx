@@ -61,7 +61,7 @@ function statusBadge(r: any) {
 function paymentLabel(src: string | null | undefined) {
   if (src === "qr") return "Qr";
   if (src === "card") return "Карта";
-  if (src === "yandex_pro") return "Безналичные";
+  if (src === "yandex_pro") return "Яндекс Про";
   if (src === "cash") return "Наличные";
   return "—";
 }
@@ -739,7 +739,7 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
-  // Подсказка клиента по полному номеру телефона: показывается, но подставляется только по нажатию
+  // Клиент по полному номеру телефона: единственное совпадение подставляется само, остальное — подсказкой с кнопкой
   const lookupKey = phoneKey(phone);
   const { data: phoneCandidates } = useQuery({
     queryKey: ["repair-customer-by-phone", cityId, lookupKey],
@@ -756,6 +756,21 @@ function NewRepairForm({ onDone }: { onDone: () => void }) {
       return data ?? [];
     },
   });
+  // Полный номер совпал ровно с одним клиентом — ФИО вписывается само, но только в пустое поле
+  // (или вместо ранее подставленного имени) и один раз на номер: введённое вручную не перезаписывается.
+  const autoFilled = useRef<{ key: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!lookupKey || autoFilled.current?.key === lookupKey) return;
+    const matches = customersByPhone(phone, phoneCandidates ?? []);
+    const only = matches.length === 1 ? matches[0] : undefined;
+    const name = (only?.full_name ?? "").trim();
+    if (!name) return;
+    const current = customerName.trim();
+    if (current && current !== autoFilled.current?.name) return;
+    autoFilled.current = { key: lookupKey, name };
+    setCustomerName(name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupKey, phoneCandidates]);
   const suggestedCustomers = useMemo(
     () => customersByPhone(phone, phoneCandidates ?? []).filter((c) => (c.full_name ?? "").trim() !== customerName.trim()),
     [phone, phoneCandidates, customerName],

@@ -39,7 +39,7 @@ export const Route = createFileRoute("/customers")({
 });
 
 const PAYMENT_SOURCES = [
-  { value: "yandex_pro", label: "Безналичные" },
+  { value: "yandex_pro", label: "Яндекс Про" },
   { value: "qr", label: "Qr" },
   { value: "card", label: "Карта" },
   { value: "transfer", label: "Перевод" },

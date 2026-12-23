@@ -366,7 +366,7 @@ function Dashboard() {
                 <Row label="Qr" value={fmtMoney(d?.pay.qr ?? 0)} icon={QrCode} />
                 <Row label="Карта" value={fmtMoney(d?.pay.card ?? 0)} icon={CreditCard} />
                 <Row label="Наличные" value={fmtMoney(d?.pay.cash ?? 0)} icon={Banknote} />
-                {!!d?.pay.other && <Row label="Другое (Безналичные и пр.)" value={fmtMoney(d.pay.other)} icon={Coins} />}
+                {!!d?.pay.other && <Row label="Другое (Яндекс Про и пр.)" value={fmtMoney(d.pay.other)} icon={Coins} />}
               </CardContent>
             </Card>
 

@@ -47,6 +47,6 @@ export function salesSummary<T extends SaleRow>(rows: readonly T[], writeoffs: r
   };
 }
 
-/** Комиссия за приём оплаты (Безналичные, Карта, Qr) с проданного; наличные и списания — без комиссии. */
+/** Комиссия за приём оплаты (Яндекс Про, Карта, Qr) с проданного; наличные и списания — без комиссии. */
 export const salesCommission = (rows: readonly SaleRow[]) =>
   rows.filter((r) => !isWriteoffSale(r)).reduce((s, r) => s + commissionFor(r.payment_source, r.payment_splits, saleRevenue(r)), 0);

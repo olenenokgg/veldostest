@@ -11,7 +11,7 @@ export const MIXED_PAYMENT = "mixed";
 export const PAYMENT_SOURCES = ["cash", "yandex_pro", "card", "qr"];
 
 export const PAYMENT_LABELS: Record<string, string> = {
-  yandex_pro: "Безналичные",
+  yandex_pro: "Яндекс Про",
   qr: "Qr",
   card: "Карта",
   cash: "Наличные",

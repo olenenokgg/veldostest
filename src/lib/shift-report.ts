@@ -240,7 +240,7 @@ export type ShiftDetails = {
 };
 
 export const payLabel = (s?: string | null, splits?: unknown) =>
-  (s === "mixed" || cleanSplits(splits).length > 1) ? paymentLabelOf(s, splits) : ({ yandex_pro: "Безналичные", qr: "Qr", card: "Карта", cash: "Наличные" }[s ?? "cash"] ?? (s || "Наличные"));
+  (s === "mixed" || cleanSplits(splits).length > 1) ? paymentLabelOf(s, splits) : ({ yandex_pro: "Яндекс Про", qr: "Qr", card: "Карта", cash: "Наличные" }[s ?? "cash"] ?? (s || "Наличные"));
 
 const fmtT = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : null;

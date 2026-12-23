@@ -34,7 +34,7 @@ export const Route = createFileRoute("/reports")({
 
 type RentPayment = { date: string; kind: string; contract: string; bike: string; customer: string; amount: number; source: string | null };
 type DetailRow = { date: string; title: string; sub?: string; amount: number; source: string | null; net?: number };
-const PS_LABEL: Record<string, string> = { qr: "Qr", card: "Карта", cash: "Наличные", yandex_pro: "Безналичные" };
+const PS_LABEL: Record<string, string> = { qr: "Qr", card: "Карта", cash: "Наличные", yandex_pro: "Яндекс Про" };
 const DETAIL_TITLES: Record<string, string> = {
   rent: "Аренда: выдачи и продления", charges: "Удержания за ущерб и прочее", deposits: "Залоги",
   sales: "Продажи запчастей", bikeSales: "Продажа велосипедов", repairs: "Ремонты", expenses: "Прочие расходы",
@@ -549,13 +549,13 @@ function ReportsPage() {
                 [sectionHeader("Аренда"), {}],
                 row("Количество аренд", String(data.rentalsCount)),
                 row("Выручка с аренды", fmtMoney(data.rentalsTotal)),
-                row("Комиссия Безналичные (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
+                row("Комиссия Яндекс Про (5%)", "− " + fmtMoney(data.rentalsYandexCommission)),
                 row("Комиссия Qr (0.8%)", "− " + fmtMoney(data.rentalsQrCommission)),
                 row("Комиссия банк. карта (2.3%)", "− " + fmtMoney(data.rentalsCardCommission)),
                 row("Аренда после комиссий", fmtMoney(data.rentalsNet), true),
                 row("Удержания за ущерб", fmtMoney(data.damageTotal)),
                 row("Прочие расходы (доплата сверх залога)", fmtMoney(data.otherChargeTotal)),
-                row("Комиссии с доплат при возврате (Безналичные, Карта, Qr)", "− " + fmtMoney(data.chargesCommission)),
+                row("Комиссии с доплат при возврате (Яндекс Про, Карта, Qr)", "− " + fmtMoney(data.chargesCommission)),
                 row("Прибыль с аренды", fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission), true),
               ],
             },
@@ -585,7 +585,7 @@ function ReportsPage() {
                 row("Количество продаж", String(data.salesCount)),
                 row("Выручка с продаж", fmtMoney(data.salesTotal)),
                 row("Себестоимость проданного", fmtMoney(data.salesCost)),
-                row("Комиссии (Безналичные, Карта, Qr)", "− " + fmtMoney(data.salesCommission)),
+                row("Комиссии (Яндекс Про, Карта, Qr)", "− " + fmtMoney(data.salesCommission)),
                 row("Прибыль с продаж", fmtMoney(data.salesProfit), true),
                 row("Списано со склада (не учитывается в прибыли)", `${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`),
               ],
@@ -648,7 +648,7 @@ function ReportsPage() {
                 row("Qr", fmtMoney(data.incomeQR)),
                 row("Карта", fmtMoney(data.incomeCard)),
                 row("Наличные", fmtMoney(data.incomeCash)),
-                row("Безналичные", fmtMoney(data.incomeYandex)),
+                row("Яндекс Про", fmtMoney(data.incomeYandex)),
               ],
             },
             layout: "lightHorizontalLines", fontSize: 10, margin: [0, 0, 0, 10],
@@ -918,14 +918,14 @@ function ReportsPage() {
           <BlockCard title="Аренда" accent="primary" onDetails={() => setDetailKey("rent")}>
             <Line label="Количество аренд" value={String(data.rentalsCount)} />
             <Line label="Выручка с аренды" value={fmtMoney(data.rentalsTotal)} />
-            <Line label="Комиссия Безналичные (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
+            <Line label="Комиссия Яндекс Про (5%)" value={"− " + fmtMoney(data.rentalsYandexCommission)} muted />
             <Line label="Комиссия Qr (0.8%)" value={"− " + fmtMoney(data.rentalsQrCommission)} muted />
             <Line label="Комиссия банк. карта (2.3%)" value={"− " + fmtMoney(data.rentalsCardCommission)} muted />
             <Line label="Аренда после комиссий" value={fmtMoney(data.rentalsNet)} />
             <Line label="Удержания за ущерб" value={fmtMoney(data.damageTotal)} />
             <button type="button" className="text-xs text-primary underline" onClick={() => setDetailKey("charges")}>Подробнее об удержаниях</button>
             <Line label="Прочие расходы" value={fmtMoney(data.otherChargeTotal)} />
-            <Line label="Комиссии с доплат при возврате (Безналичные, Карта, Qr)" value={"− " + fmtMoney(data.chargesCommission)} muted />
+            <Line label="Комиссии с доплат при возврате (Яндекс Про, Карта, Qr)" value={"− " + fmtMoney(data.chargesCommission)} muted />
             <Line label="Прибыль с аренды" value={fmtMoney(data.rentalsNet + data.damageTotal + data.otherChargeTotal - data.chargesCommission)} bold />
           </BlockCard>
 
@@ -942,7 +942,7 @@ function ReportsPage() {
             <Line label="Количество продаж" value={String(data.salesCount)} />
             <Line label="Выручка" value={fmtMoney(data.salesTotal)} />
             <Line label="Себестоимость проданного" value={fmtMoney(data.salesCost)} muted />
-            <Line label="Комиссии (Безналичные, Карта, Qr)" value={"− " + fmtMoney(data.salesCommission)} muted />
+            <Line label="Комиссии (Яндекс Про, Карта, Qr)" value={"− " + fmtMoney(data.salesCommission)} muted />
             <Line label="Прибыль с продаж" value={fmtMoney(data.salesProfit)} bold />
             <Line label="Списано со склада (не учитывается в прибыли)" value={`${data.writtenOffQty} шт. · ${fmtMoney(data.writtenOffCost)}`} muted />
           </BlockCard>
@@ -987,7 +987,7 @@ function ReportsPage() {
             <Line label="Qr" value={fmtMoney(data.incomeQR)} />
             <Line label="Карта" value={fmtMoney(data.incomeCard)} />
             <Line label="Наличные" value={fmtMoney(data.incomeCash)} />
-            <Line label="Безналичные" value={fmtMoney(data.incomeYandex)} muted />
+            <Line label="Яндекс Про" value={fmtMoney(data.incomeYandex)} muted />
           </BlockCard>
 
           <BlockCard title="Прочие расходы" subtitle="траты из кассы" onDetails={() => setDetailKey("expenses")}>
